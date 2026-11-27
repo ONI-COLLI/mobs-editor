@@ -178,22 +178,81 @@ export default async (editor) => {
     left_arm: { rotation: [[0, HANG, 0, -3], [0.25, HANG + 50, 0, -20, 'smooth'], [0.5, HANG, 0, -3, 'smooth']] },
   });
 
-  // --- death: колени подламываются, падает вперёд, голова отваливается и катится, сердце гаснет ---
-  add('death', 1.6, 'hold', {
-    root: { rotation: [[0, 0, 0, 0], [0.3, 6, 0, 0, 'smooth'], [0.85, -88, 0, 0, 'smooth'], [0.95, -83, 0, 0, 'smooth'], [1.05, -88, 0, 0]],
-            position: [[0, 0, 0, 0], [0.3, 0, -3, 0, 'smooth'], [0.85, 0, 1, 0, 'smooth'], [1.6, 0, 1, 0]] },
-    // голова слетает с плеч при ударе о землю, откатывается вбок и ложится щекой (без кувырков: низ головы прозрачный)
-    hi_head: { position: [[0, 0, 0, 0], [0.85, 0, 0, 0], [1.1, 4, 2, -3, 'smooth'], [1.4, 7, 0, -4, 'smooth'], [1.6, 7, 0, -4]],
-               rotation: [[0, 0, 0, 0], [0.3, 18, 0, 0, 'smooth'], [0.85, 25, 0, 0, 'smooth'], [1.1, 25, 40, 30, 'smooth'], [1.4, 20, 70, 50, 'smooth'], [1.6, 20, 70, 50]] },
-    right_arm: { rotation: [[0, HANG, 0, 3], [0.3, HANG + 30, 0, 12, 'smooth'], [0.85, 165, 0, 20, 'smooth'], [1.6, 165, 0, 20]] },
-    left_arm: { rotation: [[0, HANG, 0, -3], [0.3, HANG + 20, 0, -12, 'smooth'], [0.85, 150, 0, -25, 'smooth'], [1.6, 150, 0, -25]] },
-    right_leg: { rotation: [[0, 0, 0, 0], [0.3, 30, 0, 0, 'smooth'], [0.85, -5, 0, 8, 'smooth'], [1.6, -5, 0, 8]] },
-    left_leg: { rotation: [[0, 0, 0, 0], [0.3, 35, 0, 0, 'smooth'], [0.85, 6, 0, -10, 'smooth'], [1.6, 6, 0, -10]] },
-    ribs_right: { rotation: [[0, 0, 0, 0], [0.85, 0, -30, 0, 'smooth'], [1.6, 0, -30, 0]] },
-    ribs_left: { rotation: [[0, 0, 0, 0], [0.85, 0, 30, 0, 'smooth'], [1.6, 0, 30, 0]] },
-    heart_bone: heart([[0, 1], [0.3, 1.4], [0.85, 1.1], [1.6, 0.4]]),
-    tendril_right_bone: { rotation: [[0, 0, 0, 0], [0.85, 0, 0, -35, 'smooth'], [1.6, 0, 0, -35]] },
-    tendril_left_bone: { rotation: [[0, 0, 0, 0], [0.85, 0, 0, 35, 'smooth'], [1.6, 0, 0, 35]] },
+  // --- death: рассыпается по костям ---
+  // Сердце вспыхивает и гаснет, затем по очереди отваливаются рёбра, руки, голова, подламываются ноги
+  // и последним валится туловище. Траектории заданы в мире; для костей внутри туловища (руки, голова,
+  // рёбра) локальные ключи пересчитываются через каждые 0.05 с, чтобы они лежали на месте, пока туловище падает.
+  const LEN = 2.0, DT = 0.05;
+  const O = { root: [0, 0, 0], body: [0, 12, 0], hi_head: [0, 24, 0], right_arm: [5, 22, 0], left_arm: [-5, 22, 0],
+    ribs_right: [3, 18, 3], ribs_left: [-3, 18, 3], right_leg: [2, 12, 0], left_leg: [-2, 12, 0] };
+  // Куда падает каждая часть: мировое положение пивота, мировой поворот (ZYX, градусы), начало и конец падения, подскок.
+  const FALL = {
+    ribs_left:  { to: [-7, 0.3, 6],  rot: [90, -25, 0], t0: 0.30, t1: 0.65, hop: 1.0 },
+    ribs_right: { to: [7, 0.3, 7],   rot: [90, 20, 0],  t0: 0.35, t1: 0.70, hop: 1.0 },
+    right_arm:  { to: [8, 1, -3],    rot: [90, 35, 0],  t0: 0.40, t1: 0.80, hop: 1.5 },
+    left_arm:   { to: [-9, 1, -1],   rot: [90, -50, 0], t0: 0.50, t1: 0.90, hop: 1.5 },
+    // череп в полёте закручивается и встаёт на шею: прозрачная нижняя грань смотрит в землю, усики сверху
+    hi_head:    { to: [6, 0.5, -9],  rot: [10, 140, 8], t0: 0.55, t1: 1.00, hop: 3.0 },
+    right_leg:  { to: [3, 1, 2],     rot: [0, -20, 90], t0: 0.70, t1: 1.05, hop: 0 },
+    left_leg:   { to: [-3, 1, 3],    rot: [0, 25, -90], t0: 0.72, t1: 1.08, hop: 0 },
+    body:       { to: [0, 2, -1],    rot: [-90, 12, 0], t0: 0.75, t1: 1.15, hop: 0 },
+  };
+  const BOUNCE = 0.2;
+  const easeOut = (u) => 1 - (1 - u) * (1 - u), easeIn = (u) => u * u;
+  // Мировое состояние части в момент t: [позиция пивота, эйлер].
+  const world = (bone, t) => {
+    const f = FALL[bone], o = O[bone];
+    if (t <= f.t0) return [o, [0, 0, 0]];
+    const u = Math.min(1, (t - f.t0) / (f.t1 - f.t0));
+    const h = (k) => o[k] + (f.to[k] - o[k]) * easeOut(u);
+    let y = o[1] + (f.to[1] - o[1]) * easeIn(u) + f.hop * Math.sin(Math.PI * u) * (1 - u);
+    if (t > f.t1) { const v = Math.min(1, (t - f.t1) / BOUNCE); y = f.to[1] + 0.8 * Math.sin(Math.PI * v) * (1 - v); }
+    const r = f.rot.map((x) => x * Math.min(1, easeOut(u)));
+    return [[h(0), y, h(2)], r];
+  };
+  const R = (e) => { // Rz·Ry·Rx, как в редакторе
+    const [cx, sx, cy, sy, cz, sz] = [Math.cos(rad(e[0])), Math.sin(rad(e[0])), Math.cos(rad(e[1])), Math.sin(rad(e[1])), Math.cos(rad(e[2])), Math.sin(rad(e[2]))];
+    return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx];
+  };
+  const T = (m) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+  const mul = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]));
+  const mv = (m, v) => [0, 1, 2].map((i) => m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2]);
+  const euler = (m) => [deg(Math.atan2(m[7], m[8])), deg(Math.asin(Math.max(-1, Math.min(1, -m[6])))), deg(Math.atan2(m[3], m[0]))];
+  const unwrap = (prev, e) => prev ? e.map((x, i) => { while (x - prev[i] > 180) x -= 360; while (x - prev[i] < -180) x += 360; return x; }) : e;
+  const r2 = (x) => Math.round(x * 100) / 100;
+
+  const deathBones = {};
+  const bodyEnd = FALL.body.t1 + BOUNCE;
+  for (const bone of Object.keys(FALL)) {
+    if (!has(bone)) continue;
+    const f = FALL[bone], parentIsBody = !['body', 'right_leg', 'left_leg'].includes(bone);
+    const end = Math.max(f.t1 + BOUNCE, parentIsBody ? bodyEnd : 0);
+    const rot = [[0, 0, 0, 0]], pos = [[0, 0, 0, 0]];
+    let prev = null;
+    for (let t = Math.max(DT, Math.round(f.t0 / DT) * DT); t <= end + 1e-6; t = r2(t + DT)) {
+      const [P, E] = world(bone, t);
+      let local, d;
+      if (parentIsBody) {
+        const [PB, EB] = world('body', t), RB = R(EB), RBt = T(RB);
+        local = euler(mul(RBt, R(E)));
+        const rel = mv(RBt, [P[0] - PB[0], P[1] - PB[1], P[2] - PB[2]]);
+        d = rel.map((x, i) => x - (O[bone][i] - O.body[i]));
+      } else {
+        local = E; d = P.map((x, i) => x - O[bone][i]); // родитель — неподвижный корень
+      }
+      local = unwrap(prev, local); prev = local;
+      rot.push([r2(t), ...local.map(r2)]); pos.push([r2(t), ...d.map(r2)]);
+    }
+    rot.push([LEN, ...rot[rot.length - 1].slice(1)]); pos.push([LEN, ...pos[pos.length - 1].slice(1)]);
+    deathBones[bone] = { rotation: rot, position: pos };
+  }
+  add('death', LEN, 'hold', {
+    ...deathBones,
+    // перед распадом всё тело коротко трясёт
+    root: { position: [[0, 0, 0, 0], ...jitter(0.05, 0.25, 0.05, 0.4, 0), [0.3, 0, 0, 0]] },
+    heart_bone: heart([[0, 1], [0.15, 1.7], [0.3, 1.2], [0.5, 0.35], [LEN, 0.35]]),
+    tendril_right_bone: { rotation: [[0, 0, 0, 0], [0.3, 0, 0, 20, 'smooth'], [0.9, 0, 0, -40, 'smooth'], [LEN, 0, 0, -40]] },
+    tendril_left_bone: { rotation: [[0, 0, 0, 0], [0.3, 0, 0, -20, 'smooth'], [0.9, 0, 0, 40, 'smooth'], [LEN, 0, 0, 40]] },
   });
 
   if (editor.listAnimations().some((a) => (a.name || a) === 'spawn')) editor.removeAnimation('spawn'); // у скелета нет появления
@@ -201,3 +260,6 @@ export default async (editor) => {
   return editor.listAnimations();
 };
 
+
+function rad(d) { return d * Math.PI / 180; }
+function deg(r) { return r * 180 / Math.PI; }

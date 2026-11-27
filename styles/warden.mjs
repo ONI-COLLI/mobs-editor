@@ -683,11 +683,13 @@ const EAR = ['a..a....', 'ba.ba...', '.bb.bb..', '..cbbc..', '...ccc..', '....cc
  *   на голове: большие ветвистые «уши»-усики, вдвое крупнее обычных (2D) — ими он слышит и звучит;
  *   на груди: раскрытая полость — тёмный овальный провал в обрамлении костяных зубцов, внутри неровное светящееся сердце;
  *   на спине: позвоночник; по рукам и ногам: тонкие светящиеся жилы, сбегающие вниз;
- *   2D-элементы (flat: false — без них): гребень на макушке, плавники на руках, гребень на спине, наружные рёбра.
+ *   2D-элементы (flat: false — без них): гребень на макушке, плавники на руках, гребень на спине, наружные рёбра;
+ *   объёмная кость (armor: false — без неё): венец крикуна из четырёх зубцов на голове, ворот вокруг шеи, наручи.
  * Всё на существующих костях. o.head / o.cube — кубы головы и тела, o.limbs — кубы с жилами.
  */
 export function addResonatorKit(editor, o = {}) {
-  dropOld(editor, ['fork_bar', 'fork_prong_right', 'fork_prong_left', 'tendril_right', 'tendril_left', 'head_crest', 'fin_right', 'fin_left']);
+  dropOld(editor, ['fork_bar', 'fork_prong_right', 'fork_prong_left', 'tendril_right', 'tendril_left', 'head_crest', 'fin_right', 'fin_left',
+    'collar', 'bracer_right', 'bracer_left', ...[1, 2, 3, 4].flatMap((i) => ['crown_prong_' + i, 'crown_tip_' + i])]);
   const seed = o.seed ?? 53, r = rng(seed);
   // уши
   const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size;
@@ -748,6 +750,36 @@ export function addResonatorKit(editor, o = {}) {
     }
     // гребень на спине и наружные рёбра по бокам
     made.push('head_crest', 'fin_right', 'fin_left', ...addBackSpikes(editor, { cube: body.name }), ...addSideRibs(editor, { cube: body.name }));
+  }
+  if (o.armor !== false) { // объёмные костяные детали — то, что делает силуэт: armor: false — без них
+    const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+    // венец крикуна: четыре костяных зубца по углам макушки, кончики загнуты внутрь — как у блока скалк-крикуна
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz], i) => {
+      const px0 = sx > 0 ? hx + hw - 1 : hx, pz = sz > 0 ? hz + hd - 1 : hz, top = hy + hh;
+      const pr = editor.addCube({ name: 'crown_prong_' + (i + 1), bone: hb, from: [px0, top, pz], size: [1, 3, 1], origin: [px0 + 0.5, top, pz + 0.5] });
+      paint(pr, (face, x, py, f) => (face === 'up' ? grad(0.04) : face === 'down' ? P.pit : grad(0.5 - (f.h - 1 - py) * 0.2)));   // у основания темнее, кверху светлая кость
+      const tip = editor.addCube({ name: 'crown_tip_' + (i + 1), bone: hb, from: [px0 - sx, top + 2, pz - sz], size: [1, 2, 1], origin: [px0 - sx + 0.5, top + 2, pz - sz + 0.5] });
+      paint(tip, (face, x, py) => (face === 'up' ? P.glow2 : face === 'down' ? grad(0.3) : py === 0 ? grad(0.02) : grad(0.12)));
+    });
+    // костяной ворот вокруг шеи (в кости тела)
+    const [bx, by0, bz] = body.from, [bw, bh, bd] = body.size;
+    const collar = editor.addCube({ name: 'collar', bone: boneOf(editor, body.name), from: [bx - 0.5, by0 + bh - 2, bz - 0.5], size: [bw + 1, 3, bd + 1], origin: [bx + bw / 2, by0 + bh - 1, bz + bd / 2] });
+    paint(collar, (face, x, py, f) => {
+      if (face === 'down') return mix(P.base, P.pit, 0.5);
+      if (face === 'up') { const e = Math.min(x, py, f.w - 1 - x, f.h - 1 - py); return e === 0 ? grad(0.06 + ((x + py) % 2) * 0.1) : mix(P.base, P.teal1, 0.4); }
+      return py === f.h - 1 ? (x % 2 === 0 ? grad(0.12) : P.teal1) : py === 0 ? grad(0.04 + (x % 3 === 0 ? 0.12 : 0)) : grad(0.16 + (x === 0 || x === f.w - 1 ? 0.1 : 0)); // зубцы по нижнему краю
+    });
+    // костяные наручи на предплечьях, со светящейся щелью
+    for (const [name, armName] of [['bracer_right', o.rightArm || 'right_arm'], ['bracer_left', o.leftArm || 'left_arm']]) {
+      const arm = cubeByName(editor, armName), [ax, ay, az] = arm.from, [aw, ah, ad] = arm.size;
+      const br = editor.addCube({ name, bone: boneOf(editor, arm.name), from: [ax - 0.5, ay + 1, az - 0.5], size: [aw + 1, 4, ad + 1], origin: [ax + aw / 2, ay + 3, az + ad / 2] });
+      paint(br, (face, x, py, f) => {
+        if (face === 'up' || face === 'down') { const e = Math.min(x, py, f.w - 1 - x, f.h - 1 - py); return e === 0 ? grad(face === 'up' ? 0.08 : 0.4) : P.pit; }
+        if (py === 1) return x % 2 === 0 ? P.glow1 : mix(P.glow0, P.pit, 0.4);                           // щель
+        return py === f.h - 1 ? (x % 2 === 0 ? grad(0.14) : P.teal1) : grad(0.08 + py * 0.1 + (x === 0 || x === f.w - 1 ? 0.08 : 0));
+      });
+    }
+    made.push('collar', 'bracer_right', 'bracer_left', ...[1, 2, 3, 4].flatMap((i) => ['crown_prong_' + i, 'crown_tip_' + i]));
   }
   return made;
 }

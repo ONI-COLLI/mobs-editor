@@ -820,6 +820,92 @@ export function addResonatorKit(editor, o = {}) {
   return made;
 }
 
+/**
+ * Облик алхимика поверх готовой покраски — моб, который плюётся кислотой и усиливает союзников.
+ *   на лице: маска чумного доктора — костяной клюв (объёмный), круглые светящиеся окуляры, тёмная кожа маски;
+ *   на теле: кожаный фартук с пятнами и тремя пробирками на поясе (текстура), лямки крест-накрест на спине;
+ *   на спине: круглая колба со светящейся жидкостью и две склянки поменьше; над колбой — дымок (2D);
+ *   сзади из-под пояса: рваные полы халата (2D); с правой кисти капает кислота (2D), перчатка в подтёках.
+ * Всё на существующих костях: маска — в голове, колбы и полы — в теле, капли — в правой руке.
+ */
+export function addAlchemistKit(editor, o = {}) {
+  const NAMES = ['mask_beak', 'mask_tip', 'flask_back', 'flask_back_neck', 'flask_hip_right', 'flask_hip_left', 'coat_tails', 'acid_drip', 'fumes'];
+  dropOld(editor, NAMES);
+  const seed = o.seed ?? 61;
+  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  const leather = (f, x, y, k = 0) => mix(P.base, P.teal1, 0.35 + k + noise(f.x + x, f.y + y, 2.3, seed) * 0.45);
+  // ----- маска
+  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, hcx = hx + hw / 2;
+  const hn = head.faces.north;
+  for (let py = Math.round(hn.h * 0.25); py < hn.h; py++) for (let x = 0; x < hn.w; x++) px(editor, hn, x, py, mix(P.pit, P.teal0, 0.25 + noise(hn.x + x, hn.y + py, 2, seed + 1) * 0.5)); // кожа маски
+  for (let x = 0; x < hn.w; x++) px(editor, hn, x, Math.round(hn.h * 0.25), x % 2 === 0 ? grad(0.42) : grad(0.56));                                        // шов по лбу
+  const ly = Math.round(hn.h * 0.36), lw = Math.max(2, Math.round(hn.w * 0.25));
+  for (const lx of [Math.round(hn.w * 0.125) - 0, hn.w - Math.round(hn.w * 0.125) - lw]) {                                                                   // окуляры: костяная оправа, светящаяся линза
+    for (let yy = -1; yy <= lw; yy++) for (let xx = -1; xx <= lw; xx++) {
+      const edge = xx < 0 || yy < 0 || xx >= lw || yy >= lw, corner = (xx < 0 || xx >= lw) && (yy < 0 || yy >= lw);
+      if (corner) continue;
+      px(editor, hn, lx + xx, ly + yy, edge ? grad(0.3 + ((xx + yy) & 1) * 0.12) : xx === 0 && yy === 0 ? P.glow3 : (xx + yy) % 2 === 0 ? P.glow2 : P.glow1);
+    }
+  }
+  const by = hy + Math.round(hh * 0.25);
+  const beak = editor.addCube({ name: 'mask_beak', bone: hb, from: [hcx - 1, by, hz - 3], size: [2, 2, 3], origin: [hcx, by + 1, hz] });
+  paint(beak, (face, x, py, f) => {
+    const t = face === 'east' ? x / (f.w - 1) : face === 'west' ? 1 - x / (f.w - 1) : face === 'up' || face === 'down' ? 1 - py / (f.h - 1) : 1; // 0 у лица, 1 у кончика
+    return grad(Math.min(0.9, 0.1 + t * 0.34 + (face === 'down' ? 0.22 : face === 'up' ? -0.04 : py * 0.08)));
+  });
+  const tip = editor.addCube({ name: 'mask_tip', bone: hb, from: [hcx - 0.5, by, hz - 4], size: [1, 1, 1], origin: [hcx, by + 0.5, hz - 3] });
+  paint(tip, (face) => (face === 'north' ? P.teal2 : grad(0.5)));
+  // ----- фартук и лямки
+  const body = cubeByName(editor, o.cube || 'body'), bb = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size, zb = z + d, cx = x + w / 2;
+  const n = body.faces.north, a0 = Math.round(n.h * 0.25);
+  for (let py = a0; py < n.h - 1; py++) for (let xx = 1; xx < n.w - 1; xx++) {
+    let col = mix(P.teal1, P.teal4, 0.2 + noise(n.x + xx, n.y + py, 2.6, seed + 3) * 0.55);       // фартук заметно светлее тела
+    if (xx === 1 || xx === n.w - 2) col = mix(col, P.pit, 0.5);                                    // края фартука
+    if (py === a0) col = mix(col, P.bone0, 0.5);                                                   // верхняя кромка
+    if (hash(n.x + xx, n.y + py, seed + 4) < 0.07) col = P.glow0;                                  // пятна реагентов
+    px(editor, n, xx, py, col);
+  }
+  for (let py = 0; py < a0; py++) for (const xx of [1, n.w - 2]) px(editor, n, xx, py, grad(0.5));  // лямки на шею
+  const belt = Math.round(n.h * 0.68);
+  for (let xx = 0; xx < n.w; xx++) px(editor, n, xx, belt, xx % 2 === 0 ? grad(0.4) : grad(0.54));  // пояс
+  for (const xx of [2, Math.floor(n.w / 2), n.w - 3]) { px(editor, n, xx, belt - 1, P.glow2); px(editor, n, xx, belt - 2, grad(0.3)); px(editor, n, xx, belt + 1, P.glow0); } // пробирки
+  const sf = body.faces.south;
+  for (let py = 0; py < sf.h - 2; py++) { const t = py / (sf.h - 3), sx = Math.round(t * (sf.w - 1)); px(editor, sf, sx, py, grad(0.46)); px(editor, sf, sf.w - 1 - sx, py, grad(0.5)); }
+  // ----- колбы на спине
+  const flask = (name, from, size, level) => {
+    const c = editor.addCube({ name, bone: bb, from, size, origin: [from[0] + size[0] / 2, from[1] + size[1] / 2, from[2]] });
+    paint(c, (face, xx, py, f) => {
+      if (face === 'up') return mix(P.base, P.teal1, 0.5);
+      if (face === 'down') return P.glow0;
+      const ex = xx === 0 || xx === f.w - 1, liquid = py >= f.h - level;
+      if (liquid) return py === f.h - level ? P.glow3 : ex ? P.glow0 : (xx + py) % 2 === 0 ? P.glow2 : P.glow1;       // жидкость: светлая поверхность, тёмные края
+      return ex ? mix(P.base, P.teal1, 0.3) : xx === 1 && py === 0 ? '#5f8f9c' : mix(P.teal0, P.teal2, 0.45);         // стекло с бликом
+    });
+    return name;
+  };
+  const fy = y + Math.round(h * 0.35);
+  flask('flask_back', [cx - 2, fy, zb], [4, 4, 3], 2);
+  const neck = editor.addCube({ name: 'flask_back_neck', bone: bb, from: [cx - 1, fy + 4, zb + 0.5], size: [2, 2, 2], origin: [cx, fy + 5, zb + 1.5] });
+  paint(neck, (face, xx, py) => (face === 'up' ? grad(0.12) : py === 0 ? grad(0.2 + (xx % 2) * 0.12) : mix(P.teal0, P.teal2, 0.5)));  // пробка и горлышко
+  flask('flask_hip_right', [cx + 1.5, y + 0.5, zb], [2, 3, 2], 2);
+  flask('flask_hip_left', [cx - 3.5, y + 0.5, zb], [2, 3, 2], 1);
+  // ----- 2D: дымок над колбой, полы халата, капли с правой руки
+  const FUMES = ['.a..', '..b.', '.b..', 'c.a.', '.c..'];
+  editor.addCube({ name: 'fumes', bone: bb, from: [cx - 2, fy + 6, zb + 1.5], size: [4, FUMES.length, 0], origin: [cx, fy + 6, zb + 1.5] });
+  drawPlane(editor, 'fumes', FUMES, { a: P.glow2, b: P.glow1, c: P.glow0 });
+  const TW = w, TH = 8, tails = [];
+  for (let py = 0; py < TH; py++) { let row = ''; for (let xx = 0; xx < TW; xx++) { const len = 4 + Math.round(hash(xx, 0, seed + 9) * 4); row += py >= len ? '.' : py === len - 1 ? 'd' : hash(xx, py, seed + 10) < 0.08 ? 'g' : (xx + (py >> 1)) % 3 === 0 ? 'b' : 'a'; } tails.push(row); }
+  editor.addCube({ name: 'coat_tails', bone: bb, from: [x, y - TH, zb + 0.2], size: [TW, TH, 0], origin: [cx, y, zb + 0.2] });
+  drawPlane(editor, 'coat_tails', tails, { a: mix(P.teal1, P.teal3, 0.6), b: mix(P.teal0, P.teal2, 0.55), d: P.teal4, g: P.glow1 }); // светлее ног, рваная кромка подсвечена
+  const arm = cubeByName(editor, o.arm || 'right_arm'), ab = boneOf(editor, arm.name), [ax, ay, az] = arm.from, [aw, ah, ad] = arm.size;
+  const DRIP = ['ab', '.a', 'b.', '..', '.a'];
+  editor.addCube({ name: 'acid_drip', bone: ab, from: [ax + aw / 2 - 1, ay - DRIP.length, az + ad / 2], size: [2, DRIP.length, 0], origin: [ax + aw / 2, ay, az + ad / 2] });
+  drawPlane(editor, 'acid_drip', DRIP, { a: P.glow2, b: P.glow1 });
+  for (const face of SIDES) { const f = arm.faces[face]; for (let py = Math.round(f.h * 0.6); py < f.h; py++) for (let xx = 0; xx < f.w; xx++) { const t = (py - f.h * 0.6) / (f.h * 0.4); if (hash(f.x + xx, f.y + py, seed + 12) < 0.12 + t * 0.5) px(editor, f, xx, py, t > 0.6 && hash(f.x + xx, f.y + py, seed + 13) < 0.5 ? P.glow1 : P.glow0); } }
+  const dn = arm.faces.down; if (dn) for (let py = 0; py < dn.h; py++) for (let xx = 0; xx < dn.w; xx++) px(editor, dn, xx, py, (xx + py) % 2 === 0 ? P.glow1 : P.glow0);
+  return NAMES;
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

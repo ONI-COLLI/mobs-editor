@@ -519,11 +519,12 @@ export function addBomb(editor, o) {
   }
   return names;
 }
-const KIT = ['satchel', 'pack_bag', 'pack_flap', 'pack_charges', 'pack_pocket_right', 'pack_pocket_left'];
+const KIT = ['satchel', 'pack_bag', 'pack_flap', 'pack_charges', 'pack_pocket_right', 'pack_pocket_left', 'pack_pouch', 'pack_stick_1', 'pack_stick_2', 'pack_stick_3', 'pack_hook_right', 'pack_hook_left'];
 /**
  * Снаряжение бомбардира поверх готовой покраски. Рюкзак собран из нескольких объёмов, а не одним ящиком:
- *   мешок из тёмной кожи скалка со швом и стежками → костяной клапан внахлёст с застёжкой → связка шашек сверху →
- *   боковые карманы; по бокам рюкзака висят две крупные бомбы с фитилями, на поясе спереди — ещё две маленькие.
+ *   мешок из тёмной кожи скалка со швом, стежками и двумя ремнями с пряжками → костяной клапан внахлёст с застёжкой →
+ *   три шашки, торчащие из-под клапана → боковые карманы и накладной карман сзади; по бокам на костяных крюках висят
+ *   две крупные бомбы с фитилями. Спереди бомб нет.
  * На теле — перевязь через грудь, лямки рюкзака на плечах и пояс. Всё привязано к кости тела. o.cube — куб тела (по умолчанию body).
  */
 export function addBombardierKit(editor, o = {}) {
@@ -542,6 +543,8 @@ export function addBombardierKit(editor, o = {}) {
     if (py === f.h - 1) col = mix(col, P.pit, 0.55);                                                 // тень под низом
     if (face === 'south' && px0 === Math.floor(f.w / 2) && py > 1) col = mix(col, P.pit, 0.5);       // шов посередине
     if (py === f.h - 2 && px0 % 2 === 0) col = grad(0.42);                                           // стежки понизу
+    if ((px0 === 0 || px0 === f.w - 1) && (py === f.h - 1)) col = mix(P.pit, P.base, 0.5);           // тёмные нижние углы — мешок кажется округлым
+    if (face === 'south' && (px0 === 1 || px0 === f.w - 2)) col = py === Math.floor(f.h / 2) ? grad(0.08) : py === Math.floor(f.h / 2) + 1 ? P.glow0 : grad(0.46); // два ремня с костяными пряжками
     return col;
   });
   // клапан: шире и глубже мешка, костяной, светлый сверху
@@ -556,27 +559,36 @@ export function addBombardierKit(editor, o = {}) {
     if (face === 'south' && py === f.h - 1 && Math.abs(px0 - (f.w - 1) / 2) < 1) col = P.glow2;      // застёжка
     return col;
   });
-  // связка шашек поверх клапана: три «палки» с костяными торцами и бирюзовыми перевязками
+  // три шашки торчат из-под клапана на разной высоте: костяная гильза, бирюзовая перевязка, тлеющий фитиль
   const cy = fy + 3;
-  const charges = editor.addCube({ name: 'pack_charges', bone, from: [cx - bw / 2, cy, zb + 0.5], size: [bw, 2, 2], origin: [cx, cy + 1, zb + 1.5] });
-  paint(charges, (face, px0, py, f) => {
-    if (face === 'east' || face === 'west') return (px0 + py) % 2 === 0 ? grad(0.08) : grad(0.36);   // торцы шашек
-    const row = face === 'up' || face === 'down' ? py : py, tie = px0 === 1 || px0 === f.w - 2;
-    if (tie) return P.teal3;
-    return row % 2 === 0 ? mix(P.teal1, P.glow0, 0.55) : mix(P.base, P.teal1, 0.7);
+  [[-2.5, 3], [-0.5, 4], [1.5, 3]].forEach(([dx, hh], i) => {
+    const st = editor.addCube({ name: 'pack_stick_' + (i + 1), bone, from: [cx + dx, cy - 1, zb + 1], size: [1, hh, 1], origin: [cx + dx + 0.5, cy, zb + 1.5] });
+    paint(st, (face, px0, py, f) => (face === 'up' ? P.glow3 : face === 'down' ? P.pit : py === 0 ? P.glow1 : py === f.h - 1 ? P.teal3 : grad(0.06 + (py % 2) * 0.16)));
+  });
+  // накладной карман сзади на мешке
+  const pouch = editor.addCube({ name: 'pack_pouch', bone, from: [cx - 2, by + 0.5, zb + 3], size: [4, 3, 1], origin: [cx, by + 2, zb + 3] });
+  paint(pouch, (face, px0, py, f) => {
+    if (face === 'up') return grad(0.3);
+    let col = mix(P.teal0, P.teal2, 0.3 + noise(f.x + px0, f.y + py, 2, seed + 7) * 0.5);
+    if (py === 0) col = grad(0.22 + (px0 % 2) * 0.12);                                               // костяной клапан кармана
+    if (face === 'south' && py === 1 && Math.abs(px0 - (f.w - 1) / 2) < 1) col = P.glow1;            // кнопка
+    return col;
   });
   // боковые карманы
   for (const [name, sx] of [['pack_pocket_right', cx + bw / 2], ['pack_pocket_left', cx - bw / 2 - 1]]) {
     const pk = editor.addCube({ name, bone, from: [sx, by + 0.5, zb + 0.5], size: [1, 3, 2], origin: [sx + 0.5, by + 2, zb + 1.5] });
     paint(pk, (face, px0, py, f) => (face === 'up' ? grad(0.3) : py === 0 ? grad(0.4) : leather(f, px0, py)));
   }
-  out.push(...KIT.slice(1));
-  // бомбы: две крупные висят по бокам рюкзака на уровне клапана, две маленькие — на поясе спереди
+  out.push('pack_bag', 'pack_flap', 'pack_pocket_right', 'pack_pocket_left', 'pack_pouch', 'pack_stick_1', 'pack_stick_2', 'pack_stick_3');
+  // бомбы: две крупные висят по бокам рюкзака на костяных крюках (спереди бомб нет)
   for (const n of ['bomb_pack_right', 'bomb_pack_left', 'bomb_belt_right', 'bomb_belt_left']) dropOld(editor, [n, n + '_fuse']);
   out.push(...addBomb(editor, { name: 'bomb_pack_right', bone, from: [cx + bw / 2 + 0.5, fy - 2.5, zb + 0.5], seed: 11 }));
   out.push(...addBomb(editor, { name: 'bomb_pack_left', bone, from: [cx - bw / 2 - 3.5, fy - 2.5, zb + 0.5], seed: 12 }));
-  out.push(...addBomb(editor, { name: 'bomb_belt_right', bone, from: [x + w - 2.5, y + 0.5, z - 2], size: [2, 2, 2], seed: 13, fuse: false }));
-  out.push(...addBomb(editor, { name: 'bomb_belt_left', bone, from: [x + 0.5, y + 0.5, z - 2], size: [2, 2, 2], seed: 14, fuse: false }));
+  for (const [name, hx] of [['pack_hook_right', cx + bw / 2 + 0.5], ['pack_hook_left', cx - bw / 2 - 1.5]]) {
+    const hk = editor.addCube({ name, bone, from: [hx, fy + 1.5, zb + 1.5], size: [1, 1, 1], origin: [hx + 0.5, fy + 2, zb + 2] });
+    paint(hk, (face) => (face === 'up' ? grad(0.05) : grad(0.3)));
+  }
+  out.push('pack_hook_right', 'pack_hook_left');
   // на теле: перевязь через грудь, лямки рюкзака и пояс
   for (const face of ['north', 'south']) {
     const f = body.faces[face];

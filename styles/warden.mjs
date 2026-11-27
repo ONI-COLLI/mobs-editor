@@ -287,6 +287,7 @@ export function sparkles(ed, cube, r, density = 0.01, skip = null) {
  * меняются только цвета. Яркость каждого пикселя переводится в главную рампу стиля: светлое → кость, тёмное → бирюза и основа.
  * opts: creep — насколько низ боковых граней уходит в скалк (0 — нет, по умолчанию 0.35), gamma — контраст (больше 1 — темнее середина),
  *       dark — до какой точки рампы доходят самые тёмные пиксели (по умолчанию 0.9), glowEyes — зрачки в самых тёмных пикселях лица,
+ *       shiftBy — свой сдвиг для отдельных кубов: { right_arm: 0.15 }; shiftFace — для отдельных граней: { 'head.north': 0.1 },
  *       shift — общий сдвиг в тёмную сторону рампы (0…0.5: больше бирюзы и основы, меньше светлой кости),
  *       keepLight — доля самых светлых пикселей, которые остаются костью несмотря на сдвиг (по умолчанию 0.12),
  *       face — куб с лицом (по умолчанию head), sparkle — густота искр (по умолчанию 0.006), seed.
@@ -314,7 +315,8 @@ export function remapToSculk(editor, opts = {}) {
         done.add(key);
         const n = Math.max(0, Math.min(1, (lum(v) - lo) / span));
         let t = Math.pow(1 - n, gamma) * dark;
-        if (shift) t += shift * (n >= hiCut ? 0.25 : 1); // блики кости почти не темним — иначе пропадёт рисунок
+        const sh = (opts.shiftBy && opts.shiftBy[c.name]) ?? (opts.shiftFace && opts.shiftFace[c.name + '.' + name]) ?? shift; // у отдельных кубов и граней — свой сдвиг
+        if (sh) t += sh * (n >= hiCut ? 0.25 : 1); // блики кости почти не темним — иначе пропадёт рисунок
         if (side && creep) t += creep * Math.pow(y / Math.max(1, f.h - 1), 2.2);
         editor.setPixel(f.x + x, f.y + y, grad(Math.min(1, t)));
       }
@@ -376,6 +378,23 @@ export function addBackSpikes(editor, o = {}) {
   editor.addCube({ name: 'back_spikes', bone, from: [x + w / 2, y + h - rows.length, z + d], size: [0, rows.length, depth], origin: [x + w / 2, y + h, z + d] });
   drawPlane(editor, 'back_spikes', rows, SPIKES_PAL);
   return ['back_spikes'];
+}
+
+/**
+ * Светящееся сердце внутри грудной клетки — маленький куб в центре тела. Видно сквозь просветы между рёбрами.
+ * Яркая середина, к краям граней гаснет в тёмную бирюзу. o.size — размеры [x, y, z], o.y — доля высоты тела (0 низ … 1 верх).
+ */
+export function addHeart(editor, o = {}) {
+  dropOld(editor, ['heart']);
+  const body = cubeByName(editor, o.cube || 'body'), bone = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size;
+  const [sx, sy, sz] = o.size || [2, 3, Math.max(1, Math.min(2, d - 2))];
+  const from = [x + (w - sx) / 2, Math.round(y + h * (o.y ?? 0.62) - sy / 2), z + (d - sz) / 2];
+  const c = editor.addCube({ name: 'heart', bone, from, size: [sx, sy, sz], origin: [from[0] + sx / 2, from[1] + sy / 2, from[2] + sz / 2] });
+  for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) {
+    const dx = (px0 + 0.5) / f.w - 0.5, dy = (py + 0.5) / f.h - 0.5, r = Math.hypot(dx, dy) * 2;
+    editor.setPixel(f.x + px0, f.y + py, r < 0.6 ? (py === 0 ? P.glow3 : P.glow2) : r < 0.95 ? mix(P.glow2, P.glow1, 0.5) : mix(P.glow1, P.glow0, face === 'up' || face === 'down' ? 0.6 : 0.3));
+  }
+  return ['heart'];
 }
 
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз

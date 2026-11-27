@@ -6,6 +6,4 @@ public/vanilla/
 library/.trash/
 .claude/settings.local.json
 *.log
-# производные от оригинальной текстуры скелета Mojang — в публичный репозиторий не кладём
-library/Мобы/Скелет-варден.mob.json
 styles/examples/warden_skeleton*.png

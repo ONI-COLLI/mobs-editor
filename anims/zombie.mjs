@@ -81,18 +81,45 @@ export default async (editor) => {
     left_arm: { rotation: [[0, ARMS, 0, -4], [0.1, ARMS - 20, 0, -12], [0.35, ARMS, 0, -4, 'smooth']] },
   });
 
-  // --- spawn / emerge: выбирается из скалка, цепляясь руками за край ---
-  const emerge = (length) => ({
-    root: { position: [[0, 0, -32, 0], [length * 0.55, 0, -10, 0, 'smooth'], [length * 0.8, 0, -2, 0, 'smooth'], [length, 0, 0, 0, 'smooth']].map(([t, ...v]) => [snap(t), ...v]) },
-    body: { rotation: [[0, -25, 0, 0], [snap(length * 0.55), -15, 8, 0, 'smooth'], [snap(length * 0.8), -6, -4, 0, 'smooth'], [length, 0, 0, 0, 'smooth']] },
-    hi_head: { rotation: [[0, 25, 0, 0], [snap(length * 0.55), 10, -10, 0, 'smooth'], [length, 0, 0, 0, 'smooth']] },
-    right_arm: { rotation: [[0, 170, 0, 10], [snap(length * 0.35), 150, 0, 20, 'smooth'], [snap(length * 0.6), 120, 0, 8, 'smooth'], [length, ARMS, 0, 4, 'smooth']] },
-    left_arm: { rotation: [[0, 165, 0, -10], [snap(length * 0.45), 140, 0, -20, 'smooth'], [snap(length * 0.7), 110, 0, -8, 'smooth'], [length, ARMS, 0, -4, 'smooth']] },
-    right_leg: { rotation: [[0, -20, 0, 0], [snap(length * 0.8), 15, 0, 0, 'smooth'], [length, 0, 0, 0, 'smooth']] },
-    left_leg: { rotation: [[0, 10, 0, 0], [snap(length * 0.85), -15, 0, 0, 'smooth'], [length, 0, 0, 0, 'smooth']] },
-  });
-  add('spawn', 2, 'once', emerge(2));
-  add('emerge', 1.5, 'once', emerge(1.5));
+  // --- spawn / emerge: выбирается из земли по фазам ---
+  // 1) правая рука вырывается вверх и бьёт ладонью о землю; 2) то же левой; 3) подтягивается на руках;
+  // 4) выжимается, выносит колено и ставит ногу; 5) выпрямляется и встряхивает головой.
+  // Углы рук считаются так, чтобы ладонь оставалась на уровне земли, пока тело поднимается.
+  const plant = (rootY, bodyX) => {
+    const shoulder = rootY + 12 + 10 * Math.cos(rad(bodyX)); // плечо: пояс (y=12) + 10 вверх, с наклоном корпуса
+    const c = Math.max(-1, Math.min(1, (shoulder - 0.5) / 12)); // рука длиной 12, кисть на y≈0.5
+    return Math.round(deg(Math.acos(c)) - bodyX);              // поворот руки относительно корпуса
+  };
+  const emerge = (length) => {
+    const k = length / 4, t = (x) => snap(x * k);
+    // [время, высота корня, наклон корпуса] — общая «траектория» подъёма
+    const path = [[0, -34, -10], [0.35, -32, -10], [0.75, -30, -15], [0.9, -30, -14], [1.25, -29, -15], [1.6, -28, -18],
+      [2.2, -20, -30], [2.8, -10, -40], [3.1, -4, -25], [3.5, 0, -8], [4, 0, 0]];
+    const at = (time) => path.find((q) => q[0] === time);
+    const P = (time) => plant(at(time)[1], at(time)[2]);
+    return {
+      root: { position: path.map(([time, y], i) => [t(time), 0, y, 0, i === 0 ? 'linear' : 'smooth']) },
+      body: { rotation: path.map(([time, , bx], i) => [t(time), bx, time >= 2.2 && time <= 2.8 ? (time === 2.2 ? 6 : -6) : 0, 0, i === 0 ? 'linear' : 'smooth']) },
+      hi_head: { rotation: [[0, 25, 0, 0], [t(0.75), 15, 10, 0, 'smooth'], [t(1.6), 20, -8, 0, 'smooth'], [t(2.2), 30, 0, 0, 'smooth'],
+        [t(2.8), 35, 0, 0, 'smooth'], [t(3.5), 8, 0, 0, 'smooth'], [t(3.65), 0, -14, 4, 'smooth'], [t(3.8), 0, 10, -4, 'smooth'], [t(4), 0, 0, 0, 'smooth']] },
+      // правая рука: вылет вверх, удар ладонью, держит опору, отталкивается, уходит в зомби-позу
+      right_arm: { rotation: [[0, 0, 0, 0], [t(0.35), 170, 0, 8, 'smooth'], [t(0.75), P(0.75), 0, 6], [t(0.9), P(0.9) + 6, 0, 6, 'smooth'],
+        [t(1.25), P(1.25), 0, 6, 'smooth'], [t(1.6), P(1.6), 0, 6, 'smooth'], [t(2.2), P(2.2), 0, 8, 'smooth'], [t(2.8), P(2.8), 0, 10, 'smooth'],
+        [t(3.1), 45, 0, 10, 'smooth'], [t(3.5), 60, 0, 6, 'smooth'], [t(4), ARMS, 0, 4, 'smooth']] },
+      // левая рука: ждёт под землёй, затем то же самое
+      left_arm: { rotation: [[0, 0, 0, 0], [t(0.9), 0, 0, 0], [t(1.25), 170, 0, -8, 'smooth'], [t(1.6), P(1.6), 0, -6], [t(1.75), P(1.6) + 6, 0, -6, 'smooth'],
+        [t(2.2), P(2.2), 0, -8, 'smooth'], [t(2.8), P(2.8), 0, -10, 'smooth'], [t(3.1), 50, 0, -10, 'smooth'], [t(3.5), 65, 0, -6, 'smooth'], [t(4), ARMS, 0, -4, 'smooth']] },
+      // ноги болтаются в земле, правое колено выходит вперёд и ставит стопу, левая подтягивается
+      right_leg: { rotation: [[0, 0, 0, 0], [t(2.2), -10, 0, 0, 'smooth'], [t(2.8), 60, 0, 0, 'smooth'], [t(3.1), 80, 0, 0, 'smooth'], [t(3.5), 15, 0, 0, 'smooth'], [t(4), 0, 0, 0, 'smooth']] },
+      left_leg: { rotation: [[0, 0, 0, 0], [t(2.2), 10, 0, 0, 'smooth'], [t(2.8), -15, 0, 0, 'smooth'], [t(3.1), -25, 0, 0, 'smooth'], [t(3.5), -5, 0, 0, 'smooth'], [t(4), 0, 0, 0, 'smooth']] },
+      ...T(
+        { rotation: [[0, 0, 0, 0], [t(0.75), 0, 0, 25, 'smooth'], [t(1.0), 0, 0, -10, 'smooth'], [t(2.8), 0, 10, 15, 'smooth'], [t(3.7), 0, -8, -12, 'smooth'], [t(4), 0, 0, 0, 'smooth']] },
+        { rotation: [[0, 0, 0, 0], [t(0.75), 0, 0, -25, 'smooth'], [t(1.0), 0, 0, 10, 'smooth'], [t(2.8), 0, -10, -15, 'smooth'], [t(3.7), 0, 8, 12, 'smooth'], [t(4), 0, 0, 0, 'smooth']] },
+      ),
+    };
+  };
+  add('spawn', 4, 'once', emerge(4));
+  add('emerge', 3, 'once', emerge(3));
 
   // --- jump: присел, оттолкнулся, поджал ноги ---
   add('jump', 0.6, 'once', {
@@ -140,3 +167,5 @@ export default async (editor) => {
 };
 
 function snap(t) { return Math.round(t / 0.05) * 0.05; }
+function rad(d) { return d * Math.PI / 180; }
+function deg(r) { return r * 180 / Math.PI; }

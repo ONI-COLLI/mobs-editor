@@ -3,7 +3,7 @@
 import { app, bus, store } from './state.js';
 import { h, toast } from './util.js';
 import { icon } from './icons.js';
-import { libTree, libFile, isStatic } from './libapi.js';
+import { libTree, libFile, isStatic, libState } from './libapi.js';
 
 const base = (name) => name.replace(/\.(mob|skin)\.json$|\.json$/i, '');
 const LOOP = { loop: 'цикл', once: 'один раз', hold: 'замирает' };
@@ -41,7 +41,7 @@ export function projectTreePanel(host) {
   let ready = false, syncing = false;
   /** Если файл в библиотеке новее того, что открыт в этом браузере, а пользователь ничего не менял — перечитываем его сами. */
   async function syncOpen() {
-    if (!ready || syncing || !data) return false;
+    if (!ready || syncing || !data || libState.opening) return false;
     const kind = app.tab, path = store.get('lib.open.' + kind, null), f = path && findFile(data, path);
     if (!f || f.kind === 'broken' || loaded()[path] === f.mtime) return false;
     const was = store.get('lib.hash.' + kind, null);
@@ -57,6 +57,7 @@ export function projectTreePanel(host) {
     if (!force && store.get('lib.open.' + kind, null) === f.path && loaded()[f.path] === f.mtime) { if (app.tab !== kind) await host.setTab(kind); return true; }
     const o = await libFile(f.path);
     if (!o) { toast('Файл не найден: ' + f.path); return false; }
+    if (syncing && libState.opening) return false; // пока перечитывали, пользователь открыл другой файл по ссылке
     store.set('backup.' + kind, app.docs[kind].toJSON());
     await host.open(o);
     store.set('lib.open.' + kind, f.path); store.set('tree.mtime', { ...loaded(), [f.path]: f.mtime });

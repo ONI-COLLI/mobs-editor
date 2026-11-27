@@ -11,7 +11,7 @@ import { scriptPanel } from './scriptpanel.js';
 import { libraryFilesPanel } from './librarypanel.js';
 import { dock, stack } from './dock.js';
 import { projectTreePanel, docHash } from './treepanel.js';
-import { libFile } from './libapi.js';
+import { libFile, libState } from './libapi.js';
 import { icon } from './icons.js';
 import { createAPI } from './api.js';
 import { exportBB, importBB, safeName } from './bbmodel.js';
@@ -241,6 +241,7 @@ if (import.meta.env.DEV) window.__editor = { app, bus, exportBB, importBB }; // 
     try { if (saved && saved.children && saved.W) { await doc.load(saved); continue; } } catch { /* повреждённое сохранение — создаём заново */ }
     if (kind === 'skin') newSkin(doc, false); else loadMob(doc, 'zombie');
   }
+  libState.opening = new URLSearchParams(location.search).has('open'); // до первого события tab: иначе автообновление перебьёт ссылку
   setTab(store.get('tab', 'skin') === 'mob' ? 'mob' : 'skin');
   // ссылка вида /?open=Мобы/Имя.mob.json открывает файл из библиотеки — так можно передать работу в любой браузер
   const want = new URLSearchParams(location.search).get('open');
@@ -256,5 +257,6 @@ if (import.meta.env.DEV) window.__editor = { app, bus, exportBB, importBB }; // 
         showIn(bottom, 'bottom', 'files'); bus.emit('tab'); toast('Открыто из библиотеки: ' + want);
       }
     } catch (e) { toast('Не удалось открыть «' + want + '»: ' + e.message); }
+    libState.opening = false; bus.emit('tab');
   }
 })();

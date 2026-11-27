@@ -9,6 +9,8 @@ const staticURL = (rel) => BASE + 'library/' + rel.split('/').map(encodeURICompo
 
 export const apiURL = (op, params = {}) => `${BASE}api/library/${op}?${new URLSearchParams(params)}`;
 export const isStatic = () => staticMode === true;
+/** opening: идёт открытие файла по ссылке ?open= — автообновление открытой модели на это время молчит, чтобы не перебить его. */
+export const libState = { opening: false };
 
 /** Всё дерево библиотеки: { folders: [...], files: [{ name, path, kind, thumb, anims, ... }] } */
 export async function libTree() {

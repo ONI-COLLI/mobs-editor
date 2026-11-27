@@ -605,6 +605,70 @@ export function addBombardierKit(editor, o = {}) {
 }
 
 
+const NET = ['tgtttt', 't.t.t.', 'ttttgt', '.t.t.t', 'tttttt', 't.t.t.', 'gttttt', '.t.t.t', '4.4.4.'];
+/**
+ * Снаряжение ловца поверх готовой покраски — моб, который издалека цепляет и притягивает игрока.
+ *   на спине: костяная перекладина, с неё свисает сеть (2D) с костяными грузилами, поверх наискось — багор с крюком (2D),
+ *             крюк торчит над правым плечом;
+ *   на левом плече: костяной наплечник (в кости левой руки, двигается вместе с ней);
+ *   на теле: скрученный канат через грудь и пояс; на голове: тёмный капюшон с костяной кромкой; правая рука обмотана канатом.
+ * o.cube — куб тела, o.head — куб головы, o.arm / o.pullArm — кубы левой и правой руки.
+ */
+export function addTrapperKit(editor, o = {}) {
+  const KITN = ['net', 'net_rod', 'hook_staff', 'pauldron'];
+  dropOld(editor, KITN);
+  const body = cubeByName(editor, o.cube || 'body'), bone = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size, seed = o.seed ?? 47;
+  const zb = z + d, cx = x + w / 2;
+  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  // перекладина и сеть
+  const rod = editor.addCube({ name: 'net_rod', bone, from: [x - 0.5, y + h - 2, zb], size: [w + 1, 1, 1], origin: [cx, y + h - 1.5, zb + 0.5] });
+  paint(rod, (face, px0, py, f) => (face === 'east' || face === 'west' ? grad(0.05) : grad(0.1 + ((px0 + py) % 3 === 0 ? 0.2 : 0) + (face === 'down' ? 0.2 : 0))));
+  const nw = NET[0].length, nh = NET.length;
+  editor.addCube({ name: 'net', bone, from: [cx - nw / 2, y + h - 2 - nh, zb + 0.6], size: [nw, nh, 0], origin: [cx, y + h - 2, zb + 0.6] });
+  drawPlane(editor, 'net', NET, { t: P.teal3, g: P.glow1, 4: P.bone4 });
+  // багор: длинное древко наискось и крюк над правым плечом (вид со спины: правое плечо моба — справа)
+  const SW = 13, SH = 19, rows = Array.from({ length: SH }, () => Array(SW).fill('.'));
+  for (let i = 0; i < SH - 3; i++) { const yy = SH - 1 - i, xx = Math.round((i / (SH - 4)) * (SW - 3)); rows[yy][xx] = i % 4 === 3 ? 't' : i < 2 ? '2' : '3'; }
+  for (const [hx, hy, ch] of [[SW - 3, 2, '4'], [SW - 2, 1, '5'], [SW - 1, 1, '5'], [SW - 1, 2, '4'], [SW - 1, 3, '4'], [SW - 2, 4, '3'], [SW - 3, 4, 'g']]) rows[hy][hx] = ch;
+  const hd = cubeByName(editor, o.head || 'head'), sz = Math.max(zb + 1.2, hd.from[2] + hd.size[2] + 0.5); // позади затылка, иначе крюк прячется в голове
+  editor.addCube({ name: 'hook_staff', bone, from: [cx - SW / 2, y - 1, sz], size: [SW, SH, 0], origin: [cx, y + h / 2, sz] });
+  // плоскость видна со спины гранью south; drawPlane рисует «вид спереди», поэтому даём зеркальный рисунок
+  drawPlane(editor, 'hook_staff', rev(rows.map((r) => r.join(''))), { 2: P.bone1, 3: P.bone3, 4: P.bone4, 5: P.bone5, t: P.teal3, g: P.glow2 });
+  // наплечник на левой руке
+  const arm = cubeByName(editor, o.arm || 'left_arm'), armBone = boneOf(editor, arm.name), [ax, ay, az] = arm.from, [aw, ah, ad] = arm.size;
+  const pad = editor.addCube({ name: 'pauldron', bone: armBone, from: [ax - 1, ay + ah - 2, az - 0.5], size: [aw + 1, 3, ad + 1], origin: [ax + aw / 2, ay + ah - 2, az + ad / 2] });
+  paint(pad, (face, px0, py, f) => {
+    if (face === 'down') return mix(P.base, P.pit, 0.5);
+    if (face === 'up') { const e = Math.min(px0, py, f.w - 1 - px0, f.h - 1 - py); return grad(0.03 + (e === 0 ? 0.14 : 0) + noise(f.x + px0, f.y + py, 1.7, seed) * 0.1); }
+    return py === f.h - 1 ? (px0 % 2 === 0 ? grad(0.1) : P.teal1) : grad(0.1 + py * 0.16 + (px0 === 0 || px0 === f.w - 1 ? 0.08 : 0)); // по нижней кромке — зубцы
+  });
+  // канат через грудь: от левого плеча моба к правому бедру (обратная диагональ к перевязи бомбардира), и пояс
+  for (const face of ['north', 'south']) {
+    const f = body.faces[face];
+    for (let py = 0; py < f.h - 2; py++) {
+      const t = py / (f.h - 3), sx = Math.round(t * (f.w - 2)), xx = face === 'north' ? f.w - 2 - sx : sx;
+      editor.setPixel(f.x + xx, f.y + py, py % 2 === 0 ? P.teal3 : grad(0.42));
+      editor.setPixel(f.x + xx + 1, f.y + py, py % 2 === 0 ? grad(0.42) : P.teal3);                 // скрутка
+    }
+  }
+  for (const face of SIDES) { const f = body.faces[face]; for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + f.h - 3, px0 % 2 === 0 ? P.teal3 : grad(0.42)); }
+  // правая рука обмотана канатом — ею он тянет
+  const pull = cubeByName(editor, o.pullArm || 'right_arm');
+  for (const face of SIDES) { const f = pull.faces[face]; for (let py = Math.round(f.h * 0.45); py < f.h - 1; py++) for (let px0 = 0; px0 < f.w; px0++) if ((py + (px0 >> 1)) % 3 === 0) editor.setPixel(f.x + px0, f.y + py, (px0 + py) % 2 === 0 ? P.teal3 : grad(0.45)); }
+  // капюшон: верх и бока головы темнее, костяная кромка
+  const head = cubeByName(editor, o.head || 'head');
+  for (const [face, f] of Object.entries(head.faces)) {
+    if (face === 'down') continue;
+    const depth = face === 'up' ? f.h : face === 'north' ? Math.max(1, Math.round(f.h * 0.2)) : Math.round(f.h * 0.55);
+    for (let py = 0; py < depth; py++) for (let px0 = 0; px0 < f.w; px0++) {
+      const cur = (editor.getPixel(f.x + px0, f.y + py) || P.base).slice(0, 7);
+      editor.setPixel(f.x + px0, f.y + py, mix(mix(cur, P.pit, 0.6), P.teal0, noise(f.x + px0, f.y + py, 2.5, seed + 2) * 0.5));
+    }
+    if (face !== 'up') for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + depth, px0 % 2 === 0 ? grad(0.3) : grad(0.5)); // кромка
+  }
+  return KITN;
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

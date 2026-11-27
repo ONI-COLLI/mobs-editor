@@ -822,50 +822,87 @@ export function addResonatorKit(editor, o = {}) {
 
 /**
  * Облик алхимика поверх готовой покраски — моб, который плюётся кислотой и усиливает союзников.
- *   на лице: маска чумного доктора — костяной клюв (объёмный), круглые светящиеся окуляры, тёмная кожа маски;
+ *   на голове (по референсу пользователя): шляпа с широкими полями и светлой лентой, кожаная маска на всю голову,
+ *     крупные выступающие окуляры в костяной оправе с тёмной линзой, массивный клюв ступенями вперёд и вниз, тонкий кончик;
  *   на теле: кожаный фартук с пятнами и тремя пробирками на поясе (текстура), лямки крест-накрест на спине;
  *   на спине: круглая колба со светящейся жидкостью и две склянки поменьше; над колбой — дымок (2D);
  *   сзади из-под пояса: рваные полы халата (2D); с правой кисти капает кислота (2D), перчатка в подтёках.
  * Всё на существующих костях: маска — в голове, колбы и полы — в теле, капли — в правой руке.
  */
 export function addAlchemistKit(editor, o = {}) {
-  const NAMES = ['mask_beak', 'mask_mid', 'mask_tip', 'goggle_right', 'goggle_left', 'flask_back', 'flask_back_neck', 'flask_back_cork',
+  const NAMES = ['hat_crown', 'hat_brim', 'mask_beak', 'mask_mid', 'mask_low', 'mask_tip', 'goggle_right', 'goggle_left', 'flask_back', 'flask_back_neck', 'flask_back_cork',
     'flask_hip_right', 'flask_hip_right_neck', 'flask_hip_left', 'flask_hip_left_neck', 'coat_tails', 'acid_drip', 'fumes'];
-  dropOld(editor, NAMES);
+  dropOld(editor, [...NAMES, 'tendril_right', 'tendril_left']); // усиков нет — на голове шляпа
   const seed = o.seed ?? 61;
   const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
-  // ----- маска: кожа, шов, объёмные окуляры и длинный клюв из трёх сужающихся частей
-  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, hcx = hx + hw / 2;
-  const hn = head.faces.north, seam = Math.round(hn.h * 0.2);
-  for (let py = seam; py < hn.h; py++) for (let x = 0; x < hn.w; x++) px(editor, hn, x, py, mix(P.pit, P.teal0, 0.25 + noise(hn.x + x, hn.y + py, 2, seed + 1) * 0.5));
-  for (let x = 0; x < hn.w; x++) px(editor, hn, x, seam, x % 2 === 0 ? grad(0.42) : grad(0.56));
-  for (let py = seam + 1; py < hn.h; py += 2) { px(editor, hn, 0, py, grad(0.5)); px(editor, hn, hn.w - 1, py, grad(0.5)); }                        // стежки по краям маски
-  for (const [name, gx] of [['goggle_right', hcx + 0.5], ['goggle_left', hcx - 3.5]]) {
-    const g = editor.addCube({ name, bone: hb, from: [gx, hy + hh - 4.5, hz - 1], size: [3, 3, 1], origin: [gx + 1.5, hy + hh - 3, hz] });
-    paint(g, (face, x, py, f) => {
-      if (face !== 'north') return face === 'south' ? P.pit : grad(0.34 + ((x + py) % 2) * 0.12);                                                 // оправа
-      const e = x === 0 || py === 0 || x === f.w - 1 || py === f.h - 1, c = (x === 0 || x === f.w - 1) && (py === 0 || py === f.h - 1);
-      return c ? grad(0.5) : e ? grad(0.2 + ((x + py) % 2) * 0.1) : P.glow3;                                                                      // костяной обод, линза
-    });
-    for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) { const f = g.faces.north; editor.setPixel(f.x + dx, f.y + dy, mix(P.glow2, P.bone4, dx === 1 ? 0.15 : 0.4)); } // блик по ободу линзы
+  // ----- голова по референсу «чумной доктор»: шляпа с широкими полями и лентой, крупные окуляры в светлой оправе,
+  //       массивный клюв, уходящий вперёд и вниз ступенями, со швами и заклёпками, и тонкий свисающий кончик
+  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, hcx = hx + hw / 2, hcz = hz + hd / 2, top = hy + hh;
+  const MASK = '#3d4c5c', maskCol = (f, x, py, k = 0) => mix(mix(MASK, P.bone1, Math.max(0, Math.min(0.7, 0.05 + k))), P.teal1, noise(f.x + x, f.y + py, 2.2, seed + 1) * 0.22); // серо-синяя кожа, светлее тела
+  const rivet = mix(P.teal4, P.bone1, 0.5);
+  // маска обтягивает всю голову: кожа со швами, сзади ремень
+  for (const [face, f] of Object.entries(head.faces)) {
+    if (face === 'down') continue;
+    for (let py = 0; py < f.h; py++) for (let x = 0; x < f.w; x++) {
+      let col = maskCol(f, x, py);
+      if (face !== 'up' && (x === Math.floor(f.w / 2) || py === Math.round(f.h * 0.55))) col = mix(col, P.pit, 0.55);            // швы крестом
+      if (face !== 'up' && py === Math.round(f.h * 0.55) && x % 3 === 1) col = rivet;                                           // заклёпки вдоль шва
+      if (face !== 'up' && py >= f.h - 2) col = mix(col, P.teal2, py === f.h - 1 ? 0.6 : 0.3);                                   // кромка маски внизу
+      px(editor, f, x, py, col);
+    }
   }
-  const by = hy + 0.5;
-  const along = (face, x, py, f) => (face === 'east' ? x / Math.max(1, f.w - 1) : face === 'west' ? 1 - x / Math.max(1, f.w - 1) : face === 'up' || face === 'down' ? 1 - py / Math.max(1, f.h - 1) : 1);
+  // шляпа: тулья с костяной лентой и плоские широкие поля (2D)
+  const crown = editor.addCube({ name: 'hat_crown', bone: hb, from: [hx + 0.5, top, hz + 0.5], size: [hw - 1, 4, hd - 1], origin: [hcx, top, hcz] });
+  paint(crown, (face, x, py, f) => {
+    if (face === 'down') return P.pit;
+    if (face === 'up') { const e = Math.min(x, py, f.w - 1 - x, f.h - 1 - py); return mix(P.pit, P.base2, 0.3 + (e === 0 ? 0.35 : 0) + noise(f.x + x, f.y + py, 2.4, seed + 5) * 0.3); }
+    if (py === f.h - 1) return grad(0.06 + (x % 3 === 0 ? 0.12 : 0) + (x === 0 || x === f.w - 1 ? 0.12 : 0));                  // светлая лента
+    if (py === f.h - 2) return grad(0.42);                                                                                  // тень над лентой
+    return mix(P.pit, P.base2, 0.3 + noise(f.x + x, f.y + py, 2.4, seed + 5) * 0.45 + (py === 0 ? 0.2 : 0));
+  });
+  const BR = hw + 12, brim = [];
+  for (let py = 0; py < BR; py++) {
+    let row = '';
+    for (let x = 0; x < BR; x++) {
+      const dx = Math.abs(x - (BR - 1) / 2), dz = Math.abs(py - (BR - 1) / 2), r = Math.hypot(dx, dz) + Math.max(dx, dz) * 0.35 + (hash(x, py, seed + 6) - 0.5) * 0.9; // скруглённый квадрат с рваным краем
+      const R = BR * 0.68;
+      row += r > R ? '.' : r > R - 1.2 ? 'e' : Math.max(dx, dz) < hw / 2 - 0.5 ? 'i' : (x + py) % 5 === 0 ? 'b' : 'a';
+    }
+    brim.push(row);
+  }
+  editor.addCube({ name: 'hat_brim', bone: hb, from: [hcx - BR / 2, top + 0.05, hcz - BR / 2], size: [BR, 0, BR], origin: [hcx, top, hcz] });
+  drawPlane(editor, 'hat_brim', brim, { a: mix(P.pit, P.base2, 0.55), b: mix(P.pit, P.teal0, 0.6), e: mix(P.base2, P.teal1, 0.5), i: P.pit });
+  // окуляры: светлая костяная оправа, тёмная линза с отблеском
+  for (const [name, gx] of [['goggle_right', hcx + 0.25], ['goggle_left', hcx - 4.25]]) {
+    const g = editor.addCube({ name, bone: hb, from: [gx, hy + 3, hz - 2], size: [4, 4, 2], origin: [gx + 2, hy + 5, hz] });
+    paint(g, (face, x, py, f) => {
+      if (face === 'south') return P.pit;
+      if (face !== 'north') return grad(0.1 + ((x + py) % 2) * 0.12 + (face === 'down' ? 0.25 : 0));
+      const e = x === 0 || py === 0 || x === f.w - 1 || py === f.h - 1;
+      return e ? grad(0.04 + ((x + py) % 2) * 0.1) : P.pit;
+    });
+    const f = g.faces.north; editor.setPixel(f.x + 1, f.y + 1, P.glow1); editor.setPixel(f.x + 2, f.y + 2, mix(P.pit, P.glow0, 0.6)); // отблеск на тёмной линзе
+  }
+  // клюв: три ступени вперёд и вниз + тонкий кончик
   const seg = (name, from, size, t0, t1) => {
-    const c = editor.addCube({ name, bone: hb, from, size, origin: [hcx, from[1] + size[1] / 2, hz] });
+    const c = editor.addCube({ name, bone: hb, from, size, origin: [hcx, from[1] + size[1], hz] });
     paint(c, (face, x, py, f) => {
-      const t = t0 + along(face, x, py, f) * (t1 - t0);
-      let v = 0.08 + t * 0.42 + (face === 'down' ? 0.2 : face === 'up' ? -0.05 : py * 0.07) + (hash(f.x + x, f.y + py, seed + 2) - 0.5) * 0.06;
-      if ((face === 'east' || face === 'west') && py === f.h - 1 && x % 2 === 0) v += 0.2;                                                         // зазубрины по нижнему краю
-      return face === 'north' ? grad(Math.min(0.9, 0.15 + t1 * 0.45)) : grad(Math.max(0, Math.min(0.9, v)));
+      if (face === 'south') return P.pit;
+      let col = maskCol(f, x, py, 0.36 - t0 * 0.14 + (face === 'up' ? 0.3 : face === 'down' ? -0.26 : face === 'north' ? 0.1 : 0));
+      const mid = face === 'up' || face === 'down' || face === 'north' ? x === Math.floor(f.w / 2) : py === Math.floor(f.h / 2);
+      if (mid && f.w > 1) col = mix(col, P.pit, 0.42);                                                                        // шов по гребню
+      const back = face === 'east' ? x === 0 : face === 'west' ? x === f.w - 1 : face === 'up' ? py === 0 : face === 'down' ? py === 0 : false;
+      if (back) col = mix(col, P.pit, 0.4);                                                                                   // стык со следующей ступенью
+      if ((face === 'east' || face === 'west') && py === 1 && (x === 1 || x === f.w - 2) && f.w > 2) col = rivet;             // заклёпки
+      return col;
     });
     return c;
   };
-  const b1 = seg('mask_beak', [hcx - 2, by, hz - 2], [4, 3, 2], 0, 0.3);
-  seg('mask_mid', [hcx - 1, by + 0.5, hz - 4], [2, 2, 2], 0.3, 0.65);
-  const tp = seg('mask_tip', [hcx - 0.5, by + 1, hz - 6], [1, 1, 2], 0.65, 1);
-  for (const fn of ['east', 'west']) { const f = b1.faces[fn]; editor.setPixel(f.x + (fn === 'east' ? f.w - 1 : 0), f.y + 1, P.pit); }             // ноздри-прорези
-  { const f = tp.faces.north; editor.setPixel(f.x, f.y, P.teal3); }
+  seg('mask_beak', [hcx - 2, hy - 2, hz - 3], [4, 5, 3], 0, 0.3); // под окулярами, массивное основание
+  seg('mask_mid', [hcx - 1.5, hy - 3.5, hz - 6], [3, 4, 3], 0.3, 0.6);
+  seg('mask_low', [hcx - 1, hy - 5, hz - 9], [2, 3, 3], 0.6, 0.85);
+  const tp = editor.addCube({ name: 'mask_tip', bone: hb, from: [hcx - 0.5, hy - 8.5, hz - 9.5], size: [1, 4, 1], origin: [hcx, hy - 5, hz - 9] });
+  paint(tp, (face, x, py, f) => (face === 'down' ? P.teal3 : SIDES.includes(face) && py === f.h - 1 ? rivet : mix(P.pit, P.teal0, 0.3 + py * 0.12)));
   // ----- фартук, пояс с пробирками, лямки
   const body = cubeByName(editor, o.cube || 'body'), bb = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size, zb = z + d, cx = x + w / 2;
   const n = body.faces.north, a0 = Math.round(n.h * 0.25);

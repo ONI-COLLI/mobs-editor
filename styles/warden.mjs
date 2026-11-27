@@ -676,49 +676,62 @@ export function addTrapperKit(editor, o = {}) {
   return made;
 }
 
+const EAR = ['a..a....', 'ba.ba...', '.bb.bb..', '..cbbc..', '...ccc..', '....ccd.', '.....ddd', '......de', '.......e']; // правое «ухо», вид спереди
 /**
  * Облик резонатора поверх готовой покраски — моб, который в ответ на удар выпускает звуковой импульс.
- *   на голове: костяной камертон — перекладина и два зубца со светящимися кончиками (вместо усиков);
- *   на груди: резонансное ядро — кольца и светящееся сердце (рисует paintSculk с core: 'body');
- *   на спине: позвоночник из костяных перекладин; на руках и ногах: светящиеся «кольца вибрации».
- * Всё на существующих костях: камертон — в кости головы. o.head / o.cube — кубы головы и тела, o.limbs — кубы с кольцами.
+ * Сделан органично, как сам варден, без «техники»:
+ *   на голове: большие ветвистые «уши»-усики, вдвое крупнее обычных (2D) — ими он слышит и звучит;
+ *   на груди: раскрытая полость — тёмный овальный провал в обрамлении костяных зубцов, внутри неровное светящееся сердце;
+ *   на спине: позвоночник; по рукам и ногам: тонкие светящиеся жилы, сбегающие вниз.
+ * Всё на существующих костях. o.head / o.cube — кубы головы и тела, o.limbs — кубы с жилами.
  */
 export function addResonatorKit(editor, o = {}) {
-  const NAMES = ['fork_bar', 'fork_prong_right', 'fork_prong_left'];
-  dropOld(editor, NAMES);
-  const seed = o.seed ?? 53;
+  dropOld(editor, ['fork_bar', 'fork_prong_right', 'fork_prong_left', 'tendril_right', 'tendril_left']);
+  const seed = o.seed ?? 53, r = rng(seed);
+  // уши
   const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size;
-  const top = hy + hh, cx = hx + hw / 2, cz = hz + hd / 2, span = Math.max(4, hw - 2), ph = Math.max(3, Math.round(hh * 0.55));
-  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
-  const bar = editor.addCube({ name: 'fork_bar', bone: hb, from: [cx - span / 2, top, cz - 0.5], size: [span, 1, 1], origin: [cx, top, cz] });
-  paint(bar, (face, px0, py, f) => (face === 'down' ? P.pit : grad(0.2 + (face === 'up' ? -0.1 : 0.06) + (Math.abs(px0 - (f.w - 1) / 2) < 1 && face !== 'east' && face !== 'west' ? 0.2 : 0))));
-  for (const [name, px0] of [['fork_prong_right', cx + span / 2 - 1], ['fork_prong_left', cx - span / 2]]) {
-    const pr = editor.addCube({ name, bone: hb, from: [px0, top + 1, cz - 0.5], size: [1, ph, 1], origin: [px0 + 0.5, top + 1, cz] });
-    paint(pr, (face, x, py, f) => (face === 'up' ? P.glow3 : face === 'down' ? P.pit : py === 0 ? P.glow2 : py === 1 ? mix(P.glow1, P.bone4, 0.5) : grad(0.04 + (py - 2) * 0.09))); // кончик светится, книзу кость темнеет
-  }
-  // позвоночник на спине
+  const zc = hz + Math.round(hd / 2), y0 = hy + hh - 5, ew = EAR[0].length, eh = EAR.length;
+  editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [ew, eh, 0], origin: [hx + hw, y0, zc] });
+  editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - ew, y0, zc], size: [ew, eh, 0], origin: [hx, y0, zc] });
+  const pal = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.55), d: P.teal3, e: P.teal2 };
+  drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
+  // позвоночник
   const body = cubeByName(editor, o.cube || 'body');
   spine(editor, body, 'south', seed);
-  // резонатор на груди: «динамик» из колец — костяной обод, тёмный зазор, светящееся кольцо и яркое ядро
-  const n = body.faces.north, R = Math.min(n.w / 2 - 0.5, 3.5), mx = (n.w - 1) / 2, my = Math.min(n.h - 2 - R, R + 1);
+  // полость на груди
+  const n = body.faces.north, mx = (n.w - 1) / 2, my = Math.min(n.h - 5, Math.round(n.h * 0.42)), rx = Math.max(1.6, n.w * 0.3), ry = Math.max(2.4, n.h * 0.3);
+  const inside = (x, y, k = 1) => ((x - mx) / (rx * k)) ** 2 + ((y - my) / (ry * k)) ** 2 <= 1;
   for (let py = 0; py < n.h; py++) for (let x = 0; x < n.w; x++) {
-    const dx = Math.abs(x - mx), dy = Math.abs(py - my), dd = Math.max(dx, dy) + (dx > R - 1 && dy > R - 1 ? 1 : 0); // скруглённые углы
-    if (dd > R + 0.1) continue;
-    px(editor, n, x, py, dd > R - 1 ? grad(0.3 + ((x + py) % 2) * 0.14) : dd > R - 2 ? mix(P.pit, P.base, 0.5) : dd > R - 3 ? ((x + py) % 2 === 0 ? P.glow1 : P.glow0) : P.glow3);
+    if (inside(x, py)) { px(editor, n, x, py, mix(P.pit, P.base, hash(n.x + x, n.y + py, seed) * 0.5)); continue; }
+    if (inside(x, py, 1.45)) {                                    // обод: костяные зубцы через один, между ними тёмная бирюза
+      const ang = Math.atan2(py - my, x - mx), tooth = Math.round((ang / Math.PI) * 6) % 2 === 0;
+      px(editor, n, x, py, tooth ? grad(0.06 + hash(x, py, seed + 1) * 0.16) : mix(P.teal1, P.base, 0.4));
+    } else if (inside(x, py, 1.85)) blend(editor, n, x, py, P.teal2, 0.45); // мягкий ореол вокруг
   }
-  // кольца вибрации на конечностях: тонкая светящаяся полоса с мягким ореолом сверху и снизу
+  // сердце: неровная гроздь в центре с затухающим свечением
+  for (let py = Math.floor(my - ry); py <= my + ry; py++) for (let x = Math.floor(mx - rx); x <= mx + rx; x++) {
+    if (!inside(x, py)) continue;
+    const dd = Math.hypot((x - mx) / rx, (py - my) / ry);
+    if (dd < 0.75) blend(editor, n, x, py, P.glow0, 0.75 * (1 - dd));
+  }
+  const cxp = Math.floor(mx), cyp = Math.round(my);
+  for (const [dx, dy, c] of [[0, 0, P.glow3], [1, 0, P.glow2], [0, 1, P.glow2], [1, -1, P.glow1], [0, -1, P.glow1], [1, 1, P.glow1], [0, 2, P.glow0]]) if (inside(cxp + dx, cyp + dy)) px(editor, n, cxp + dx, cyp + dy, c);
+  // жилы на конечностях: одна-две тонкие ломаные линии сверху вниз, ярче к середине
   const limbs = o.limbs || ['right_arm', 'left_arm', 'right_leg', 'left_leg'];
   for (const name of limbs) {
     const c = cubeByName(editor, name);
     for (const face of SIDES) {
-      const f = c.faces[face]; if (!f) continue;
-      for (const frac of /leg/.test(name) ? [0.42] : [0.3, 0.62]) { // приглушённая полоса с редкими яркими точками — не неоновые обручи
-        const row = Math.round(f.h * frac);
-        for (let x = 0; x < f.w; x++) { blend(editor, f, x, row + 1, P.teal3, 0.5); px(editor, f, x, row, x % 3 === 1 ? P.glow1 : mix(P.glow0, P.teal3, 0.35)); }
+      const f = c.faces[face]; if (!f || r() < 0.25) continue;
+      let x = Math.floor(r() * f.w);
+      const start = 1 + Math.floor(r() * 2), len = Math.round(f.h * (0.45 + r() * 0.35));
+      for (let i = 0; i < len && start + i < f.h - 2; i++) {
+        const k = r(); if (k < 0.3 && x > 0) x--; else if (k > 0.7 && x < f.w - 1) x++;
+        const t = i / len;
+        px(editor, f, x, start + i, t > 0.3 && t < 0.7 && r() < 0.45 ? P.glow1 : mix(P.glow0, P.teal3, 0.3 + r() * 0.3));
       }
     }
   }
-  return NAMES;
+  return ['tendril_right', 'tendril_left'];
 }
 
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз

@@ -682,11 +682,12 @@ const EAR = ['a..a....', 'ba.ba...', '.bb.bb..', '..cbbc..', '...ccc..', '....cc
  * Сделан органично, как сам варден, без «техники»:
  *   на голове: большие ветвистые «уши»-усики, вдвое крупнее обычных (2D) — ими он слышит и звучит;
  *   на груди: раскрытая полость — тёмный овальный провал в обрамлении костяных зубцов, внутри неровное светящееся сердце;
- *   на спине: позвоночник; по рукам и ногам: тонкие светящиеся жилы, сбегающие вниз.
+ *   на спине: позвоночник; по рукам и ногам: тонкие светящиеся жилы, сбегающие вниз;
+ *   2D-элементы (flat: false — без них): гребень на макушке, плавники на руках, гребень на спине, наружные рёбра.
  * Всё на существующих костях. o.head / o.cube — кубы головы и тела, o.limbs — кубы с жилами.
  */
 export function addResonatorKit(editor, o = {}) {
-  dropOld(editor, ['fork_bar', 'fork_prong_right', 'fork_prong_left', 'tendril_right', 'tendril_left']);
+  dropOld(editor, ['fork_bar', 'fork_prong_right', 'fork_prong_left', 'tendril_right', 'tendril_left', 'head_crest', 'fin_right', 'fin_left']);
   const seed = o.seed ?? 53, r = rng(seed);
   // уши
   const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size;
@@ -731,7 +732,24 @@ export function addResonatorKit(editor, o = {}) {
       }
     }
   }
-  return ['tendril_right', 'tendril_left'];
+  const made = ['tendril_right', 'tendril_left'];
+  if (o.flat !== false) { // дополнительные 2D-элементы; flat: false — без них
+    // гребень на макушке: ряд светящихся шипов вдоль головы (плоскость по центру, вид с правого бока: зад слева)
+    const CREST = ['..a...a..a', '.ab..ab.ab', 'abc.abcabc', 'bcdbcdcbcd'].map((row) => row.slice(0, Math.max(4, hd)));
+    editor.addCube({ name: 'head_crest', bone: hb, from: [hx + hw / 2, hy + hh, hz], size: [0, CREST.length, CREST[0].length], origin: [hx + hw / 2, hy + hh, hz + hd / 2] });
+    drawPlane(editor, 'head_crest', CREST, pal);
+    // плавники-перепонки на внешней стороне рук (каждый в кости своей руки)
+    const FIN = ['..ab', '.abc', 'abcc', '.bcd', 'abcd', '.bcd', '..cd'];
+    for (const [name, armName, right] of [['fin_right', o.rightArm || 'right_arm', true], ['fin_left', o.leftArm || 'left_arm', false]]) {
+      const arm = cubeByName(editor, armName), ab = boneOf(editor, arm.name), [ax, ay, az] = arm.from, [aw, ah, ad] = arm.size;
+      const fx = right ? ax + aw : ax - FIN[0].length, fy = ay + Math.round(ah * 0.3), fz = az + ad / 2;
+      editor.addCube({ name, bone: ab, from: [fx, fy, fz], size: [FIN[0].length, FIN.length, 0], origin: [right ? ax + aw : ax, fy, fz] });
+      drawPlane(editor, name, right ? FIN : rev(FIN), pal);
+    }
+    // гребень на спине и наружные рёбра по бокам
+    made.push('head_crest', 'fin_right', 'fin_left', ...addBackSpikes(editor, { cube: body.name }), ...addSideRibs(editor, { cube: body.name }));
+  }
+  return made;
 }
 
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз

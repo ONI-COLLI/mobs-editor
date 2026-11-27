@@ -927,39 +927,42 @@ export function addAlchemistKit(editor, o = {}) {
   for (let xx = 0; xx < n.w; xx++) px(editor, n, xx, belt, xx % 2 === 0 ? grad(0.4) : grad(0.54));
   for (const xx of [2, Math.floor(n.w / 2), n.w - 3]) { px(editor, n, xx, belt - 1, P.glow2); px(editor, n, xx, belt - 2, grad(0.3)); px(editor, n, xx, belt + 1, P.glow0); }
   const sf = body.faces.south;
-  for (let py = 0; py < sf.h - 2; py++) { const t = py / (sf.h - 3), sx = Math.round(t * (sf.w - 1)); px(editor, sf, sx, py, grad(0.46)); px(editor, sf, sf.w - 1 - sx, py, grad(0.5)); }
+  for (let py = 0; py < sf.h - 2; py++) { const t = py / (sf.h - 3), sx = Math.round(t * (sf.w - 1)); px(editor, sf, sx, py, py % 3 === 1 ? M.rivet : M.base); px(editor, sf, sf.w - 1 - sx, py, M.light); } // ремни аппарата — кожа маски с заклёпками
   // ----- колбы: стекло со скруглёнными углами и бликом, жидкость с поверхностью и пузырьками
+  const LIQ = { top: '#d9eeee', mid: '#9fc3c4', dark: '#6b9698' };
   const flask = (name, from, size, level, sd) => {
     const c = editor.addCube({ name, bone: bb, from, size, origin: [from[0] + size[0] / 2, from[1] + size[1] / 2, from[2]] });
+    // аппарат — в палитре маски (лилово-серый металл и кожа, светлые ободы), а не скалка; жидкость — бледно-бирюзовая, как заклёпки
     paint(c, (face, xx, py, f) => {
-      if (face === 'up') { const e = Math.min(xx, py, f.w - 1 - xx, f.h - 1 - py); return e === 0 ? mix(P.base, P.teal1, 0.4) : mix(P.teal0, P.teal2, 0.6); }
-      if (face === 'down') return (xx + py) % 2 === 0 ? P.glow0 : P.teal2;
+      if (face === 'up') { const e = Math.min(xx, py, f.w - 1 - xx, f.h - 1 - py); return e === 0 ? M.frame2 : mix(M.dark, M.base, 0.5); }
+      if (face === 'down') return (xx + py) % 2 === 0 ? M.dark : M.seam;
       const ex = xx === 0 || xx === f.w - 1, ey = py === 0 || py === f.h - 1, top = f.h - level;
-      if (ex && ey) return mix(P.pit, P.base, 0.5);                                                                                               // срезанные углы — колба кажется круглой
+      if (ex && ey) return M.seam;                                                                                                               // срезанные углы — колба кажется круглой
+      if (py === 0) return (xx % 2 === 0 ? M.frame : M.frame2);                                                                                  // светлый металлический обод сверху
       if (py >= top) {
-        if (py === top) return ex ? P.glow1 : P.glow3;                                                                                            // поверхность жидкости
-        if (hash(f.x + xx, f.y + py, sd) < 0.16) return P.glow3;                                                                                  // пузырьки
-        return ex || ey ? P.glow0 : (xx + py) % 2 === 0 ? P.glow2 : P.glow1;
+        if (py === top) return ex ? LIQ.mid : LIQ.top;                                                                                           // поверхность жидкости
+        if (hash(f.x + xx, f.y + py, sd) < 0.16) return LIQ.top;                                                                                 // пузырьки
+        return ex || ey ? LIQ.dark : (xx + py) % 2 === 0 ? LIQ.mid : mix(LIQ.mid, LIQ.dark, 0.5);
       }
-      if (xx === 1 && py >= 1 && py < top - 1) return '#6fa3b0';                                                                                  // блик на стекле
-      return ex || ey ? mix(P.base, P.teal1, 0.35) : mix(P.teal0, P.teal2, 0.4 + hash(f.x + xx, f.y + py, sd + 1) * 0.2);
+      if (xx === 1 && py >= 2 && py < top - 1) return M.hi;                                                                                      // блик на стекле
+      return ex || ey ? M.dark : mix(M.lens, M.dark, 0.5 + hash(f.x + xx, f.y + py, sd + 1) * 0.4);                                              // тёмное стекло
     });
   };
   const fy = y + Math.round(h * 0.28);
   flask('flask_back', [cx - 3, fy, zb], [6, 6, 4], 3, seed + 20);
   const neck = editor.addCube({ name: 'flask_back_neck', bone: bb, from: [cx - 1, fy + 6, zb + 1], size: [2, 2, 2], origin: [cx, fy + 7, zb + 2] });
-  paint(neck, (face, xx, py) => (face === 'up' ? P.pit : py === 0 ? grad(0.3 + (xx % 2) * 0.1) : xx === 0 ? '#6fa3b0' : mix(P.teal0, P.teal2, 0.5)));
+  paint(neck, (face, xx, py) => (face === 'up' ? M.seam : py === 0 ? (xx % 2 === 0 ? M.frame2 : M.light) : xx === 0 ? M.hi : mix(M.lens, M.dark, 0.6)));
   const cork = editor.addCube({ name: 'flask_back_cork', bone: bb, from: [cx - 1.5, fy + 8, zb + 0.5], size: [3, 1, 3], origin: [cx, fy + 8.5, zb + 2] });
-  paint(cork, (face, xx, py, f) => (face === 'up' ? grad(0.04 + ((xx + py) % 2) * 0.1) : face === 'down' ? P.pit : grad(0.18 + (xx % 2) * 0.12)));
+  paint(cork, (face, xx, py, f) => (face === 'up' ? ((xx + py) % 2 === 0 ? M.band : M.band2) : face === 'down' ? M.seam : xx % 2 === 0 ? M.band : M.band2)); // светлая пробка, как лента на шляпе
   for (const [name, fx, lv, sd] of [['flask_hip_right', cx + 0.5, 3, seed + 30], ['flask_hip_left', cx - 3.5, 2, seed + 40]]) {
     flask(name, [fx, y - 1.5, zb], [3, 4, 3], lv, sd);
     const nk = editor.addCube({ name: name + '_neck', bone: bb, from: [fx + 1, y + 2.5, zb + 1], size: [1, 1, 1], origin: [fx + 1.5, y + 3, zb + 1.5] });
-    paint(nk, (face) => (face === 'up' ? grad(0.06) : grad(0.26)));
+    paint(nk, (face) => (face === 'up' ? M.band : M.frame2));
   }
   // ----- 2D: дым над колбой, длинные рваные полы халата с заплатами, капли кислоты
   const FUMES = ['..a...', '.a..b.', '..b...', '.b..a.', 'a..c..', '.c..b.', '..c.a.', '.c.c..'];
   editor.addCube({ name: 'fumes', bone: bb, from: [cx - 3, fy + 9, zb + 4.3], size: [6, FUMES.length, 0], origin: [cx, fy + 9, zb + 4.3] });
-  drawPlane(editor, 'fumes', FUMES, { a: P.glow2, b: P.glow1, c: P.glow0 });
+  drawPlane(editor, 'fumes', FUMES, { a: LIQ.top, b: LIQ.mid, c: LIQ.dark });
   const TW = w + 2, TH = 11, tails = [];
   for (let py = 0; py < TH; py++) {
     let row = '';

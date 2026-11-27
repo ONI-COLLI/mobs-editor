@@ -1,0 +1,89 @@
+// Построение three.js-сцены из документа.
+import * as THREE from 'three';
+import { app } from './state.js';
+import { cubeQuads, FACE_SHADE } from './model.js';
+import { sample } from './anim.js';
+
+const RAD = Math.PI / 180;
+const INSET = 0.02;
+
+export function cubeGeometry(c, W, H) {
+  const quads = cubeQuads(c), pos = [], uv = [], col = [], idx = [], names = [];
+  for (const q of quads) {
+    const b = pos.length / 3, t = q.uv, sh = FACE_SHADE[q.face];
+    q.pts.forEach((v) => { pos.push(...v); col.push(sh, sh, sh); });
+    // края грани чуть сдвинуты внутрь (2% пикселя): иначе на самой кромке видеокарта берёт соседний пиксель текстуры,
+    // и вдоль края появляется тонкая полоска чужой грани — особенно заметно на прозрачных плоскостях
+    const eu = Math.sign(t[2] - t[0]) * INSET, ev = Math.sign(t[3] - t[1]) * INSET;
+    const [u1, v1, u2, v2] = [(t[0] + eu) / W, 1 - (t[1] + ev) / H, (t[2] - eu) / W, 1 - (t[3] - ev) / H];
+    uv.push(u1, v1, u2, v1, u2, v2, u1, v2);
+    idx.push(b, b + 3, b + 2, b, b + 2, b + 1);
+    names.push(q.face);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.userData.faces = names;
+  g.userData.min = quads.min;
+  return g;
+}
+
+export class ModelView {
+  constructor() {
+    this.group = new THREE.Group();
+    this.objs = new Map(); this.meshes = []; this.texture = null; this.material = null; this.doc = null;
+  }
+  build(doc) {
+    this.dispose();
+    this.doc = doc;
+    const tex = (this.texture = new THREE.CanvasTexture(doc.display));
+    tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+    this.material = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.05, vertexColors: app.shading });
+    const add = (list, parentObj, po, vis) => {
+      for (const n of list) {
+        const v = vis && n.visible !== false;
+        const g = new THREE.Group();
+        g.position.set(n.origin[0] - po[0], n.origin[1] - po[1], n.origin[2] - po[2]);
+        g.rotation.order = 'ZYX';
+        g.rotation.set(n.rotation[0] * RAD, n.rotation[1] * RAD, n.rotation[2] * RAD);
+        g.userData.base = g.rotation.clone(); g.userData.basePos = g.position.clone();
+        g.userData.node = n;
+        parentObj.add(g); this.objs.set(n.id, g);
+        if (n.type === 'bone') { g.visible = n.visible !== false; add(n.children, g, n.origin, v); continue; }
+        const mesh = new THREE.Mesh(cubeGeometry(n, doc.W, doc.H), this.material);
+        mesh.userData.cube = n; mesh.userData.pick = v;
+        mesh.visible = n.visible !== false;
+        g.add(mesh); this.meshes.push(mesh);
+        // parentObj для куба — кость; позиция пивота относительно кости уже учтена через po
+      }
+    };
+    add(doc.children, this.group, [0, 0, 0], true);
+  }
+  /** Ставит кости в позу анимации на момент t (anim=null — исходная поза). */
+  applyPose(anim, t) {
+    for (const [id, g] of this.objs) {
+      const n = g.userData.node; if (n.type !== 'bone') continue;
+      g.rotation.copy(g.userData.base); g.position.copy(g.userData.basePos); g.scale.set(1, 1, 1);
+      const tr = anim && anim.bones[id]; if (!tr) continue;
+      if (tr.scale) { const v = sample(tr.scale, t, 'scale'); g.scale.set(v[0], v[1], v[2]); }
+      if (tr.rotation) { const v = sample(tr.rotation, t); g.rotation.x += v[0] * RAD; g.rotation.y += v[1] * RAD; g.rotation.z += v[2] * RAD; }
+      if (tr.position) { const v = sample(tr.position, t); g.position.x += v[0]; g.position.y += v[1]; g.position.z += v[2]; }
+    }
+  }
+  pickables() { return this.meshes.filter((m) => m.userData.pick); }
+  touch() { if (this.texture) this.texture.needsUpdate = true; }
+  bounds() {
+    const box = new THREE.Box3();
+    this.group.updateMatrixWorld(true);
+    for (const m of this.meshes) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+    if (box.isEmpty()) box.set(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 16, 8));
+    return box;
+  }
+  dispose() {
+    for (const m of this.meshes) m.geometry.dispose();
+    this.material?.dispose(); this.texture?.dispose();
+    this.group.clear(); this.objs.clear(); this.meshes = [];
+  }
+}

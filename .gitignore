@@ -1,0 +1,11 @@
+node_modules/
+dist/
+# оригинальные текстуры Minecraft принадлежат Mojang — не публикуем
+public/vanilla/
+# корзина библиотеки и личные настройки
+library/.trash/
+.claude/settings.local.json
+*.log
+# производные от оригинальной текстуры скелета Mojang — в публичный репозиторий не кладём
+library/Мобы/Скелет-варден.mob.json
+styles/examples/warden_skeleton*.png

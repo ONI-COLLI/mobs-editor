@@ -1,0 +1,442 @@
+// Стиль «варден / скалк»: палитра и приёмы для покраски любой модели в том же духе.
+// Это не копия пикселей оригинала, а те же правила, применённые процедурно. Описание: styles/warden.md
+// Использование:  node tools/agent.mjs проект.json --run styles/warden.mjs
+//   или в своём скрипте:  import { paintSculk } from '../styles/warden.mjs';  paintSculk(editor, { ribs: 'body' });
+//
+// Главный принцип: градиенты непрерывные и связные. Цвет берётся не из 18 опорных цветов наугад,
+// а с плавной кривой между ними (grad), а свечение накладывается полупрозрачно (blend) — как слои в игре.
+
+export const PALETTE = {
+  pit: '#050412', base: '#0d1217', base3: '#11151a', base2: '#111b21', base4: '#17282f',
+  teal0: '#0b212a', teal1: '#062e37', teal2: '#034150', teal3: '#074857', teal4: '#0f5a66',
+  bone0: '#40576c', bone1: '#6e757b', bone2: '#819988', bone3: '#a2af86', bone4: '#bbc39b', bone5: '#d1d6b6',
+  glow0: '#05625d', glow1: '#009295', glow2: '#29dfeb', glow3: '#7df3f7',
+};
+const P = PALETTE;
+/** Опорные точки главной рампы: 0 — самый светлый блик кости, 1 — основа. */
+export const STOPS = [[0, P.bone5], [0.1, P.bone4], [0.2, P.bone3], [0.3, P.bone2], [0.4, P.bone1], [0.5, P.bone0], [0.6, P.teal3], [0.7, P.teal2], [0.8, P.teal1], [0.9, P.teal0], [1, P.base]];
+const TEAL = [[0, P.teal4], [0.25, P.teal3], [0.5, P.teal2], [0.7, P.teal1], [0.85, P.teal0], [1, P.base]];
+
+const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const hex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+export const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); t = Math.max(0, Math.min(1, t)); return hex(A.map((v, i) => v + (B[i] - v) * t)); };
+/** Цвет с плавной кривой между опорными точками; steps — число ступеней квантования (меньше — «пиксельнее»). */
+export function grad(t, stops = STOPS, steps = 30) {
+  t = Math.max(0, Math.min(1, Math.round(t * steps) / steps));
+  for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+  return stops[stops.length - 1][1];
+}
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const hash = (x, y, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** Плавный шум 0..1 с размером пятна scale пикселей. */
+export function noise(x, y, scale, seed) {
+  const fx = x / scale, fy = y / scale, x0 = Math.floor(fx), y0 = Math.floor(fy), sx = fx - x0, sy = fy - y0, s = (t) => t * t * (3 - 2 * t);
+  const a = hash(x0, y0, seed), b = hash(x0 + 1, y0, seed), c = hash(x0, y0 + 1, seed), d = hash(x0 + 1, y0 + 1, seed);
+  return a + (b - a) * s(sx) + (c - a) * s(sy) + (a - b - c + d) * s(sx) * s(sy);
+}
+const SIDES = ['north', 'south', 'east', 'west'];
+const inside = (f, x, y) => x >= 0 && y >= 0 && x < f.w && y < f.h;
+const px = (ed, f, x, y, c) => { if (inside(f, x, y)) ed.setPixel(f.x + x, f.y + y, c); };
+/** Полупрозрачное наложение цвета на уже нарисованное — так делаются ореолы свечения. */
+const blend = (ed, f, x, y, c, a) => { if (!inside(f, x, y)) return; const cur = ed.getPixel(f.x + x, f.y + y); if (cur) ed.setPixel(f.x + x, f.y + y, mix(cur.slice(0, 7), c, a)); };
+
+/**
+ * Основа: не сплошной цвет. Три слоя поверх тёмного тона:
+ * крупные разводы (заметная разница тонов), бирюзовые «подпалины» там, где шум высокий, и редкий одиночный крап.
+ * К нижнему краю грань чуть светлеет и теплеет в бирюзу — длинный хвост каймы.
+ */
+export function base(ed, cube, seed, r, detail = 1) {
+  for (const [name, f] of Object.entries(cube.faces)) {
+    const side = SIDES.includes(name);
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const gx = f.x + x, gy = f.y + y;
+      const n = noise(gx, gy, 4.5, seed) * 0.6 + noise(gx, gy, 1.9, seed + 1) * 0.4;      // разводы
+      let c = mix(P.base, P.base4, Math.round(Math.max(0, n - 0.3) * 0.9 * detail * 5) / 5);
+      const m = noise(gx, gy, 3.2, seed + 2);                                             // подпалины скалка
+      if (m > 0.58) c = mix(c, P.teal1, Math.min(0.75, (m - 0.58) * 2.6) * Math.min(1, detail));
+      if (side) c = mix(c, P.teal1, Math.pow(y / Math.max(1, f.h - 1), 2.2) * 0.45);      // хвост каймы
+      const k = r() / Math.max(0.01, detail);
+      if (k < 0.05) c = mix(c, P.base4, 0.7); else if (k < 0.08) c = mix(c, P.pit, 0.5); else if (k < 0.095) c = mix(c, P.teal2, 0.6); // крап
+      px(ed, f, x, y, c);
+    }
+  }
+}
+/** Кайма скалка: градиент от светлой бирюзы у края вверх до основы. Высота рваная, внутри рядов тон гуляет, местами светлые блики. */
+export function fringe(ed, cube, seed, r) {
+  for (const face of SIDES) {
+    const f = cube.faces[face]; if (!f || f.h < 6) continue;
+    const maxH = Math.min(7, Math.max(3, Math.round(f.h * 0.45)));
+    for (let x = 0; x < f.w; x++) {
+      const hgt = Math.max(1.2, 1.4 + noise(f.x + x, f.y, 2.1, seed + 5) * (maxH - 1.4) + (r() - 0.5) * 1.6);
+      for (let i = 0; i < Math.ceil(hgt) + 1; i++) {
+        const t = i / hgt; if (t > 1.05) break;
+        const wob = (noise(f.x + x, f.y + f.h - i, 1.6, seed + 6) - 0.5) * 0.34 + (r() - 0.5) * 0.12; // тон гуляет внутри ряда
+        blend(ed, f, x, f.h - 1 - i, grad(Math.max(0, Math.min(1, t * 0.9 + 0.08 + wob)), TEAL, 16), t > 0.8 ? 0.55 : 1);
+      }
+      if (r() < 0.12) blend(ed, f, x, f.h - 1 - Math.floor(r() * 2), P.glow0, 0.7); // блик
+    }
+  }
+}
+/** Пятно скалка: плавные разводы бирюзы четырёх тонов, края в 2 пикселя растворяются в основе, несколько мягких «звёзд». */
+export function patch(ed, cube, face, seed, r) {
+  const f = cube.faces[face]; if (!f || f.w < 4 || f.h < 4) return;
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const edge = Math.min(x, y, f.w - 1 - x, f.h - 1 - y), n = noise(f.x + x, f.y + y, 3, seed + 9);
+    blend(ed, f, x, y, grad(0.1 + n * 0.6, TEAL, 12), edge === 0 ? 0.45 : edge === 1 ? 0.8 : 1);
+  }
+  const stars = Math.max(2, Math.round(f.w * f.h / 22));
+  for (let i = 0; i < stars; i++) star(ed, f, 1 + Math.floor(r() * (f.w - 2)), 1 + Math.floor(r() * (f.h - 2)), r() < 0.4 ? P.glow2 : P.glow1, 0.3);
+}
+/** Светящаяся точка с мягким ореолом: центр, 4 соседа и диагонали с убывающей прозрачностью. */
+export function star(ed, f, x, y, c = P.glow2, halo = 0.35) {
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) blend(ed, f, x + dx, y + dy, P.glow1, halo);
+  for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) blend(ed, f, x + dx, y + dy, P.glow0, halo * 0.45);
+  px(ed, f, x, y, c);
+}
+/**
+ * Костяные клинья: группы по 2–3 колонки. Сверху блик, больше половины длины — светлая кость,
+ * затем один длинный непрерывный спуск через серо-синий и бирюзу в основу. Края клина и всего блока темнее середины.
+ */
+export function ribs(ed, cube, face, seed, r, o = {}) {
+  const f = cube.faces[face]; if (!f || f.w < 5 || f.h < 6) return;
+  const top = o.top ?? 1, x0 = o.x ?? 1, x1 = f.w - 1 - (o.x ?? 1), maxLen = Math.max(5, f.h - top - 1) * (o.height ?? 0.75);
+  let x = x0;
+  while (x <= x1) {
+    const w = Math.min(x1 - x + 1, r() < 0.45 ? 3 : 2), len = maxLen * (0.7 + r() * 0.3), start = top + Math.floor(r() * 2.5);
+    for (let k = 0; k < w; k++) {
+      const col = x + k, edgeW = w > 1 && (k === 0 || k === w - 1) ? 0.06 : 0, edgeB = Math.min(col - x0, x1 - col) === 0 ? 0.1 : 0;
+      const l = len * (k === Math.floor((w - 1) / 2) ? 1 : 0.88);
+      blend(ed, f, col, start - 1, P.teal1, 0.5);
+      for (let i = 0; start + i < f.h; i++) {
+        const u = i / l, t = (u < 0.5 ? 0.02 + u * 0.36 : 0.2 + (u - 0.5) * 1.6) + edgeW + edgeB;
+        if (t >= 1) break;
+        px(ed, f, col, start + i, grad(t));
+      }
+    }
+    x += w;
+    if (x <= x1) { // узкая тень между клиньями: тот же градиент, сдвинутый в тёмную часть
+      const l = len * 0.8;
+      for (let i = 0; start + 1 + i < f.h; i++) { const t = 0.42 + (i / l) * 0.6; if (t >= 1) break; px(ed, f, x, start + 1 + i, grad(t)); }
+      x += 1;
+    }
+  }
+}
+/**
+ * Костяная конечность — как костяные пластины на теле вардена: от верха вниз идёт светлая кость вертикальными клиньями,
+ * больше половины длины она светлая, затем одним спуском гаснет через серо-синий и бирюзу в тёмную основу.
+ * Нижний край рваный, между клиньями узкие тени, рёбра грани чуть темнее середины. Красятся все боковые грани и верх.
+ * o.length — доля высоты под кость (по умолчанию 0.95: кость почти до кисти).
+ * o.from: 'bottom' — наоборот: кость на кисти, светлая у нижнего края и гаснет вверх (длина по умолчанию 0.6), красится низ вместо верха.
+ */
+export function boneLimb(ed, cube, seed, r, o = {}) {
+  const bottom = o.from === 'bottom'; // кость на кисти: светлая у нижнего края, гаснет вверх к плечу
+  const up = bottom ? cube.faces.down : cube.faces.up;
+  if (up) for (let y = 0; y < up.h; y++) for (let x = 0; x < up.w; x++) {
+    const edge = Math.min(x, y, up.w - 1 - x, up.h - 1 - y);
+    px(ed, up, x, y, grad(0.03 + noise(up.x + x, up.y + y, 2, seed + 20) * 0.14 + (edge === 0 ? 0.08 : 0)));
+  }
+  for (const face of SIDES) {
+    const f = cube.faces[face]; if (!f || f.h < 4) continue;
+    const maxLen = f.h * (o.length ?? (bottom ? 0.6 : 0.95));
+    for (let x = 0; x < f.w; x++) {
+      const n = noise(f.x + x, f.y, 1.4, seed + 21), len = maxLen * (0.72 + n * 0.28) + (r() - 0.5) * 1.2;
+      const groove = n < 0.34 ? 0.2 : 0, edge = f.w > 2 && (x === 0 || x === f.w - 1) ? 0.05 : 0; // тень между клиньями и у рёбер грани
+      const tone = (hash(f.x + x, 0, seed + 23) - 0.5) * 0.09;                                  // каждый клин своего тона
+      for (let y = 0; y < f.h; y++) {
+        const u = y / len, t = (u < 0.55 ? 0.03 + u * 0.3 : 0.2 + (u - 0.55) * 1.85) + groove + edge + tone + (noise(f.x + x, f.y + y, 1.3, seed + 22) - 0.5) * 0.07 + (r() < 0.08 ? 0.07 : 0);
+        if (t >= 0.97) break;
+        px(ed, f, x, bottom ? f.h - 1 - y : y, grad(Math.max(0, t)));
+      }
+    }
+  }
+}
+/** Позвоночник: перекладины, ширина меняется плавной дугой; от светлой середины цвет непрерывно спадает в стороны, между перекладинами — тень. */
+export function spine(ed, cube, face, seed, o = {}) {
+  const f = cube.faces[face]; if (!f || f.w < 5 || f.h < 6) return;
+  const cx = (f.w - 1) / 2, rows = Math.min(f.h - 2, o.rows ?? Math.round(f.h * 0.65));
+  for (let i = 0; i < rows; i++) {
+    const bar = i % 2 === 0, half = 0.8 + Math.sin(((i + 0.5) / rows) * Math.PI) * (f.w * 0.3);
+    for (let x = 0; x < f.w; x++) {
+      const d = Math.abs(x - cx), t = bar ? 0.03 + Math.pow(d / (half + 2.2), 1.6) * 1.05 : 0.45 + Math.pow(d / (half + 1), 1.3) * 0.6;
+      if (t < 0.97) px(ed, f, x, 1 + i, grad(t));
+    }
+  }
+}
+/** Ядро: мягкие концентрические кольца (плавная волна яркости) и светящееся сердце с радиальным затуханием. */
+export function core(ed, cube, face, seed, r, o = {}) {
+  const f = cube.faces[face]; if (!f || f.w < 6 || f.h < 5) return;
+  const w = o.w ?? Math.min(f.w - 2, 9), h = o.h ?? Math.min(f.h - 2, 7), cx = (o.x ?? (f.w - w) / 2) + (w - 1) / 2, cy = (o.y ?? 1) + (h - 1) / 2;
+  for (let y = Math.floor(cy - h / 2) - 1; y <= cy + h / 2 + 1; y++) for (let x = Math.floor(cx - w / 2) - 1; x <= cx + w / 2 + 1; x++) {
+    const rho = Math.hypot((x - cx) / (w / 2), (y - cy) / (h / 2)); if (rho > 1.15) continue;
+    const wave = 0.5 + 0.5 * Math.cos(rho * Math.PI * 2.4 + 0.6), fade = Math.max(0, 1 - Math.pow(rho / 1.15, 3));
+    blend(ed, f, x, y, P.teal1, wave * 0.55 * fade);                       // кольца
+    blend(ed, f, x, y, P.glow1, Math.pow(Math.max(0, 1 - rho * 1.9), 1.5) * (0.55 + noise(x, y, 1.5, seed) * 0.4)); // свечение сердца
+  }
+  const n = Math.max(2, Math.round(w * h / 18));
+  for (let i = 0; i < n; i++) px(ed, f, Math.round(cx + (r() - 0.5) * w * 0.3), Math.round(cy + (r() - 0.5) * h * 0.3), r() < 0.5 ? P.glow2 : mix(P.glow1, P.glow2, 0.5));
+}
+/** Когти у нижнего края: костяной штрих, вверх и в стороны уходит по рампе. */
+export function claws(ed, cube, face) {
+  const f = cube.faces[face]; if (!f || f.w < 3 || f.h < 6) return;
+  const n = f.w >= 6 ? 3 : 2, step = f.w / (n + 1), y = f.h - 2;
+  for (let i = 1; i <= n; i++) {
+    const x = Math.round(step * i - 0.5);
+    [0.1, 0.32, 0.55, 0.75, 0.9].forEach((t, k) => blend(ed, f, x, y - k, grad(t), k < 3 ? 1 : 0.7));
+    for (const dx of [-1, 1]) { blend(ed, f, x + dx, y, grad(0.55), 0.8); blend(ed, f, x + dx, y - 1, grad(0.7), 0.6); }
+  }
+}
+/** Тёмная впадина (пасть, глазница): провал, сверху и снизу бирюзовые «губы» с плавным затуханием. */
+export function pit(ed, cube, face, x, y, w, h) {
+  const f = cube.faces[face]; if (!f) return;
+  for (let yy = -3; yy <= h + 2; yy++) for (let xx = -2; xx <= w + 1; xx++) {
+    const dx = xx < 0 ? -xx : xx >= w ? xx - w + 1 : 0, dy = yy < 0 ? -yy : yy >= h ? yy - h + 1 : 0;
+    if (!dx && !dy) { px(ed, f, x + xx, y + yy, P.pit); continue; }
+    const d = Math.hypot(dx * 1.4, dy), a = Math.max(0, 1 - d / 3.2);
+    blend(ed, f, x + xx, y + yy, dy && !dx ? grad(0.15 + d * 0.22, TEAL, 12) : P.teal1, a * (dy === 1 && !dx ? 1 : 0.6));
+  }
+}
+/**
+ * Лицо: две тёмные глазницы со светящимся зрачком и бирюзовой «бровью», пасть с костяными зубами.
+ * Пропорции берутся от размера грани, лицо симметрично. o.eyes: false — без глаз (как у вардена), o.teeth: false — без зубов.
+ */
+export function face(ed, cube, faceName = 'north', o = {}) {
+  const f = cube.faces[faceName]; if (!f || f.w < 6 || f.h < 6) return;
+  const w = f.w, h = f.h;
+  // расчищаем место под лицо: ровная тёмная площадка, чтобы детали читались
+  for (let y = Math.round(h * 0.15); y < h; y++) for (let x = 0; x < w; x++) blend(ed, f, x, y, P.base, x === 0 || x === w - 1 ? 0.5 : 0.85);
+  const mw = Math.max(3, Math.round(w * 0.62)), mx = Math.floor((w - mw) / 2), my = Math.round(h * 0.7), mh = Math.max(1, Math.round(h * 0.16));
+  pit(ed, cube, faceName, mx, my, mw, mh);
+  if (o.teeth !== false) for (let i = 0; i < mw; i++) {
+    const mirror = Math.min(i, mw - 1 - i); if (mirror % 2 === 1 && mw > 3) continue;       // зубы через один, симметрично
+    px(ed, f, mx + i, my, grad(mirror === 0 ? 0.22 : 0.06));
+    if (mh > 1) blend(ed, f, mx + i, my + 1, grad(0.45), 0.55);
+  }
+  if (o.eyes !== false) {
+    const ew = Math.max(1, Math.round(w * 0.25)), eh = Math.max(1, Math.round(h * 0.22)), ex = Math.max(1, Math.round(w * 0.125)), ey = Math.round(h * 0.34);
+    for (const [x0, inner] of [[ex, ex + ew - 1], [w - ex - ew, w - ex - ew]]) {
+      pit(ed, cube, faceName, x0, ey, ew, eh);
+      const gy = ey + eh - 1;                                                               // зрачок — во внутреннем нижнем углу глазницы
+      if (ew * eh > 4) { blend(ed, f, inner, gy - 1, P.glow0, 0.75); blend(ed, f, inner + (inner === x0 ? 1 : -1), gy, P.glow0, 0.75); } // в маленькой глазнице ореол съел бы тень
+      px(ed, f, inner, gy, P.glow2);
+      for (let k = -1; k <= ew; k++) blend(ed, f, x0 + k, ey - 1, P.teal3, k < 0 || k >= ew ? 0.35 : 0.8); // бровь
+    }
+    if (h >= 8) for (let y = ey + eh; y < my - 1; y++) blend(ed, f, Math.floor((w - 1) / 2), y, grad(0.5), 0.5), blend(ed, f, Math.ceil((w - 1) / 2), y, grad(0.5), 0.5); // переносица
+  }
+}
+/** Схема лица зомби 8×8: цифры — яркость кожи (0 тёмная … 9 светлая), E — глаз. Светлый лоб, глаза-полоски, тёмный нос, тёмный подбородок. */
+const ZOMBIE_FACE = ['22333322', '23577532', '58999985', '75999957', '5EE98EE5', '57722775', '34233243', '22010122'];
+const SKIN = [[0, P.base], [0.25, P.teal0], [0.5, P.teal1], [0.72, P.teal2], [0.88, P.teal3], [1, '#2a6b78']];
+/**
+ * Лицо зомби в палитре скалка: та же узнаваемая раскладка (чёрные глаза-полоски, светлый лоб и скулы, тёмный нос и рот),
+ * но кожа — оттенки бирюзы, глаза — провалы. Схема растягивается под размер грани. o.glowEyes: true — светящийся зрачок.
+ */
+export function zombieFace(ed, cube, faceName = 'north', o = {}) {
+  const f = cube.faces[faceName]; if (!f || f.w < 4 || f.h < 4) return;
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const sx = Math.min(7, Math.floor((x * 8) / f.w)), sy = Math.min(7, Math.floor((y * 8) / f.h)), ch = ZOMBIE_FACE[sy][sx];
+    if (ch === 'E') { px(ed, f, x, y, P.pit); continue; }
+    const wob = (noise(f.x + x, f.y + y, 1.7, 3) - 0.5) * 0.08; // лёгкая неровность кожи
+    blend(ed, f, x, y, grad(Math.max(0, Math.min(1, +ch / 9 + wob)), SKIN, 18), y === f.h - 1 ? 0.6 : 1);
+  }
+  if (o.glowEyes) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const at = (xx) => ZOMBIE_FACE[Math.min(7, Math.floor((y * 8) / f.h))][Math.min(7, Math.floor((xx * 8) / f.w))];
+    const inner = x < f.w / 2 ? x + 1 : x - 1; // зрачок — пиксель глаза, ближний к переносице
+    if (at(x) === 'E' && at(inner) !== 'E') { px(ed, f, x, y, P.glow2); blend(ed, f, x, y + 1, P.glow0, 0.4); }
+  }
+}
+/** Схема черепа 8×8: цифры — тон кости (1 светлый … 4 тень), E — глазница, N — нос, T — щель между зубами, '.' — основа. */
+const SKULL_FACE = ['.233332.', '21111112', '11111111', '1EE11EE1', '2EE22EE2', '322NN223', '.3T3T3T.', '........'];
+/**
+ * Лицо-череп: костяная маска на тёмной голове. Кость по общей рампе (светлый лоб, тени к краям), глазницы и нос — провалы,
+ * зубы разделены тёмными щелями. Вокруг маски — мягкий переход в бирюзу, в глазницах по светящемуся зрачку (o.glowEyes: false — без них).
+ */
+export function skullFace(ed, cube, faceName = 'north', o = {}) {
+  const f = cube.faces[faceName]; if (!f || f.w < 4 || f.h < 4) return;
+  const at = (x, y) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? '.' : SKULL_FACE[Math.min(7, Math.floor((y * 8) / f.h))][Math.min(7, Math.floor((x * 8) / f.w))]);
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const ch = at(x, y);
+    if (ch === '.') { // ореол: рядом с костью основа уходит в серо-синий и бирюзу
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => /[1-4]/.test(at(x + dx, y + dy))).length;
+      if (near) blend(ed, f, x, y, grad(0.62), 0.35 + near * 0.15);
+      continue;
+    }
+    if (ch === 'E' || ch === 'N') { px(ed, f, x, y, P.pit); continue; }
+    if (ch === 'T') { px(ed, f, x, y, grad(0.78)); continue; }
+    px(ed, f, x, y, grad(Math.max(0, (+ch - 1) * 0.085 + 0.02 + (noise(f.x + x, f.y + y, 1.6, 4) - 0.5) * 0.07)));
+  }
+  if (o.glowEyes !== false) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const inner = x < f.w / 2 ? x + 1 : x - 1;
+    if (at(x, y) === 'E' && at(inner, y) !== 'E' && at(x, y + 1) !== 'E') px(ed, f, x, y, P.glow2); // зрачок: внутренний нижний угол глазницы
+  }
+}
+/** Россыпь мягких светящихся точек по тёмным местам (в игре это отдельный слой). Гуще к низу. */
+export function sparkles(ed, cube, r, density = 0.01, skip = null) {
+  for (const face of SIDES) {
+    const f = cube.faces[face]; if (!f || face === skip) continue;
+    for (let y = 1; y < f.h - 3; y++) for (let x = 0; x < f.w; x++) {
+      if (r() > density * (0.4 + (1.2 * y) / f.h)) continue;
+      const c = rgb((ed.getPixel(f.x + x, f.y + y) || P.base).slice(0, 7));
+      if (c[0] + c[1] + c[2] > 110) continue; // только по тёмному, не поверх кости и скалка
+      star(ed, f, x, y, r() < 0.35 ? P.glow2 : P.glow1, 0.22);
+    }
+  }
+}
+
+/**
+ * Перекраска с сохранением исходного рисунка: форма костей, тени и детали остаются как в оригинальной текстуре,
+ * меняются только цвета. Яркость каждого пикселя переводится в главную рампу стиля: светлое → кость, тёмное → бирюза и основа.
+ * opts: creep — насколько низ боковых граней уходит в скалк (0 — нет, по умолчанию 0.35), gamma — контраст (больше 1 — темнее середина),
+ *       dark — до какой точки рампы доходят самые тёмные пиксели (по умолчанию 0.9), glowEyes — зрачки в самых тёмных пикселях лица,
+ *       shift — общий сдвиг в тёмную сторону рампы (0…0.5: больше бирюзы и основы, меньше светлой кости),
+ *       keepLight — доля самых светлых пикселей, которые остаются костью несмотря на сдвиг (по умолчанию 0.12),
+ *       face — куб с лицом (по умолчанию head), sparkle — густота искр (по умолчанию 0.006), seed.
+ */
+export function remapToSculk(editor, opts = {}) {
+  const info = editor.info(), cubes = [];
+  const walk = (list) => list.forEach((b) => { cubes.push(...b.cubes); walk(b.bones); });
+  walk(info.bones); cubes.push(...info.looseCubes);
+  for (let i = cubes.length - 1; i >= 0; i--) if (cubes[i].size.includes(0)) cubes.splice(i, 1); // 2D-плоскости не перекрашиваем
+  const lum = (c) => { const [r, g, b] = rgb(c.slice(0, 7)); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  const all = [];
+  const faces = cubes.map((c) => ({ c, faces: Object.fromEntries(Object.keys(c.faces).map((f) => [f, editor.getFace(c.name, f)])) }));
+  for (const { faces: fs } of faces) for (const f of Object.values(fs)) for (const row of f.rows) for (const v of row) if (v) all.push(lum(v));
+  if (!all.length) throw new Error('Текстура пустая — перекрашивать нечего');
+  all.sort((a, b) => a - b);
+  const lo = all[Math.floor(all.length * 0.02)], hi = all[Math.floor(all.length * 0.98)], span = Math.max(1, hi - lo);
+  const creep = opts.creep ?? 0.35, gamma = opts.gamma ?? 1, dark = opts.dark ?? 0.9, r = rng(opts.seed ?? 5), done = new Set();
+  const shift = opts.shift ?? 0, keep = opts.keepLight ?? 0.12, hiCut = (all[Math.floor(all.length * (1 - keep))] - lo) / span;
+  editor.batch(() => {
+    for (const { c, faces: fs } of faces) for (const [name, f] of Object.entries(fs)) {
+      const side = SIDES.includes(name);
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+        const v = f.rows[y][x], key = (f.x + x) + ',' + (f.y + y);
+        if (!v || done.has(key)) continue; // общую развёртку зеркальных конечностей красим один раз
+        done.add(key);
+        const n = Math.max(0, Math.min(1, (lum(v) - lo) / span));
+        let t = Math.pow(1 - n, gamma) * dark;
+        if (shift) t += shift * (n >= hiCut ? 0.25 : 1); // блики кости почти не темним — иначе пропадёт рисунок
+        if (side && creep) t += creep * Math.pow(y / Math.max(1, f.h - 1), 2.2);
+        editor.setPixel(f.x + x, f.y + y, grad(Math.min(1, t)));
+      }
+    }
+    const fc = cubes.find((c) => c.name === (opts.face ?? 'head'));
+    if (fc && fc.faces.north && opts.glowEyes !== false) { // зрачки: в каждой половине лица — самый тёмный пиксель исходника, ближний к переносице
+      const f = faces.find((x) => x.c === fc).faces.north, w = f.w;
+      for (const half of [0, 1]) {
+        let best = null;
+        // глаза ищем в средней полосе лица (не рот): тёмный пиксель, ближний к переносице
+        for (let y = Math.floor(f.h * 0.3); y <= Math.floor(f.h * 0.6); y++) for (let x = half ? Math.ceil(w / 2) + 1 : 0; x < (half ? w : Math.floor(w / 2) - 1); x++) {
+          const v = f.rows[y][x]; if (!v || lum(v) > lo + span * 0.25) continue;
+          const score = Math.abs(x - (w - 1) / 2) - y * 0.1;
+          if (!best || score < best.score) best = { x, y, score };
+        }
+        if (best) editor.setPixel(f.x + best.x, f.y + best.y, P.glow2);
+      }
+    }
+    for (const c of cubes) if (!c.size.includes(0)) sparkles(editor, c, r, opts.sparkle ?? 0.006, fc && c.name === fc.name ? 'north' : null);
+  });
+  return { cubes: cubes.length, range: [Math.round(lo), Math.round(hi)], colors: editor.colors({ limit: 999 }).length };
+}
+
+/* ---------- 2D-элементы: плоскости нулевой толщины с прозрачным фоном ---------- */
+const rev = (rows) => rows.map((row) => [...row].reverse().join(''));
+/** Рисует силуэт на обеих сторонах плоскости. rows — как видно спереди (плоскость XY) или с правого бока моба (плоскость YZ). */
+export function drawPlane(editor, name, rows, palette) {
+  const c = editor.fillCube(name, null) || null; void c;
+  const faces = editor.info(), find = (list) => { for (const b of list) { const hit = b.cubes.find((x) => x.name === name) || find(b.bones); if (hit) return hit; } return null; };
+  const cube = find(faces.bones) || faces.looseCubes.find((x) => x.name === name);
+  if (cube.faces.north) { editor.drawFace(name, 'north', rows, palette); editor.drawFace(name, 'south', rev(rows), palette); }
+  else if (cube.faces.east) { editor.drawFace(name, 'east', rows, palette); editor.drawFace(name, 'west', rev(rows), palette); }
+  else { editor.drawFace(name, 'up', rows, palette); editor.drawFace(name, 'down', rows, palette); }
+}
+const cubeByName = (editor, name) => { const i = editor.info(); let hit = i.looseCubes.find((x) => x.name === name); const walk = (l) => l.forEach((b) => { hit ||= b.cubes.find((x) => x.name === name); walk(b.bones); }); walk(i.bones); if (!hit) throw new Error('Нет куба «' + name + '»'); return hit; };
+const boneOf = (editor, name) => { let res = null; const walk = (l) => l.forEach((b) => { if (b.cubes.some((x) => x.name === name)) res = b.name; walk(b.bones); }); walk(editor.info().bones); return res; };
+
+const TENDRIL = ['a.a...', 'ba.b..', '.bbc..', '..ccd.', '...dde', '....ee']; // правый усик, вид спереди: кончики наружу и вверх
+const TENDRIL_PAL = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.6), d: P.teal3, e: P.teal2 };
+/** Усики-антенны по бокам головы, как у вардена: ветвистые, от тёмной бирюзы у корня к яркому свечению на кончиках. */
+const dropOld = (editor, names) => { const have = new Set(); const walk = (l) => l.forEach((b) => { b.cubes.forEach((c) => have.add(c.name)); walk(b.bones); }); walk(editor.info().bones); for (const n of names) if (have.has(n)) editor.removeCube(n); };
+export function addTendrils(editor, o = {}) {
+  dropOld(editor, ['tendril_right', 'tendril_left']);
+  const head = cubeByName(editor, o.cube || 'head'), bone = boneOf(editor, head.name), [x, y, z] = head.from, [w, h, d] = head.size;
+  const zc = z + Math.round(d / 2), y0 = y + h - 4, ww = TENDRIL[0].length, hh = TENDRIL.length;
+  editor.addCube({ name: 'tendril_right', bone, from: [x + w, y0, zc], size: [ww, hh, 0], origin: [x + w, y0, zc] });
+  editor.addCube({ name: 'tendril_left', bone, from: [x - ww, y0, zc], size: [ww, hh, 0], origin: [x, y0, zc] });
+  drawPlane(editor, 'tendril_right', TENDRIL, TENDRIL_PAL);
+  drawPlane(editor, 'tendril_left', rev(TENDRIL), TENDRIL_PAL);
+  return ['tendril_right', 'tendril_left'];
+}
+const SPIKES_PAL = { 5: P.bone5, 4: P.bone4, 3: P.bone3, 2: P.bone2, 1: P.bone0, t: P.teal2 };
+/** Костяной гребень вдоль спины: плоскость по центру, шипы смотрят назад и вверх, у корня уходят в бирюзу. */
+export function addBackSpikes(editor, o = {}) {
+  dropOld(editor, ['back_spikes']);
+  const body = cubeByName(editor, o.cube || 'body'), bone = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size;
+  const depth = 4, n = Math.max(2, Math.floor((h - 1) / 3)), rows = ['....'];
+  for (let i = 0; i < n; i++) rows.push('54..', '.432', i === n - 1 ? '..1t' : '...t'); // вид с правого бока: зад слева
+  editor.addCube({ name: 'back_spikes', bone, from: [x + w / 2, y + h - rows.length, z + d], size: [0, rows.length, depth], origin: [x + w / 2, y + h, z + d] });
+  drawPlane(editor, 'back_spikes', rows, SPIKES_PAL);
+  return ['back_spikes'];
+}
+
+const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
+const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
+/** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */
+export function addSideRibs(editor, o = {}) {
+  dropOld(editor, ['rib_right_1', 'rib_right_2', 'rib_left_1', 'rib_left_2']);
+  const body = cubeByName(editor, o.cube || 'body'), bone = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size;
+  const ww = RIB[0].length, hh = RIB.length, zz = z + d + (o.offset ?? 1), names = [];
+  [0, 1].forEach((i) => {
+    const y0 = y + h - 2 - hh - i * (hh - 1);
+    editor.addCube({ name: `rib_right_${i + 1}`, bone, from: [x + w - 1, y0, zz], size: [ww, hh, 0], origin: [x + w - 1, y0 + hh, zz] });
+    editor.addCube({ name: `rib_left_${i + 1}`, bone, from: [x + 1 - ww, y0, zz], size: [ww, hh, 0], origin: [x + 1, y0 + hh, zz] });
+    drawPlane(editor, `rib_right_${i + 1}`, rev(RIB), RIB_PAL); drawPlane(editor, `rib_left_${i + 1}`, RIB, RIB_PAL);
+    names.push(`rib_right_${i + 1}`, `rib_left_${i + 1}`);
+  });
+  return names;
+}
+
+/**
+ * Красит всю модель в стиле вардена.
+ * opts: ribs — куб с клиньями спереди и позвоночником сзади (по умолчанию body или самый крупный),
+ *       core — куб с ядром на передней грани (по умолчанию тот же, если хватает высоты; false — без ядра),
+ *       patches — кубы с пятном скалка сверху (по умолчанию head), face — куб с лицом (по умолчанию head), eyes: false — без глаз, teeth: false — без зубов,
+ *       boneLimbs — кубы, целиком покрытые костью сверху вниз (например руки), boneLength — доля их высоты под кость, boneFrom: 'bottom' — кость снизу, на кистях,
+ *       faceStyle: 'zombie' — лицо зомби в палитре скалка (glowEyes: true — со светящимися зрачками),
+ *       faceStyle: 'skull' — костяная маска-череп (glowEyes: false — без зрачков),
+ *       claws — кубы с когтями (по умолчанию все с «leg» в имени), sparkle — густота искр, seed,
+ *       detail — насыщенность основы деталями: 0 — почти ровная, как у оригинала на больших гранях; 1 — по умолчанию, без плоских мест.
+ */
+export function paintSculk(editor, opts = {}) {
+  const info = editor.info(), cubes = [];
+  const walk = (list) => list.forEach((b) => { cubes.push(...b.cubes); walk(b.bones); });
+  walk(info.bones); cubes.push(...info.looseCubes);
+  for (let i = cubes.length - 1; i >= 0; i--) if (cubes[i].size.includes(0)) cubes.splice(i, 1); // 2D-плоскости не закрашиваем: у них прозрачный фон
+  if (!cubes.length) throw new Error('В модели нет кубов');
+  void 0;
+  const vol = (c) => c.size[0] * c.size[1] * c.size[2];
+  const main = opts.ribs || (cubes.find((c) => c.name === 'body') || [...cubes].sort((a, b) => vol(b) - vol(a))[0]).name;
+  const coreCube = opts.core === false ? null : opts.core ?? main, patches = opts.patches || ['head'], faceCube = opts.face ?? 'head';
+  const clawCubes = opts.claws || cubes.filter((c) => /leg/.test(c.name)).map((c) => c.name);
+  const seed = opts.seed ?? 7, r = rng(seed);
+  editor.batch(() => {
+    for (const c of cubes) { base(editor, c, seed, r, opts.detail ?? 1); fringe(editor, c, seed, r); }
+    for (const c of cubes) {
+      const n = c.faces.north;
+      if (c.name === main) {
+        const withCore = c.name === coreCube && n && n.h >= 16, // на низкой грани ядро и рёбра вместе не помещаются — остаются рёбра
+           coreH = withCore ? Math.min(6, Math.round(n.h * 0.36)) : 0;
+        ribs(editor, c, 'north', seed, r, { top: withCore ? coreH : 1 });
+        if (withCore) core(editor, c, 'north', seed, r, { h: coreH });
+        spine(editor, c, 'south', seed);
+      } else if (c.name === coreCube) core(editor, c, 'north', seed, r);
+      if (patches.includes(c.name)) patch(editor, c, 'up', seed, r);
+      if (clawCubes.includes(c.name)) claws(editor, c, 'north');
+      if ((opts.boneLimbs || []).includes(c.name)) boneLimb(editor, c, seed, r, { length: opts.boneLength, from: opts.boneFrom });
+      if (c.name === faceCube && n) { if (opts.faceStyle === 'zombie') zombieFace(editor, c, 'north', { glowEyes: opts.glowEyes }); else if (opts.faceStyle === 'skull') skullFace(editor, c, 'north', { glowEyes: opts.glowEyes }); else face(editor, c, 'north', { eyes: opts.eyes, teeth: opts.teeth }); }
+    }
+    for (const c of cubes) sparkles(editor, c, r, opts.sparkle ?? 0.01, c.name === faceCube ? 'north' : null);
+  });
+  return { cubes: cubes.length, main, core: coreCube, patches, face: faceCube, claws: clawCubes, colors: editor.colors({ limit: 999 }).length };
+}
+
+export default (editor) => paintSculk(editor);

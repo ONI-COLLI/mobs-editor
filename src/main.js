@@ -10,7 +10,7 @@ import { animPanel } from './animpanel.js';
 import { scriptPanel } from './scriptpanel.js';
 import { libraryFilesPanel } from './librarypanel.js';
 import { dock, stack } from './dock.js';
-import { projectTreePanel } from './treepanel.js';
+import { projectTreePanel, docHash } from './treepanel.js';
 import { libFile } from './libapi.js';
 import { icon } from './icons.js';
 import { createAPI } from './api.js';
@@ -252,7 +252,7 @@ if (import.meta.env.DEV) window.__editor = { app, bus, exportBB, importBB }; // 
       const kind = o.kind === 'skin' ? 'skin' : 'mob';
       {
         store.set('backup.' + kind, app.docs[kind].toJSON()); // прежняя работа этого браузера — «Правка → Вернуть заменённую работу»
-        await openProjectObject(o); store.set('lib.open.' + kind, want); store.set('lib.cwd', want.split('/').slice(0, -1).join('/'));
+        await openProjectObject(o); store.set('lib.open.' + kind, want); store.set('lib.hash.' + kind, docHash(app.docs[kind])); store.set('lib.cwd', want.split('/').slice(0, -1).join('/'));
         showIn(bottom, 'bottom', 'files'); bus.emit('tab'); toast('Открыто из библиотеки: ' + want);
       }
     } catch (e) { toast('Не удалось открыть «' + want + '»: ' + e.message); }

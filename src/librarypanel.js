@@ -4,6 +4,7 @@ import { app, bus, store } from './state.js';
 import { h, toast } from './util.js';
 import { icon } from './icons.js';
 import { apiURL, isStatic, libTree } from './libapi.js';
+import { docHash } from './treepanel.js';
 
 const base = (name) => name.replace(/\.(mob|skin)\.json$|\.json$/i, '');
 const cleanFile = (s) => s.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/^\.+/, '').slice(0, 80);
@@ -57,6 +58,7 @@ export function libraryFilesPanel(host) {
     if (!confirm(`Открыть «${base(f.name)}»? Текущий ${o.kind === 'skin' ? 'скин' : 'моб'} в редакторе будет заменён (он останется в библиотеке, только если вы его сохранили).`)) return;
     await host.open(o);
     store.set('lib.open.' + (o.kind === 'skin' ? 'skin' : 'mob'), join(cwd, f.name));
+    store.set('lib.hash.' + (o.kind === 'skin' ? 'skin' : 'mob'), docHash(app.docs[o.kind === 'skin' ? 'skin' : 'mob']));
     toast(`Открыто: ${base(f.name)}`); refresh();
   });
   const write = async (path, overwrite) => {

@@ -8,6 +8,9 @@ import { libTree, libFile, isStatic } from './libapi.js';
 const base = (name) => name.replace(/\.(mob|skin)\.json$|\.json$/i, '');
 const LOOP = { loop: 'цикл', once: 'один раз', hold: 'замирает' };
 
+/** Отпечаток документа: по нему видно, менялась ли модель с момента открытия из библиотеки. */
+export function docHash(doc) { const t = JSON.stringify(doc.toJSON()); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + t.length; }
+
 /** host: { open(obj): Promise } */
 export function projectTreePanel(host) {
   const list = h('div', { class: 'tree ptree' }), note = h('div', { class: 'hint' });
@@ -27,9 +30,25 @@ export function projectTreePanel(host) {
       if (!quiet) { list.replaceChildren(); note.textContent = 'Библиотека пока недоступна.'; }
       return;
     }
-    const s = JSON.stringify(data, (k, v) => (k === 'thumb' ? (v ? v.length : 0) : v)) + '|' + current() + '|' + app.tab + '|' + app.docs.mob.animId + '|' + playingAll;
+    const s = JSON.stringify(data, (k, v) => (k === 'thumb' ? (v ? v.length : 0) : v)) + '|' + current() + '|' + app.tab + '|' + app.docs.mob.animId + '|' + playingAll + '|' + (loaded()[current()] || '');
+    if (await syncOpen()) return refresh(quiet);
     if (quiet && s === sig) return;
     sig = s; render();
+  }
+  /* ----- открытая из библиотеки модель следует за библиотекой, пока её не правили ----- */
+  const hashOf = (kind) => docHash(app.docs[kind]);
+  const findFile = (node, path) => node.files.find((f) => f.path === path) || node.folders.map((n) => findFile(n, path)).find(Boolean) || null;
+  let ready = false, syncing = false;
+  /** Если файл в библиотеке новее того, что открыт в этом браузере, а пользователь ничего не менял — перечитываем его сами. */
+  async function syncOpen() {
+    if (!ready || syncing || !data) return false;
+    const kind = app.tab, path = store.get('lib.open.' + kind, null), f = path && findFile(data, path);
+    if (!f || f.kind === 'broken' || loaded()[path] === f.mtime) return false;
+    const was = store.get('lib.hash.' + kind, null);
+    if (was && was !== hashOf(kind)) return false; // есть свои правки — не трогаем, покажем жёлтую кнопку «перечитать»
+    syncing = true;
+    try { const anim = app.docs.mob.anim?.name, on = app.anim.on; if (await ensureOpen(f, true)) { if (kind === 'mob' && on && anim) setAnim(anim, app.anim.playing); toast('Обновлено из библиотеки: ' + base(f.name)); return true; } } finally { syncing = false; }
+    return false;
   }
 
   /** Открывает файл в редакторе (если он ещё не открыт или изменился на диске). Прежняя работа уходит в «Правка → Вернуть заменённую работу». */
@@ -41,6 +60,7 @@ export function projectTreePanel(host) {
     store.set('backup.' + kind, app.docs[kind].toJSON());
     await host.open(o);
     store.set('lib.open.' + kind, f.path); store.set('tree.mtime', { ...loaded(), [f.path]: f.mtime });
+    store.set('lib.hash.' + kind, hashOf(kind)); // отпечаток «как открыли»: по нему видно, правил ли пользователь модель
     return true;
   }
   const stopAll = () => { playToken++; playingAll = null; };
@@ -106,7 +126,7 @@ export function projectTreePanel(host) {
     note.textContent = rows.length ? 'Клик по модели раскрывает её: внутри сама модель и анимации. Клик по анимации открывает моба и проигрывает её в 3D-виде и в предпросмотре.' : (isStatic() ? 'В опубликованной библиотеке пока ничего нет.' : 'Библиотека пуста. Сохраните работу на вкладке «Библиотека» внизу.');
   }
 
-  bus.on('tab', () => refresh());
+  bus.on('tab', () => { ready = true; refresh(); }); // первое событие tab приходит, когда сохранённые документы уже загружены
   bus.on('anim', () => { sig = ''; if (data) render(); });
   bus.on('dock', () => refresh(true));
   setInterval(() => { if (el.offsetParent && !isStatic()) refresh(true); }, 4000); // подхватываем правки второго агента на диске

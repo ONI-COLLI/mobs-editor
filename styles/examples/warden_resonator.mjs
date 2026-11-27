@@ -5,6 +5,6 @@
 import { paintSculk, addResonatorKit } from '../warden.mjs';
 export default (editor) => editor.batch(() => {
   editor.setName('sculk_resonator');
-  paintSculk(editor, { faceStyle: 'zombie', glowEyes: true, ribs: false, core: false, seed: 53 }); // грудь рисует addResonatorKit
+  paintSculk(editor, { faceStyle: 'zombie', glowEyes: true, ribs: false, core: false, skin: 'plates', seed: 53 }); // своя фактура: пепельные пластины с трещинами вместо гладкого скалка, // грудь рисует addResonatorKit
   return addResonatorKit(editor);
 });

@@ -61,6 +61,28 @@ export function base(ed, cube, seed, r, detail = 1) {
     }
   }
 }
+/** Пепельная кожа для лица зомби: от тёмной основы к серо-голубому, без бирюзы. */
+export const ASH_SKIN = [[0, P.base], [0.3, '#1b2a36'], [0.55, '#2c4152'], [0.8, P.bone0], [1, '#6f8493']];
+/**
+ * Окаменевшая кожа: серо-голубые пластины неправильной формы, разделённые тёмными трещинами, в которых местами тлеет свет.
+ * Заметно отличается от гладкого тёмного скалка обычных зомби — для особых мобов (skin: 'plates' в paintSculk).
+ * Трещины идут по границам ячеек: пиксель — трещина, если он почти одинаково близок к двум соседним центрам пластин.
+ */
+export function plates(ed, cube, seed, o = {}) {
+  const cell = o.cell ?? 3.2;
+  for (const f of Object.values(cube.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const gx = f.x + x, gy = f.y + y, cx0 = Math.floor(gx / cell), cy0 = Math.floor(gy / cell);
+    let d1 = 9, d2 = 9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const px0 = (cx0 + i + hash(cx0 + i, cy0 + j, seed + 71)) * cell, py0 = (cy0 + j + hash(cx0 + i, cy0 + j, seed + 72)) * cell;
+      const d = Math.hypot(gx + 0.5 - px0, gy + 0.5 - py0);
+      if (d < d1) { d2 = d1; d1 = d; id = hash(cx0 + i, cy0 + j, seed + 73); } else if (d < d2) d2 = d;
+    }
+    if (d2 - d1 < 0.75) { px(ed, f, x, y, hash(gx, gy, seed + 74) < 0.14 ? P.glow0 : mix(P.pit, P.teal1, 0.35 + hash(gx, gy, seed + 75) * 0.4)); continue; } // трещина
+    const tone = 0.22 + id * 0.5 - Math.min(0.12, d1 * 0.03);                                     // у каждой пластины свой тон, к краю чуть темнее
+    px(ed, f, x, y, mix('#18232d', P.bone0, Math.max(0, Math.min(1, tone))));
+  }
+}
 /** Кайма скалка: градиент от светлой бирюзы у края вверх до основы. Высота рваная, внутри рядов тон гуляет, местами светлые блики. */
 export function fringe(ed, cube, seed, r) {
   for (const face of SIDES) {
@@ -236,7 +258,7 @@ export function zombieFace(ed, cube, faceName = 'north', o = {}) {
     const sx = Math.min(7, Math.floor((x * 8) / f.w)), sy = Math.min(7, Math.floor((y * 8) / f.h)), ch = ZOMBIE_FACE[sy][sx];
     if (ch === 'E') { px(ed, f, x, y, P.pit); continue; }
     const wob = (noise(f.x + x, f.y + y, 1.7, 3) - 0.5) * 0.08; // лёгкая неровность кожи
-    blend(ed, f, x, y, grad(Math.max(0, Math.min(1, +ch / 9 + wob)), SKIN, 18), y === f.h - 1 ? 0.6 : 1);
+    blend(ed, f, x, y, grad(Math.max(0, Math.min(1, +ch / 9 + wob)), o.skin || SKIN, 18), y === f.h - 1 ? 0.6 : 1); // o.skin — свои опорные цвета кожи
   }
   if (o.glowEyes) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
     const at = (xx) => ZOMBIE_FACE[Math.min(7, Math.floor((y * 8) / f.h))][Math.min(7, Math.floor((xx * 8) / f.w))];
@@ -825,7 +847,7 @@ export function paintSculk(editor, opts = {}) {
   const clawCubes = opts.claws || cubes.filter((c) => /leg/.test(c.name)).map((c) => c.name);
   const seed = opts.seed ?? 7, r = rng(seed);
   editor.batch(() => {
-    for (const c of cubes) { base(editor, c, seed, r, opts.detail ?? 1); fringe(editor, c, seed, r); }
+    for (const c of cubes) { base(editor, c, seed, r, opts.detail ?? 1); if (opts.skin === 'plates') plates(editor, c, seed); fringe(editor, c, seed, r); }
     for (const c of cubes) {
       const n = c.faces.north;
       if (c.name === main) {
@@ -838,7 +860,7 @@ export function paintSculk(editor, opts = {}) {
       if (patches.includes(c.name)) patch(editor, c, 'up', seed, r);
       if (clawCubes.includes(c.name)) claws(editor, c, 'north');
       if ((opts.boneLimbs || []).includes(c.name)) boneLimb(editor, c, seed, r, { length: opts.boneLength, from: opts.boneFrom });
-      if (c.name === faceCube && n) { if (opts.faceStyle === 'zombie') zombieFace(editor, c, 'north', { glowEyes: opts.glowEyes }); else if (opts.faceStyle === 'skull') skullFace(editor, c, 'north', { glowEyes: opts.glowEyes }); else face(editor, c, 'north', { eyes: opts.eyes, teeth: opts.teeth }); }
+      if (c.name === faceCube && n) { if (opts.faceStyle === 'zombie') zombieFace(editor, c, 'north', { glowEyes: opts.glowEyes, skin: opts.skin === 'plates' ? ASH_SKIN : undefined }); else if (opts.faceStyle === 'skull') skullFace(editor, c, 'north', { glowEyes: opts.glowEyes }); else face(editor, c, 'north', { eyes: opts.eyes, teeth: opts.teeth }); }
     }
     for (const c of cubes) sparkles(editor, c, r, opts.sparkle ?? 0.01, c.name === faceCube ? 'north' : null);
   });

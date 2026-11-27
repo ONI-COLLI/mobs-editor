@@ -397,6 +397,49 @@ export function addHeart(editor, o = {}) {
   return ['heart'];
 }
 
+const RING = ['..aba..', '.b...b.', 'a.....a', 'b.....b', 'a.....a', '.b...b.', '..aba..'];
+/**
+ * Звуковая пушка на руке — оружие для моба, который стреляет звуковой волной (sonic boom вардена).
+ * Идёт вдоль руки: в покое смотрит вниз, а когда рука поднята на 90° вперёд — стреляет вперёд.
+ *   наруч (кость, к раструбу уходит в скалк) → раструб с костяными зубами и светящимся жерлом → плоское кольцо волны.
+ * Создаёт кости weapon (потомок кости руки) и sonic_ring (потомок weapon) — их можно анимировать отдельно:
+ * отдача пушки, пульсация и вылет кольца (scale / position у sonic_ring). o.arm — куб руки (по умолчанию right_arm).
+ */
+export function addSonicCannon(editor, o = {}) {
+  dropOld(editor, ['cannon_guard', 'cannon_bell', 'sonic_ring']);
+  const arm = cubeByName(editor, o.arm || 'right_arm'), armBone = boneOf(editor, arm.name), [ax, ay, az] = arm.from, [aw, , ad] = arm.size;
+  const cx = ax + aw / 2, cz = az + ad / 2, seed = o.seed ?? 21, r = rng(seed);
+  const have = new Set(); const walk = (l) => l.forEach((b) => { have.add(b.name); walk(b.bones); }); walk(editor.info().bones);
+  if (!have.has('weapon')) editor.addBone({ name: 'weapon', parent: armBone, origin: [cx, ay, cz] });       // кости создаём один раз: к ним привязываются анимации
+  if (!have.has('sonic_ring')) editor.addBone({ name: 'sonic_ring', parent: 'weapon', origin: [cx, ay - 6, cz] });
+  const guard = editor.addCube({ name: 'cannon_guard', bone: 'weapon', from: [cx - 1.5, ay - 1, cz - 1.5], size: [3, 5, 3], origin: [cx, ay, cz] });
+  const bell = editor.addCube({ name: 'cannon_bell', bone: 'weapon', from: [cx - 2.5, ay - 4, cz - 2.5], size: [5, 3, 5], origin: [cx, ay, cz] });
+  editor.addCube({ name: 'sonic_ring', bone: 'sonic_ring', from: [cx - 3.5, ay - 6, cz - 3.5], size: [7, 0, 7], origin: [cx, ay - 6, cz] });
+  // наруч: светлая кость сверху, книзу гаснет в скалк
+  boneLimb(editor, guard, seed, r, { length: 1.25 });
+  // раструб: тёмный скалк, сверху пятно, по нижнему краю — костяные зубы через один
+  base(editor, bell, seed, r); patch(editor, bell, 'up', seed, r);
+  for (const face of SIDES) {
+    const f = bell.faces[face];
+    for (let x = 0; x < f.w; x++) {
+      blend(editor, f, x, f.h - 2, P.teal2, 0.7);
+      px(editor, f, x, f.h - 1, x % 2 === 0 ? grad(x === 0 || x === f.w - 1 ? 0.18 : 0.05) : P.teal0);
+      if (x % 2 === 0) blend(editor, f, x, f.h - 2, grad(0.35), 0.6);
+    }
+  }
+  // жерло (нижняя грань): костяной обод, тёмный провал, светящаяся середина
+  const d = bell.faces.down, mid = (d.w - 1) / 2, midY = (d.h - 1) / 2;
+  for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+    const ring = Math.max(Math.abs(x - mid), Math.abs(y - midY));
+    px(editor, d, x, y, ring >= mid ? ((x + y) % 2 === 0 ? grad(0.08) : grad(0.4)) : ring >= mid - 1 ? (ring === 0 ? P.glow2 : P.pit) : P.glow2);
+  }
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) blend(editor, d, mid + dx, midY + dy, P.glow1, 0.75);
+  px(editor, d, mid, midY, P.glow3);
+  // кольцо звуковой волны: плоскость с прозрачной серединой
+  drawPlane(editor, 'sonic_ring', RING, { a: P.glow2, b: mix(P.glow2, P.glow1, 0.55) });
+  return ['cannon_guard', 'cannon_bell', 'sonic_ring'];
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

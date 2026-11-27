@@ -104,6 +104,7 @@ export class Doc {
     bus.emit('display', this);
   }
   resizeTex(W, H) {
+    this.ctx.putImageData(this.img, 0, 0); // img — источник истины: внутри batch холст ещё не обновлён, без этого правки терялись
     const old = this.canvas, copy = document.createElement('canvas');
     copy.width = this.W; copy.height = this.H; copy.getContext('2d').drawImage(old, 0, 0);
     this._setSize(W, H);

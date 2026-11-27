@@ -7,3 +7,5 @@ library/.trash/
 .claude/settings.local.json
 *.log
 styles/examples/warden_skeleton*.png
+# рабочий план по мобам чужого плагина — не публикуем
+MOBS.md

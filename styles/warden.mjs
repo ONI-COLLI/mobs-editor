@@ -492,6 +492,107 @@ export function addSonicHorn(editor, o = {}) {
   return ['horn_barrel', 'horn_bell', 'horn_stock', 'sonic_ring'];
 }
 
+/**
+ * Бомба из скалка — тёмный «шар»: углы граней затемнены, по рёбрам бирюза, в середине каждой грани светящееся ядро,
+ * сверху костяной фитиль с огоньком. Лучше всего читается при размере 3×3×3.
+ * o: { name, bone, from, size (по умолчанию [3,3,3]), fuse: false — без фитиля }. Возвращает имена созданных кубов.
+ */
+export function addBomb(editor, o) {
+  const size = o.size || [3, 3, 3], [x, y, z] = o.from, seed = o.seed ?? 5, names = [o.name];
+  dropOld(editor, [o.name, o.name + '_fuse']);
+  const c = editor.addCube({ name: o.name, bone: o.bone, from: o.from, size, origin: [x + size[0] / 2, y + size[1] / 2, z + size[2] / 2] });
+  for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) {
+    const ex = px0 === 0 || px0 === f.w - 1, ey = py === 0 || py === f.h - 1, n = hash(f.x + px0, f.y + py, seed);
+    let col = ex && ey ? mix(P.pit, P.base, 0.6) : ex || ey ? mix(P.base, P.teal1, 0.35 + n * 0.4) : f.w < 3 ? P.glow1 : P.glow2; // угол → ребро → ядро
+    if (f.w < 3 || f.h < 3) col = px0 === f.w - 1 && py === 0 ? P.glow2 : mix(P.base, P.teal1, 0.3 + n * 0.45); // маленькая бомба: ядро — один пиксель
+    if (!ex && !ey && face === 'down') col = P.teal2;
+    if (!ex && !ey && face === 'up') col = o.fuse === false ? P.glow1 : grad(0.3);                                         // гнездо фитиля
+    if ((ex !== ey) && n < 0.22 && SIDES.includes(face)) col = P.glow0;                                                    // редкая светящаяся трещина
+    editor.setPixel(f.x + px0, f.y + py, col);
+  }
+  if (o.fuse !== false) {
+    const fx = x + size[0] / 2 - 0.5, fz = z + size[2] / 2 - 0.5;
+    const fuse = editor.addCube({ name: o.name + '_fuse', bone: o.bone, from: [fx, y + size[1], fz], size: [1, 2, 1], origin: [fx + 0.5, y + size[1], fz + 0.5] });
+    for (const [face, f] of Object.entries(fuse.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++)
+      editor.setPixel(f.x + px0, f.y + py, face === 'up' || (SIDES.includes(face) && py === 0) ? P.glow3 : grad(0.12 + py * 0.3));
+    names.push(o.name + '_fuse');
+  }
+  return names;
+}
+const KIT = ['satchel', 'pack_bag', 'pack_flap', 'pack_charges', 'pack_pocket_right', 'pack_pocket_left'];
+/**
+ * Снаряжение бомбардира поверх готовой покраски. Рюкзак собран из нескольких объёмов, а не одним ящиком:
+ *   мешок из тёмной кожи скалка со швом и стежками → костяной клапан внахлёст с застёжкой → связка шашек сверху →
+ *   боковые карманы; по бокам рюкзака висят две крупные бомбы с фитилями, на поясе спереди — ещё две маленькие.
+ * На теле — перевязь через грудь, лямки рюкзака на плечах и пояс. Всё привязано к кости тела. o.cube — куб тела (по умолчанию body).
+ */
+export function addBombardierKit(editor, o = {}) {
+  const body = cubeByName(editor, o.cube || 'body'), bone = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size, seed = o.seed ?? 31;
+  dropOld(editor, KIT);
+  const zb = z + d, cx = x + w / 2, out = [];
+  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  const leather = (f, px0, py) => mix(P.base, P.teal1, 0.3 + noise(f.x + px0, f.y + py, 2.4, seed) * 0.55);
+  // мешок
+  const bw = w - 2, bh = Math.round(h * 0.5), by = y + 2;
+  const bag = editor.addCube({ name: 'pack_bag', bone, from: [cx - bw / 2, by, zb], size: [bw, bh, 3], origin: [cx, by + bh / 2, zb] });
+  paint(bag, (face, px0, py, f) => {
+    if (face === 'up') return P.pit;
+    if (face === 'down') return mix(P.base, P.pit, 0.5);
+    let col = leather(f, px0, py);
+    if (py === f.h - 1) col = mix(col, P.pit, 0.55);                                                 // тень под низом
+    if (face === 'south' && px0 === Math.floor(f.w / 2) && py > 1) col = mix(col, P.pit, 0.5);       // шов посередине
+    if (py === f.h - 2 && px0 % 2 === 0) col = grad(0.42);                                           // стежки понизу
+    return col;
+  });
+  // клапан: шире и глубже мешка, костяной, светлый сверху
+  const fy = by + bh - 2;
+  const flap = editor.addCube({ name: 'pack_flap', bone, from: [cx - bw / 2 - 0.5, fy, zb], size: [bw + 1, 3, 3.5], origin: [cx, fy + 1.5, zb] });
+  paint(flap, (face, px0, py, f) => {
+    if (face === 'down') return mix(P.base, P.pit, 0.4);
+    const edgeX = px0 === 0 || px0 === f.w - 1;
+    let t = face === 'up' ? 0.04 + noise(f.x + px0, f.y + py, 1.8, seed + 3) * 0.12 : 0.1 + py * 0.14 + (edgeX ? 0.08 : 0);
+    if (face !== 'up' && py === f.h - 1) t = 0.52;                                                   // тёмная кромка клапана
+    let col = grad(t);
+    if (face === 'south' && py === f.h - 1 && Math.abs(px0 - (f.w - 1) / 2) < 1) col = P.glow2;      // застёжка
+    return col;
+  });
+  // связка шашек поверх клапана: три «палки» с костяными торцами и бирюзовыми перевязками
+  const cy = fy + 3;
+  const charges = editor.addCube({ name: 'pack_charges', bone, from: [cx - bw / 2, cy, zb + 0.5], size: [bw, 2, 2], origin: [cx, cy + 1, zb + 1.5] });
+  paint(charges, (face, px0, py, f) => {
+    if (face === 'east' || face === 'west') return (px0 + py) % 2 === 0 ? grad(0.08) : grad(0.36);   // торцы шашек
+    const row = face === 'up' || face === 'down' ? py : py, tie = px0 === 1 || px0 === f.w - 2;
+    if (tie) return P.teal3;
+    return row % 2 === 0 ? mix(P.teal1, P.glow0, 0.55) : mix(P.base, P.teal1, 0.7);
+  });
+  // боковые карманы
+  for (const [name, sx] of [['pack_pocket_right', cx + bw / 2], ['pack_pocket_left', cx - bw / 2 - 1]]) {
+    const pk = editor.addCube({ name, bone, from: [sx, by + 0.5, zb + 0.5], size: [1, 3, 2], origin: [sx + 0.5, by + 2, zb + 1.5] });
+    paint(pk, (face, px0, py, f) => (face === 'up' ? grad(0.3) : py === 0 ? grad(0.4) : leather(f, px0, py)));
+  }
+  out.push(...KIT.slice(1));
+  // бомбы: две крупные висят по бокам рюкзака на уровне клапана, две маленькие — на поясе спереди
+  for (const n of ['bomb_pack_right', 'bomb_pack_left', 'bomb_belt_right', 'bomb_belt_left']) dropOld(editor, [n, n + '_fuse']);
+  out.push(...addBomb(editor, { name: 'bomb_pack_right', bone, from: [cx + bw / 2 + 0.5, fy - 2.5, zb + 0.5], seed: 11 }));
+  out.push(...addBomb(editor, { name: 'bomb_pack_left', bone, from: [cx - bw / 2 - 3.5, fy - 2.5, zb + 0.5], seed: 12 }));
+  out.push(...addBomb(editor, { name: 'bomb_belt_right', bone, from: [x + w - 2.5, y + 0.5, z - 2], size: [2, 2, 2], seed: 13, fuse: false }));
+  out.push(...addBomb(editor, { name: 'bomb_belt_left', bone, from: [x + 0.5, y + 0.5, z - 2], size: [2, 2, 2], seed: 14, fuse: false }));
+  // на теле: перевязь через грудь, лямки рюкзака и пояс
+  for (const face of ['north', 'south']) {
+    const f = body.faces[face];
+    for (let py = 0; py < f.h - 2; py++) {
+      const t = py / (f.h - 3), sx = Math.round(t * (f.w - 2)), xx = face === 'north' ? sx : f.w - 2 - sx;
+      editor.setPixel(f.x + xx, f.y + py, grad(0.3 + (py % 3 === 1 ? -0.14 : 0.06)));
+      editor.setPixel(f.x + xx + 1, f.y + py, py % 3 === 1 ? P.glow1 : grad(0.5));                   // капсюли
+    }
+    if (face === 'north') for (const sxp of [1, f.w - 2]) for (let py = 0; py < Math.round(f.h * 0.45); py++) editor.setPixel(f.x + sxp, f.y + py, mix(P.teal1, P.pit, py % 2 ? 0.2 : 0.45)); // лямки
+  }
+  const up = body.faces.up; if (up) for (const sxp of [1, up.w - 2]) for (let py = 0; py < up.h; py++) editor.setPixel(up.x + sxp, up.y + py, mix(P.teal1, P.pit, 0.35));
+  for (const face of SIDES) { const f = body.faces[face]; for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + f.h - 3, grad(0.34 + (px0 % 2) * 0.12)); }
+  return out;
+}
+
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */
@@ -528,7 +629,7 @@ export function paintSculk(editor, opts = {}) {
   if (!cubes.length) throw new Error('В модели нет кубов');
   void 0;
   const vol = (c) => c.size[0] * c.size[1] * c.size[2];
-  const main = opts.ribs || (cubes.find((c) => c.name === 'body') || [...cubes].sort((a, b) => vol(b) - vol(a))[0]).name;
+  const main = opts.ribs === false ? null : opts.ribs || (cubes.find((c) => c.name === 'body') || [...cubes].sort((a, b) => vol(b) - vol(a))[0]).name; // ribs: false — без рёбер и позвоночника
   const coreCube = opts.core === false ? null : opts.core ?? main, patches = opts.patches || ['head'], faceCube = opts.face ?? 'head';
   const clawCubes = opts.claws || cubes.filter((c) => /leg/.test(c.name)).map((c) => c.name);
   const seed = opts.seed ?? 7, r = rng(seed);

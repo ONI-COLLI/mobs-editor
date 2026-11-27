@@ -676,6 +676,51 @@ export function addTrapperKit(editor, o = {}) {
   return made;
 }
 
+/**
+ * Облик резонатора поверх готовой покраски — моб, который в ответ на удар выпускает звуковой импульс.
+ *   на голове: костяной камертон — перекладина и два зубца со светящимися кончиками (вместо усиков);
+ *   на груди: резонансное ядро — кольца и светящееся сердце (рисует paintSculk с core: 'body');
+ *   на спине: позвоночник из костяных перекладин; на руках и ногах: светящиеся «кольца вибрации».
+ * Всё на существующих костях: камертон — в кости головы. o.head / o.cube — кубы головы и тела, o.limbs — кубы с кольцами.
+ */
+export function addResonatorKit(editor, o = {}) {
+  const NAMES = ['fork_bar', 'fork_prong_right', 'fork_prong_left'];
+  dropOld(editor, NAMES);
+  const seed = o.seed ?? 53;
+  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size;
+  const top = hy + hh, cx = hx + hw / 2, cz = hz + hd / 2, span = Math.max(4, hw - 2), ph = Math.max(3, Math.round(hh * 0.55));
+  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  const bar = editor.addCube({ name: 'fork_bar', bone: hb, from: [cx - span / 2, top, cz - 0.5], size: [span, 1, 1], origin: [cx, top, cz] });
+  paint(bar, (face, px0, py, f) => (face === 'down' ? P.pit : grad(0.2 + (face === 'up' ? -0.1 : 0.06) + (Math.abs(px0 - (f.w - 1) / 2) < 1 && face !== 'east' && face !== 'west' ? 0.2 : 0))));
+  for (const [name, px0] of [['fork_prong_right', cx + span / 2 - 1], ['fork_prong_left', cx - span / 2]]) {
+    const pr = editor.addCube({ name, bone: hb, from: [px0, top + 1, cz - 0.5], size: [1, ph, 1], origin: [px0 + 0.5, top + 1, cz] });
+    paint(pr, (face, x, py, f) => (face === 'up' ? P.glow3 : face === 'down' ? P.pit : py === 0 ? P.glow2 : py === 1 ? mix(P.glow1, P.bone4, 0.5) : grad(0.04 + (py - 2) * 0.09))); // кончик светится, книзу кость темнеет
+  }
+  // позвоночник на спине
+  const body = cubeByName(editor, o.cube || 'body');
+  spine(editor, body, 'south', seed);
+  // резонатор на груди: «динамик» из колец — костяной обод, тёмный зазор, светящееся кольцо и яркое ядро
+  const n = body.faces.north, R = Math.min(n.w / 2 - 0.5, 3.5), mx = (n.w - 1) / 2, my = Math.min(n.h - 2 - R, R + 1);
+  for (let py = 0; py < n.h; py++) for (let x = 0; x < n.w; x++) {
+    const dx = Math.abs(x - mx), dy = Math.abs(py - my), dd = Math.max(dx, dy) + (dx > R - 1 && dy > R - 1 ? 1 : 0); // скруглённые углы
+    if (dd > R + 0.1) continue;
+    px(editor, n, x, py, dd > R - 1 ? grad(0.3 + ((x + py) % 2) * 0.14) : dd > R - 2 ? mix(P.pit, P.base, 0.5) : dd > R - 3 ? ((x + py) % 2 === 0 ? P.glow1 : P.glow0) : P.glow3);
+  }
+  // кольца вибрации на конечностях: тонкая светящаяся полоса с мягким ореолом сверху и снизу
+  const limbs = o.limbs || ['right_arm', 'left_arm', 'right_leg', 'left_leg'];
+  for (const name of limbs) {
+    const c = cubeByName(editor, name);
+    for (const face of SIDES) {
+      const f = c.faces[face]; if (!f) continue;
+      for (const frac of /leg/.test(name) ? [0.42] : [0.3, 0.62]) { // приглушённая полоса с редкими яркими точками — не неоновые обручи
+        const row = Math.round(f.h * frac);
+        for (let x = 0; x < f.w; x++) { blend(editor, f, x, row + 1, P.teal3, 0.5); px(editor, f, x, row, x % 3 === 1 ? P.glow1 : mix(P.glow0, P.teal3, 0.35)); }
+      }
+    }
+  }
+  return NAMES;
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

@@ -440,6 +440,58 @@ export function addSonicCannon(editor, o = {}) {
   return ['cannon_guard', 'cannon_bell', 'sonic_ring'];
 }
 
+/**
+ * Звуковой рог — оружие-предмет в руке (не часть тела) для моба со звуковой атакой.
+ * Лежит в кисти и смотрит вперёд: костяной приклад сзади → ствол (кость у рукояти, к раструбу уходит в скалк, с перехватами) →
+ * раструб с костяными зубами и светящимся жерлом → плоское кольцо волны перед ним.
+ * Всё оружие — в кости weapon (потомок кости руки, пивот в кисти), кольцо — в кости sonic_ring: предмет можно вращать в руке,
+ * убирать и анимировать отдельно. Для выстрела: рука +90° по X, weapon −90° по X — рог остаётся направлен вперёд.
+ * o.arm — куб руки (по умолчанию right_arm), o.length — длина ствола.
+ */
+export function addSonicHorn(editor, o = {}) {
+  dropOld(editor, ['cannon_guard', 'cannon_bell', 'horn_barrel', 'horn_bell', 'horn_stock', 'sonic_ring']);
+  const arm = cubeByName(editor, o.arm || 'right_arm'), armBone = boneOf(editor, arm.name), [ax, ay, az] = arm.from, [aw, , ad] = arm.size;
+  const cx = ax + aw / 2, cz = az + ad / 2, len = o.length ?? 8, seed = o.seed ?? 21, r = rng(seed);
+  const y0 = ay - 2, zf = cz - 1 - len;                       // ствол лежит прямо под кистью и выходит вперёд (−Z)
+  const have = new Set(); const walk = (l) => l.forEach((b) => { have.add(b.name); walk(b.bones); }); walk(editor.info().bones);
+  if (!have.has('weapon')) editor.addBone({ name: 'weapon', parent: armBone, origin: [cx, ay, cz] }); // кости создаём один раз: к ним привязываются анимации
+  else editor.setBone('weapon', { origin: [cx, ay, cz] });
+  if (!have.has('sonic_ring')) editor.addBone({ name: 'sonic_ring', parent: 'weapon', origin: [cx, y0 + 1, zf - 4] });
+  else editor.setBone('sonic_ring', { origin: [cx, y0 + 1, zf - 4] });
+  const hand = [cx, ay, cz];
+  const barrel = editor.addCube({ name: 'horn_barrel', bone: 'weapon', from: [cx - 1, y0, zf], size: [2, 2, len + 2], origin: hand, inflate: 0.1 }); // чуть толще руки: грани не совпадают и не мерцают
+  const bell = editor.addCube({ name: 'horn_bell', bone: 'weapon', from: [cx - 2, y0 - 1, zf - 2], size: [4, 4, 2], origin: hand });
+  const stock = editor.addCube({ name: 'horn_stock', bone: 'weapon', from: [cx - 0.5, y0 + 0.5, cz + 1], size: [1, 1, 3], origin: hand });
+  editor.addCube({ name: 'sonic_ring', bone: 'sonic_ring', from: [cx - 3.5, y0 - 2.5, zf - 4], size: [7, 7, 0], origin: [cx, y0 + 1, zf - 4] });
+  // вдоль ствола: 0 — у приклада, 1 — у раструба. На каждой грани своя ось (см. таблицу граней в CLAUDE.md)
+  const along = (name, f, x, y) => (name === 'east' ? x / (f.w - 1) : name === 'west' ? 1 - x / (f.w - 1) : name === 'up' || name === 'down' ? 1 - y / (f.h - 1) : 0.5);
+  for (const [name, f] of Object.entries(barrel.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    if (name === 'north' || name === 'south') { px(editor, f, x, y, name === 'south' ? grad(0.3) : P.pit); continue; }
+    const t = along(name, f, x, y), step = Math.round(t * (len + 1)), band = step % 3 === 2;      // перехваты через каждые три пикселя
+    const shade = (name === 'down' ? 0.12 : name === 'up' ? -0.02 : 0.04) + (noise(f.x + x, f.y + y, 1.5, seed) - 0.5) * 0.06;
+    px(editor, f, x, y, grad(Math.max(0, Math.min(0.95, 0.06 + t * 0.62 + (band ? 0.2 : 0) + shade))));
+  }
+  for (const f of Object.values(stock.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, grad(0.08 + ((x + y) % 2) * 0.1));
+  // раструб: тёмный скалк, по переднему краю костяные зубы через один
+  base(editor, bell, seed, r);
+  for (const [name, f] of Object.entries(bell.faces)) {
+    if (name === 'north' || name === 'south') continue;
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const front = name === 'east' ? x === f.w - 1 : name === 'west' ? x === 0 : y === f.h - 1; // передняя кромка грани
+      const i = name === 'east' || name === 'west' ? y : x;
+      if (front) px(editor, f, x, y, i % 2 === 0 ? grad(0.06) : P.teal1); else blend(editor, f, x, y, P.teal2, 0.55);
+    }
+  }
+  const m = bell.faces.north, mid = (m.w - 1) / 2, midY = (m.h - 1) / 2;                          // жерло
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const ring = Math.max(Math.abs(x - mid), Math.abs(y - midY));
+    px(editor, m, x, y, ring > mid - 0.6 ? ((x + y) % 2 === 0 ? grad(0.08) : grad(0.42)) : ring > 1 ? P.pit : (x + y) % 2 === 0 ? P.glow2 : P.glow1);
+  }
+  const b = bell.faces.south; for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) px(editor, b, x, y, mix(P.base, P.teal1, 0.5));
+  drawPlane(editor, 'sonic_ring', RING, { a: P.glow2, b: mix(P.glow2, P.glow1, 0.55) });
+  return ['horn_barrel', 'horn_bell', 'horn_stock', 'sonic_ring'];
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

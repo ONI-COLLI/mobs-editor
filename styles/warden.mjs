@@ -1931,11 +1931,15 @@ export function paintSentinel(editor, o = {}) {
     const e = x === 0 || x === f.w - 1 ? 0.08 : 0, n = (hash(f.x + x, f.y + y, seed) - 0.5) * 0.06;
     px(editor, f, x, y, N(k + Math.pow(u / frac, 1.8) * 0.75 + e + n));             // кость держится почти до низа пластины, потом ступенями уходит в бирюзу
   } };
+  const has = (n) => all.some((x) => x.name === n);
   for (const s of ['left', 'right']) { plate(c(`${s}_shoulder`), 1); plate(c(`${s}_forearm`), 0.85, 0.02); plate(c(`${s}_upper`), 0.45, 0.08);
+    for (const [n, fr, k] of [[`${s}_shoulder_cap`, 1.2, 0], [`${s}_pad`, 1, 0.02], [`${s}_forearm_bulge`, 0.9, 0], [`${s}_elbow_spike`, 1.2, 0.04]]) if (has(n)) plate(c(n), fr, k);
     for (const n of all.filter((x) => new RegExp(`^${s}_(finger|thumb)`).test(x.name))) plate(c(n.name), 1.2, /claw/.test(n.name) ? -0.02 : 0.04);
-    plate(c(`${s}_knee`), 1.1, 0.04); claws(editor, c(`${s}_thigh`), 'north'); }
+    plate(c(`${s}_knee`), 1.1, 0.04); if (has(`${s}_foot`)) claws(editor, c(`${s}_foot`), 'north'); else claws(editor, c(`${s}_thigh`), 'north'); }
   for (const n of all.filter((x) => /^rib_|^spine_/.test(x.name))) plate(c(n.name), 1.2, 0.02);
   plate(c('chest'), 0.2, 0.25);                                                        // кромка плеч
+  if (has('shoulders_top')) plate(c('shoulders_top'), 1, 0.3);
+  if (has('brow')) plate(c('brow'), 1.2, 0.3);
   // сердце и провал за рёбрами
   for (const f of Object.values(c('resonant_heart').faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
     const d = Math.max(Math.abs((x + 0.5) / f.w - 0.5), Math.abs((y + 0.5) / f.h - 0.5)) * 2; px(editor, f, x, y, d < 0.4 ? P.glow3 : d < 0.75 ? P.glow2 : P.glow1); }
@@ -1947,6 +1951,67 @@ export function paintSentinel(editor, o = {}) {
   for (const n of all.filter((x) => /tendril|horn_branch/.test(x.name))) { const k = c(n.name);
     for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
       px(editor, f, x, y, face === 'up' || (y === 0 && /_2$|_0$/.test(n.name) && /branch|_2$/.test(n.name)) ? P.glow2 : (x + y) % 3 === 0 ? P.glow1 : y < f.h / 2 ? P.teal4 : P.teal2); }
-  for (const s of ['left', 'right']) for (const f of Object.values(c(`${s}_thigh`).faces)) for (let x = 0; x < f.w; x++) px(editor, f, x, f.h - 1, P.pit);
+  for (const s of ['left', 'right']) { const k = has(`${s}_foot`) ? c(`${s}_foot`) : c(`${s}_thigh`); for (const f of Object.values(k.faces)) for (let x = 0; x < f.w; x++) px(editor, f, x, f.h - 1, P.pit); }
   return { seed };
+}
+
+/**
+ * Страж, вариант 2 — менее квадратный: ступенчатые наросты, сужения и скосы (повороты по одной оси, 22.5°/45°). Те же кости и пивоты.
+ */
+export function buildSentinel2(editor) {
+  const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes.map((c) => c.name)); w(b.bones); }); w(editor.info().bones);
+  for (const n of all) editor.removeCube(n);
+  const add = (bone, name, from, size, rot, origin) => editor.addCube({ name, bone, from, size, ...(rot ? { rotation: rot, origin } : {}) });
+  // торс: сужение к поясу, выпуклая грудь, широкий верх, наклонённый назад горб
+  add('body', 'waist', [-7, 11.5, -4], [14, 4, 8]);
+  add('body', 'torso', [-9, 15, -5.5], [18, 12, 11]);
+  add('body', 'chest', [-11, 26.5, -7], [22, 8.5, 13]);
+  add('body', 'pecs', [-8, 27.5, -8], [16, 6, 1.2]);
+  add('body', 'shoulders_top', [-9.5, 34.5, -5.5], [19, 2.5, 10]);
+  add('body', 'hump', [-7, 34, 0.5], [14, 4.5, 6], [-22.5, 0, 0], [0, 34, 0.5]);
+  add('core', 'resonant_heart', [-2.5, 19.5, -6.8], [5, 7, 1.5]);
+  for (const [side, sx, bone] of [['l', -1, 'rib_left'], ['r', 1, 'rib_right']]) for (let i = 0; i < 3; i++) {
+    const y = 17.5 + i * 3.2, x0 = sx < 0 ? -8.5 : 3.5;
+    add(bone, `rib_${side}_${i}`, [x0, y, -6.6], [5, 1.4, 1.2], [0, 0, sx * -22.5], [sx < 0 ? -3.5 : 3.5, y + 0.7, -6]);
+  }
+  for (let i = 0; i < 3; i++) add('body', `spine_${i}`, [-1, 22 + i * 4, 5], [2, 4.5, 2.5], [-45, 0, 0], [0, 22 + i * 4, 5.5]);
+  // голова: нависающий лоб, подбородок
+  add('h_head', 'head', [-6, 33, -7], [12, 10, 9.5]);
+  add('h_head', 'brow', [-6.5, 40.5, -9], [13, 2.5, 5], [-22.5, 0, 0], [0, 43, -4]);
+  add('h_head', 'chin', [-4.5, 32, -8], [9, 2.5, 3]);
+  for (const [s, bone, br] of [[-1, 'left_tendril', 'left_horn_branch'], [1, 'right_tendril', 'right_horn_branch']]) {
+    const x = s < 0 ? -7.5 : 6;
+    add(bone, `${bone}_0`, [x, 42.5, -3], [1.5, 6, 1.5], [0, 0, s * -22.5], [x + 0.75, 42.5, -2.25]);
+    add(bone, `${bone}_1`, [x + s * 3, 47.5, -3], [1.5, 6, 1.5], [0, 0, s * 22.5], [x + s * 3 + 0.75, 47.5, -2.25]);
+    add(bone, `${bone}_2`, [x + s * 2, 53, -3], [1.5, 4, 1.5], [0, 0, s * -22.5], [x + s * 2 + 0.75, 53, -2.25]);
+    add(br, `${br}_0`, [x + s * 4, 46, -3], [1.2, 4.5, 1.2], [0, 0, s * -45], [x + s * 4 + 0.6, 46, -2.4]);
+    add(br, `${br}_1`, [x - s * 0.5, 49.5, -3], [1.2, 4, 1.2], [0, 0, s * 45], [x - s * 0.5 + 0.6, 49.5, -2.4]);
+  }
+  // руки: скруглённое плечо с наклонным наплечником, раздутое предплечье с сужением к запястью, шип на локте
+  for (const [s, side] of [[-1, 'left'], [1, 'right']]) {
+    const arm = `${side}_arm`, cx = s * 14.5;
+    add(arm, `${side}_shoulder`, [cx - 4.5, 28, -5], [9, 7.5, 10]);
+    add(arm, `${side}_shoulder_cap`, [cx - 3.5, 35.5, -4], [7, 2, 8]);
+    add(arm, `${side}_pad`, [s < 0 ? cx - 6 : cx + 4, 27, -5.5], [2, 9, 11], [0, 0, s * 22.5], [s < 0 ? cx - 4 : cx + 4, 36, 0]);
+    add(arm, `${side}_upper`, [cx - 3, 20.5, -3.5], [6, 8, 8]);
+    add(arm, `${side}_forearm`, [cx - 4.5, 12, -4.5], [9, 9, 10]);
+    add(arm, `${side}_forearm_bulge`, [cx - 5.5, 14, -5.5], [11, 5.5, 12]);
+    add(arm, `${side}_wrist`, [cx - 3.5, 9.5, -3.5], [7, 2.5, 8]);
+    add(arm, `${side}_elbow_spike`, [cx - 1, 17, 5], [2, 2, 4], [-45, 0, 0], [cx, 18, 5]);
+    for (let i = 0; i < 3; i++) {
+      const fx = cx + (i - 1) * 2.4 * s;
+      add(`${side}_finger_${i}`, `${side}_finger_${i}_a`, [fx - 1, 3.8, -3.8], [2, 5.8, 2.4]);
+      add(`${side}_finger_${i}`, `${side}_finger_${i}_claw`, [fx - 0.8, -0.3, -4.2], [1.6, 4.3, 2], [22.5, 0, 0], [fx, 3.9, -3.2]);
+    }
+    const tx = cx - s * 4.5;
+    add(`${side}_thumb`, `${side}_thumb_a`, [tx - 1, 5, -4.6], [2, 5.5, 2.4], [0, 0, s * -22.5], [tx, 10.5, -3.4]);
+  }
+  // ноги: бедро сужается, вытянутая стопа, наклонный наколенник
+  for (const [s, side] of [[-1, 'left'], [1, 'right']]) {
+    const leg = `${side}_leg`, cx = s * 4.8;
+    add(leg, `${side}_thigh`, [cx - 4.5, 7, -4.5], [9, 7, 9]);
+    add(leg, `${side}_shin`, [cx - 3.5, 2.5, -3.5], [7, 4.5, 7]);
+    add(leg, `${side}_foot`, [cx - 4, 0, -6.5], [8, 2.5, 10]);
+    add(leg, `${side}_knee`, [cx - 3, 6.5, -5.6], [6, 4.5, 1.2], [22.5, 0, 0], [cx, 11, -5]);
+  }
 }

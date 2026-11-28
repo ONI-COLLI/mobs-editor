@@ -1363,7 +1363,7 @@ const PILLAGER_BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_l
  * Сверху: пятно скалка на макушке, скалк на кистях, когти, тлеющее ядро на груди; 3D/2D: усики на голове,
  * костяной наплечник на правом плече, гребень на спине. Арбалет и его кость не трогаются.
  */
-export const PILLAGER_KIT = ['pauldron_right', 'pauldron_left'];
+export const PILLAGER_KIT = ['pauldron_right', 'pauldron_left', 'quiver', 'quiver_bolts'];
 /**
  * Кубики-пиксели предмета (арбалета) в плагине берут цвет из угла текстуры, который совпадает с гранью тела.
  * Даём каждому кубику свою развёртку и заливаем его исходным цветом — тогда перекраска тела предмет не задевает.
@@ -1378,18 +1378,21 @@ export function detachItemPixels(editor, match = /crossbow/) {
   return todo.length;
 }
 export function addPillagerKit(editor, o = {}) {
-  dropOld(editor, [...PILLAGER_KIT, 'pauldron_left', 'back_spikes']);
-  const seed = o.seed ?? 47, body = cubeByName(editor, 'body'), bone = boneOf(editor, 'body'), [x, y, z] = body.from, [w, h, d] = body.size, top = y + h;
-  const pad = (face, px0, py, f) => {                                                 // как у Ловца: светлый верх, зубцы по нижней кромке
-    if (face === 'down') return mix(P.base, P.pit, 0.5);
-    if (face === 'up') { const e = Math.min(px0, py, f.w - 1 - px0, f.h - 1 - py); return grad(0.03 + (e === 0 ? 0.14 : 0) + noise(f.x + px0, f.y + py, 1.7, seed) * 0.1, STOPS, 10); }
-    return py === f.h - 1 ? (px0 % 2 === 0 ? grad(0.1) : P.teal1) : grad(0.1 + py * 0.16 + (px0 === 0 || px0 === f.w - 1 ? 0.08 : 0), STOPS, 10);
-  };
-  for (const [name, x0] of [['pauldron_right', x - 4.5], ['pauldron_left', x + w - 0.5]]) {
-    const c = editor.addCube({ name, bone, from: [x0, top - 2.5, z - 0.5], size: [5, 4, d + 1], origin: [x0 + 2.5, top, z + d / 2] }); // выше плеча: повёрнутая рука не проходит сквозь верх
-    for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, pad(face, px0, py, f));
-  }
-  return ['pauldron_right', 'pauldron_left', ...addTendrils(editor, { cube: 'head' })];
+  dropOld(editor, [...PILLAGER_KIT, 'back_spikes']);
+  const seed = o.seed ?? 47, body = cubeByName(editor, 'body'), bone = boneOf(editor, 'body'), [x, y, z] = body.from, [w, h, d] = body.size, top = y + h, zb = z + d;
+  const paint = (cb, fn) => { for (const [face, f] of Object.entries(cb.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  const L = (t) => grad(t, TEAL, 8);
+  // кожаные наплечники с костяными заклёпками по нижней кромке (у Ловца — целиком костяные)
+  for (const [name, x0] of [['pauldron_right', x - 4.5], ['pauldron_left', x + w - 0.5]])
+    paint(editor.addCube({ name, bone, from: [x0, top - 2.5, z - 0.5], size: [5, 4, d + 1], origin: [x0 + 2.5, top, z + d / 2] }),
+      (face, px0, py, f) => face === 'down' ? P.base : face === 'up' ? L(0.1 + hash(f.x + px0, f.y + py, seed) * 0.18) : py === f.h - 2 && px0 % 2 === 0 ? grad(0.05) : py === f.h - 1 ? L(0.55) : L(0.12 + py * 0.08 + hash(f.x + px0, f.y + py, seed + 1) * 0.1));
+  // колчан на спине, наискось, с болтами
+  const qx = x + 1, qy = y + 3;
+  paint(editor.addCube({ name: 'quiver', bone, from: [qx, qy, zb], size: [2.5, 8, 2], origin: [qx + 1.25, qy + 4, zb + 1], rotation: [0, 0, -22.5] }),
+    (face, px0, py, f) => face === 'up' ? P.pit : (py === 1 || py === f.h - 2) ? (px0 % 2 ? grad(0.05) : L(0.45)) : L(0.18 + hash(f.x + px0, f.y + py, seed + 2) * 0.14));
+  editor.addCube({ name: 'quiver_bolts', bone, from: [qx - 1.25, qy + 8, zb + 1], size: [BOLTS[0].length, BOLTS.length, 0], origin: [qx + 1.25, qy + 4, zb + 1], rotation: [0, 0, -22.5] });
+  drawPlane(editor, 'quiver_bolts', BOLTS, { 5: P.bone5, 4: P.bone3, 3: P.bone1, t: P.teal3 });
+  return [...PILLAGER_KIT, ...addTendrils(editor, { cube: 'head' })];
 }
 
 /**
@@ -1477,5 +1480,44 @@ export function paintPillagerTrapper(editor, o = {}) {
   for (const [face, f] of Object.entries(nose.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
     px(editor, f, x, y, grad(face === 'down' ? 0.5 : Math.max(0, 0.72 - (y / f.h) * 0.36 - (x === 0 || x === f.w - 1 ? 0 : 0.06)), SKIN, 8));
   const nf = nose.faces.north; px(editor, nf, 0, nf.h - 1, P.pit); px(editor, nf, nf.w - 1, nf.h - 1, P.pit);   // ноздри
+  return { seed };
+}
+
+/* ---------- разбойник-стрелок: лицо оригинала, своя одежда ---------- */
+const BOLTS = ['5..5.5', '4..4.4', '3.33.3', 't.tt.t', 't..t.t']; // болты из колчана, вид сзади: костяные наконечники вверху
+/**
+ * Лицо с оригинала, переведённое в кожу скалка: rows — пиксели грани в плотности 2 (как в плагине), сжимаются 2×2 → 1.
+ * Яркость кожи → рампа SKIN ступенями, тёмные брови и глаза остаются тёмными, светящиеся пиксели — свечением.
+ */
+function faceFromOriginal(editor, f, rows, seed, bias = 0) {
+  const lum = (v) => { const [r, g, b] = rgb(v.slice(0, 7)); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  const sy = rows.length / f.h, sx = rows[0].length / f.w, cells = [];
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const px4 = []; for (let dy = 0; dy < sy; dy++) for (let dx = 0; dx < sx; dx++) { const v = rows[Math.floor(y * sy + dy)]?.[Math.floor(x * sx + dx)]; if (v) px4.push(v); }
+    cells.push({ x, y, glow: px4.some(isGlow), l: px4.length ? px4.reduce((a, v) => a + lum(v), 0) / px4.length : 0 });
+  }
+  const ls = cells.map((c) => c.l).sort((a, b) => a - b), lo = ls[Math.floor(ls.length * 0.05)], hi = ls[Math.floor(ls.length * 0.95)];
+  for (const c of cells) px(editor, f, c.x, c.y, c.glow ? P.glow2 : grad(Math.max(0, Math.min(1, (c.l - lo) / Math.max(1, hi - lo) * (1 - bias) + bias)), SKIN, 7));
+}
+/**
+ * Разбойник-стрелок для копии модели с плотностью 1. Основа зомби-вардена, лицо — с оригинала (o.face, o.nose — пиксели граней плагина).
+ * Одежда отличается от Ловца: без капюшона; кожаная перевязь наискось с костяными заклёпками (вместо каната), пояс с костяной пряжкой,
+ * рваная накидка спереди; колчан и наплечники ставит addPillagerKit.
+ */
+export function paintPillagerRanger(editor, o = {}) {
+  const seed = o.seed ?? 47, c = (n) => cubeByName(editor, n), L = (t) => grad(t, TEAL, 8);
+  paintSculk(editor, { ribs: false, core: false, face: '', patches: ['head'], claws: ['right_leg', 'left_leg'], seed });
+  if (o.face) faceFromOriginal(editor, c('head').faces.north, o.face, seed);
+  if (o.nose) for (const [face, rows] of Object.entries(o.nose)) faceFromOriginal(editor, c('nose').faces[face], rows, seed, 0.45); // нос светлее: выступает на лице
+  const b = c('body'), belt = 7;
+  for (const n of SIDES) { const f = b.faces[n]; for (let x = 0; x < f.w; x++) { px(editor, f, x, belt, L(0.2 + hash(f.x + x, 1, seed) * 0.15)); px(editor, f, x, belt + 1, L(0.45)); } }
+  const bn = b.faces.north; for (const [x, y] of [[3, belt], [4, belt], [3, belt + 1], [4, belt + 1]]) px(editor, bn, x, y, grad(0.06));
+  const rag = [2, 3, 1, 3, 2, 3, 1, 2];
+  for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x % 8]); y++) px(editor, bn, x, y, L(0.12 + hash(bn.x + x, bn.y + y, seed + 3) * 0.2));
+  for (const face of ['north', 'south']) {                                            // перевязь: от правого плеча к левому бедру, заклёпки через 3
+    const f = b.faces[face];
+    for (let y = 0; y < belt; y++) { const t = y / (belt - 1), sx = Math.round(t * (f.w - 2)), x = face === 'north' ? sx : f.w - 2 - sx;
+      px(editor, f, x, y, y % 3 === 1 ? grad(0.05) : L(0.15)); px(editor, f, x + 1, y, L(0.32)); }
+  }
   return { seed };
 }

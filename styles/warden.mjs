@@ -1933,7 +1933,7 @@ export function paintSentinel(editor, o = {}) {
   } };
   const has = (n) => all.some((x) => x.name === n);
   for (const s of ['left', 'right']) { plate(c(`${s}_shoulder`), 1); plate(c(`${s}_forearm`), 0.85, 0.02); plate(c(`${s}_upper`), 0.45, 0.08);
-    for (const [n, fr, k] of [[`${s}_shoulder_cap`, 1.2, 0], [`${s}_pad`, 1, 0.02], [`${s}_forearm_bulge`, 0.9, 0], [`${s}_elbow_spike`, 1.2, 0.04]]) if (has(n)) plate(c(n), fr, k);
+    for (const [n, fr, k] of [[`${s}_shoulder_cap`, 1.2, 0], [`${s}_pad`, 1, 0.02], [`${s}_forearm_bulge`, 0.9, 0], [`${s}_elbow_spike`, 1.2, 0.04], [`${s}_pauldron_1`, 1.4, 0], [`${s}_pauldron_2`, 1.4, 0.03], [`${s}_pauldron_3`, 1, 0.05], [`${s}_shield`, 0.9, 0.02], [`${s}_ridge`, 1.4, 0.04], [`${s}_elbow`, 0.35, 0.12]]) if (has(n)) plate(c(n), fr, k);
     for (const n of all.filter((x) => new RegExp(`^${s}_(finger|thumb)`).test(x.name))) plate(c(n.name), 1.2, /claw/.test(n.name) ? -0.02 : 0.04);
     plate(c(`${s}_knee`), 1.1, 0.04); if (has(`${s}_foot`)) claws(editor, c(`${s}_foot`), 'north'); else claws(editor, c(`${s}_thigh`), 'north'); }
   for (const n of all.filter((x) => /^rib_|^spine_/.test(x.name))) plate(c(n.name), 1.2, 0.02);
@@ -1987,17 +1987,21 @@ export function buildSentinel2(editor) {
     add(br, `${br}_0`, [x + s * 4, 46, -3], [1.2, 4.5, 1.2], [0, 0, s * -45], [x + s * 4 + 0.6, 46, -2.4]);
     add(br, `${br}_1`, [x - s * 0.5, 49.5, -3], [1.2, 4, 1.2], [0, 0, s * 45], [x - s * 0.5 + 0.6, 49.5, -2.4]);
   }
-  // руки: скруглённое плечо с наклонным наплечником, раздутое предплечье с сужением к запястью, шип на локте
+  // руки — формами и скосами: наплечник из наклонных пластин внахлёст, плечевая часть отклонена наружу (локоть в сторону),
+  // предплечье наклонено обратно к кисти, с наклонным костяным щитом снаружи и скошенной кромкой спереди
   for (const [s, side] of [[-1, 'left'], [1, 'right']]) {
-    const arm = `${side}_arm`, cx = s * 14.5;
-    add(arm, `${side}_shoulder`, [cx - 4.5, 28, -5], [9, 7.5, 10]);
-    add(arm, `${side}_shoulder_cap`, [cx - 3.5, 35.5, -4], [7, 2, 8]);
-    add(arm, `${side}_pad`, [s < 0 ? cx - 6 : cx + 4, 27, -5.5], [2, 9, 11], [0, 0, s * 22.5], [s < 0 ? cx - 4 : cx + 4, 36, 0]);
-    add(arm, `${side}_upper`, [cx - 3, 20.5, -3.5], [6, 8, 8]);
-    add(arm, `${side}_forearm`, [cx - 4.5, 12, -4.5], [9, 9, 10]);
-    add(arm, `${side}_forearm_bulge`, [cx - 5.5, 14, -5.5], [11, 5.5, 12]);
-    add(arm, `${side}_wrist`, [cx - 3.5, 9.5, -3.5], [7, 2.5, 8]);
-    add(arm, `${side}_elbow_spike`, [cx - 1, 17, 5], [2, 2, 4], [-45, 0, 0], [cx, 18, 5]);
+    const arm = `${side}_arm`, cx = s * 14.5, out = (v) => cx + s * v;     // out(v) — смещение наружу от оси руки
+    add(arm, `${side}_shoulder`, [cx - 4, 27.5, -4.5], [8, 7.5, 9]);
+    add(arm, `${side}_pauldron_1`, [cx - 5, 34, -5.5], [10, 1.6, 11], [0, 0, s * -22.5], [out(-1), 35.6, 0]);
+    add(arm, `${side}_pauldron_2`, [Math.min(out(2), out(8)), 31, -5], [6, 1.6, 10], [0, 0, s * -45], [out(2), 32.6, 0]);
+    add(arm, `${side}_pauldron_3`, [Math.min(out(4), out(5.6)), 23.5, -5.5], [1.6, 8, 11], [0, 0, s * -22.5], [out(4.8), 31.5, 0]);
+    add(arm, `${side}_upper`, [cx - 2.5, 19.5, -3], [5, 9, 6], [0, 0, s * 22.5], [cx, 28.5, 0]);
+    add(arm, `${side}_elbow`, [out(3.4) - 3, 15.5, -4], [6, 5.5, 8]);
+    add(arm, `${side}_forearm`, [out(1.5) - 4.5, 9.5, -5], [9, 9.5, 10], [0, 0, s * 22.5], [cx, 9.5, 0]);   // верх наружу к локтю, низ — к кисти
+    add(arm, `${side}_shield`, [Math.min(out(6), out(7.6)), 9, -5.5], [1.6, 10.5, 11], [0, 0, s * 22.5], [cx, 9.5, 0]);
+    add(arm, `${side}_ridge`, [out(1.5) - 3.5, 14.5, -6.6], [7, 2.6, 2.6], [45, 0, 0], [out(1.5), 15.8, -5.3]);
+    add(arm, `${side}_wrist`, [cx - 3, 8, -3.5], [6, 2.5, 7]);
+    add(arm, `${side}_elbow_spike`, [out(3.4) - 1, 17, 4], [2, 2, 4.5], [-45, 0, 0], [out(3.4), 18, 4]);
     for (let i = 0; i < 3; i++) {
       const fx = cx + (i - 1) * 2.4 * s;
       add(`${side}_finger_${i}`, `${side}_finger_${i}_a`, [fx - 1, 3.8, -3.8], [2, 5.8, 2.4]);

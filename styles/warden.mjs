@@ -1737,3 +1737,52 @@ export function paintRavagerVanilla(editor, o = {}) {
   drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
   return { seed };
 }
+
+/* ---------- разоритель, вариант 4: настоящая ванильная форма (RavagerModel) ---------- */
+/**
+ * Перекраска ванильного разорителя по смыслу пикселей (для копии loadMob('ravager') с ванильной текстурой):
+ * шкура → скалк (paintSculk), светлые серо-бирюзовые обручи → кость ступенями, оранжевое седло → светящееся ядро скалка,
+ * тёмные нос и пасть → провалы, белки и зелёные зрачки → свечение. Рисунок оригинала сохраняется.
+ */
+export function paintRavagerFromVanilla(editor, o = {}) {
+  const seed = o.seed ?? 109;
+  const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes); w(b.bones); }); w(editor.info().bones);
+  const orig = all.map((c) => ({ c, faces: Object.fromEntries(Object.keys(c.faces).map((f) => [f, editor.getFace(c.name, f)])) }));
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: [], patches: ['head'], seed, sparkle: 0.004, detail: 0.8 });
+  const HSL = (v) => { const [r, g, b] = rgb(v.slice(0, 7)); return { r, g, b, l: 0.3 * r + 0.59 * g + 0.11 * b }; };
+  for (const { c: cube, faces } of orig) for (const [fname, f] of Object.entries(faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const v = f.rows[y][x]; if (!v) continue; const { r, g, b, l } = HSL(v);
+    const face = cube.name === 'head' && fname === 'north';                           // глаза бывают только на лице
+    let col = null;
+    if (/horn/.test(cube.name)) { px(editor, f, x, y, grad(Math.max(0.02, 0.3 - l / 255 * 0.3), STOPS, 6)); continue; }   // рога — кость
+    if (r > g + 45 && r > b + 60) col = l > 120 ? P.glow2 : l > 85 ? P.glow1 : P.glow0;                 // седло → ядро скалка
+    else if (b > r + 8 && l > 95) col = grad(Math.max(0, 0.36 - (l - 95) / 160 * 0.36), STOPS, 6);       // обручи → кость
+    else if (face && g > r + 25 && g > b + 10) col = P.glow2;                                            // зелёные зрачки
+    else if (face && l > 200) col = P.glow3;                                                             // белки глаз
+    else if (l > 170) col = grad(0.02, STOPS, 6);                                                        // блики на обручах — светлая кость
+    else if (l < 48) col = l < 32 ? P.pit : P.base;                                                      // нос, пасть, брови
+    if (col) px(editor, f, x, y, col);
+  }
+  return { seed };
+}
+
+/** 2D-элементы ванильного разорителя: гребень по шее, два отростка сенсора по бокам от седла, усики по бокам головы. */
+export const RAVAGER_PLANES = ['crest', 'sensor_a_x', 'sensor_a_z', 'sensor_b_x', 'sensor_b_z', 'tendril_right', 'tendril_left'];
+export function addRavagerVanillaPlanes(editor) {
+  dropOld(editor, RAVAGER_PLANES);
+  const neck = cubeByName(editor, 'neck'), [nx, ny, nz] = neck.from, [nw, nh, nd] = neck.size;
+  editor.addCube({ name: 'crest', bone: boneOf(editor, 'neck'), from: [nx + nw / 2, ny + nh, nz + 1], size: [0, CREST.length, Math.min(CREST[0].length, nd - 2)] });
+  drawPlane(editor, 'crest', CREST, { 5: P.bone5, 4: P.bone4, 3: P.bone3, 2: P.bone2, 1: P.bone0, t: P.teal2 });
+  const sw = SENSOR[0].length, sh = SENSOR.length, top = 36;
+  for (const [k, xx, zz] of [['a', -5.5, 4], ['b', 5.5, 4]]) {
+    editor.addCube({ name: `sensor_${k}_x`, bone: 'body', from: [xx - sw / 2, top, zz], size: [sw, sh, 0] });
+    editor.addCube({ name: `sensor_${k}_z`, bone: 'body', from: [xx, top, zz - sw / 2], size: [0, sh, sw] });
+    drawPlane(editor, `sensor_${k}_x`, SENSOR, SENSOR_PAL); drawPlane(editor, `sensor_${k}_z`, SENSOR, SENSOR_PAL);
+  }
+  const head = cubeByName(editor, 'head'), hb = boneOf(editor, 'head'), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, ew = EAR[0].length, eh = EAR.length, zc = hz + hd / 2, y0 = hy + hh - eh;
+  editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [ew, eh, 0] });
+  editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - ew, y0, zc], size: [ew, eh, 0] });
+  const pal = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.55), d: P.teal3, e: P.teal2 };
+  drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
+  return RAVAGER_PLANES;
+}

@@ -121,6 +121,22 @@ export function playerModel(slim = false) {
   return fromMC(base);
 }
 
+/** Пиглин (PiglinModel): тело игрока 64×64 с одеждой-оверлеем, голова 10×8×8 с пятачком и клыками, уши повёрнуты на 30°. Шапки нет. */
+const PIGLIN = (skin, cloth) => {
+  const base = HUMAN(4, { head: skin, body: cloth, arm: skin, leg: cloth });
+  base[0].c = [
+    { n: 'head', t: [0, 0], b: [-5, -8, -4, 10, 8, 8], col: skin, det: [['north', 2, 3, 2, 1, '#1c1c1c'], ['north', 6, 3, 2, 1, '#1c1c1c']] },
+    { n: 'snout', t: [31, 1], b: [-2, -4, -5, 4, 4, 1], col: '#f0b49a' },
+    { n: 'left_tusk', t: [2, 4], b: [2, -2, -5, 1, 2, 1], col: '#f2ecd8' },
+    { n: 'right_tusk', t: [2, 0], b: [-3, -2, -5, 1, 2, 1], col: '#f2ecd8' },
+  ];
+  const over = { body: [16, 32], right_arm: [40, 32], left_arm: [48, 48], right_leg: [0, 32], left_leg: [0, 48] };
+  for (const pt of base) if (over[pt.n]) pt.c.push({ n: pt.n + '_overlay', t: over[pt.n], b: pt.c[0].b, i: 0.25, layer: 'overlay', col: null });
+  base.push({ n: 'left_ear', p: [4.5, -6, 0], r: [0, 0, -30], c: [{ t: [51, 6], b: [0, 0, -2, 1, 5, 4], col: skin }] });
+  base.push({ n: 'right_ear', p: [-4.5, -6, 0], r: [0, 0, 30], c: [{ t: [39, 6], b: [-1, 0, -2, 1, 5, 4], col: skin }] });
+  return base;
+};
+
 const QUAD = (t, b, pos, col, det) => ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg'].map((n, i) => ({ n, p: pos[i], c: [{ t, b, col, det }] }));
 
 const SPIDER_LEGS = () => {
@@ -142,6 +158,8 @@ export const MOBS = [
     id: 'skeleton', name: 'Скелет', type: 'SKELETON', tex: [64, 32], color: '#c9c9c9',
     parts: () => HUMAN(2, { legacy: true, limb: 2, head: '#c9c9c9', body: '#b5b5b5', arm: '#c9c9c9', leg: '#c9c9c9', face: [['north', 1, 3, 2, 2, '#333333'], ['north', 5, 3, 2, 2, '#333333'], ['north', 3, 5, 2, 1, '#555555'], ['north', 1, 6, 6, 1, '#777777']] }),
   },
+  { id: 'piglin', name: 'Пиглин', type: 'PIGLIN', tex: [64, 64], color: '#e3a07f', parts: () => PIGLIN('#e3a07f', '#7a5a2e') },
+  { id: 'piglin_brute', name: 'Пиглин-громила', type: 'PIGLIN_BRUTE', tex: [64, 64], color: '#c98f6a', parts: () => PIGLIN('#c98f6a', '#3d3d3d') },
   {
     id: 'creeper', name: 'Крипер', type: 'CREEPER', tex: [64, 32], color: '#4fb34a',
     parts: () => [

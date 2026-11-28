@@ -1313,3 +1313,37 @@ export function addConduitSpiderKit(editor, o = {}) {
   }
   return editor.info().warnings;
 }
+
+/* ---------- скалк-пиглин-громила (sculk_piglin_brute) ---------- */
+/**
+ * Покраска ванильного громилы в скалк — для копии модели (loadMob('piglin_brute')). Рисунок оригинала сохраняется:
+ * remapToSculk переводит яркость в рампу стиля (золото пояса и наручей становится костью, чёрная одежда — основой),
+ * сверху: пятно скалка на макушке, костяные кулаки, когти на ногах, тлеющее ядро в пряжке.
+ */
+export function paintPiglinBrute(editor, o = {}) {
+  const seed = o.seed ?? 91, r = rng(seed);
+  const res = remapToSculk(editor, { shift: o.shift ?? 0.4, keepLight: o.keepLight ?? 0.06, glowEyes: true, face: 'head', seed, sparkle: 0.012 });
+  const c = (n) => cubeByName(editor, n);
+  patch(editor, c('head'), 'up', seed, r);
+  for (const a of ['right_arm', 'left_arm']) boneLimb(editor, c(a), seed, r, { from: 'bottom', length: 0.3 });
+  for (const l of ['right_leg', 'left_leg']) claws(editor, c(l), 'north');
+  const hf = c('head').faces.north;                                                  // глаза: тёмная бровь, светящиеся щёлки
+  for (const x of [1, 2, 3, 6, 7, 8]) blend(editor, hf, x, 2, P.pit, 0.8);
+  for (const [x, col] of [[2, P.glow1], [3, P.glow2], [6, P.glow2], [7, P.glow1]]) { px(editor, hf, x, 3, col); blend(editor, hf, x, 4, P.glow0, 0.35); }
+  const sn = c('snout').faces.north;                                                  // пятачок: светлее кожи, две ноздри-провала
+  for (let y = 0; y < sn.h; y++) for (let x = 0; x < sn.w; x++) blend(editor, sn, x, y, P.teal3, 0.45);
+  px(editor, sn, 1, 2, P.pit); px(editor, sn, 2, 2, P.pit);
+  return res;
+}
+/**
+ * Детали громилы поверх перенесённой текстуры: костяной наплечник на левом плече (наклонён наружу), шипы-гребень на спине,
+ * наружные рёбра по бокам. Всё в костях тела и левой руки.
+ */
+export const PIGLIN_KIT = ['pauldron_left', 'pauldron_spike'];
+export function addPiglinBruteKit(editor, o = {}) {
+  dropOld(editor, PIGLIN_KIT);
+  const seed = o.seed ?? 91, la = cubeByName(editor, 'left_arm'), [x, y, z] = la.from, [w, h, d] = la.size, top = y + h, bone = boneOf(editor, 'left_arm');
+  paintBone(editor, editor.addCube({ name: 'pauldron_left', bone, from: [x - 0.75, top - 2.5, z - 0.75], size: [w + 1.5, 3.5, d + 1.5], origin: [x + w / 2, top, z + d / 2] }), seed);
+  paintBone(editor, editor.addCube({ name: 'pauldron_spike', bone, from: [x + 0.25, top + 0.5, z + d / 2 - 0.75], size: [1.5, 3, 1.5], origin: [x + 1, top + 0.5, z + d / 2], rotation: [0, 0, 22.5] }), seed, 0.03); // шип наклонён наружу
+  return [...PIGLIN_KIT, ...addBackSpikes(editor, { cube: 'body' }), ...addSideRibs(editor, { cube: 'body' })];
+}

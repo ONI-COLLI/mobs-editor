@@ -15,6 +15,7 @@ if (-not $Jar -or -not (Test-Path $Jar)) { Write-Error 'Minecraft client.jar (1.
 $map = @{
   zombie = 'zombie/zombie.png'; skeleton = 'skeleton/skeleton.png'; creeper = 'creeper/creeper.png'; pig = 'pig/pig.png'
   cow = 'cow/cow.png'; chicken = 'chicken.png'; spider = 'spider/spider.png'; enderman = 'enderman/enderman.png'
+  piglin = 'piglin/piglin.png'; piglin_brute = 'piglin/piglin_brute.png'
 }
 $out = Join-Path (Split-Path $PSScriptRoot -Parent) 'public\vanilla'
 New-Item -ItemType Directory -Force $out | Out-Null

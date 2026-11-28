@@ -1241,75 +1241,75 @@ export function addEndermanKit(editor, o = {}) {
 }
 
 /* ---------- скалк-паук-проводник (sculk_conduit_spider) ---------- */
-const SPIDER_EYES = ['.c....c.', 'GG.gg.GG', 'Gg....gG', '..c..c..']; // глаза на маске, '.'/' ' — пропуск; G — центр больших глаз
+const SPIDER_EYES = ['.c....c.', 'GG.gg.GG', 'Gg....gG', '..c..c..']; // глаза на маске: G — центр больших глаз, g — малые, c — тлеющие
+const SENSOR = ['a..a..a', 'b.ab.ab', '.bbcbb.', '..ccc..', '...d...', '...d...']; // отростки сенсора над ядром, вид спереди
+const SENSOR_PAL = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.55), d: P.teal2 };
 /** Светящийся куб: от яркой середины к тёмной бирюзе у краёв граней. */
 const paintGlow = (editor, c, seed) => { for (const f of Object.values(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
   const d = Math.max(Math.abs((x + 0.5) / f.w - 0.5), Math.abs((y + 0.5) / f.h - 0.5)) * 2, n = noise(f.x + x, f.y + y, 1.5, seed) * 0.25;
   editor.setPixel(f.x + x, f.y + y, d + n < 0.45 ? P.glow3 : d + n < 0.8 ? P.glow2 : d + n < 1.05 ? P.glow1 : P.glow0);
 } };
+/** Старые детали первого варианта (костяной панцирь, клетка) — удаляются при пересборке. */
+const SPIDER_OLD = ['brow', 'visor', 'thorax_plate', 'abdomen_tail', 'spinneret', 'carapace_1', 'carapace_2', 'carapace_3', 'conduit_core', 'prong_1', 'prong_2', 'prong_3', 'prong_4', ...['l', 'r'].flatMap((s) => [0, 1, 2, 3].map((i) => `knee_spike_${s}${i}`))];
 /**
- * Паук-проводник в стиле вардена. Кости и анимации модели из плагина не трогаются; исходные кубы получают свою развёртку
- * с плотностью 2 пикселя на единицу (модель мелкая, кубы дробные), форма головы и жвал меняется, добавляются детали со скосами:
- *   голова: костяной надбровный щиток, наклонённый вперёд; жвала из кости, сведённые к центру; гроздь светящихся глаз;
- *   грудь: костяная пластина; брюшко: сужение и паутинные бородавки сзади, три костяные чешуи на спине, рёбра по бокам,
- *   «проводник» — светящееся сердце в костяной клетке из четырёх наклонённых зубцов; мешочки яда светятся;
- *   ноги: тёмные с бирюзовой жилой, кончики голеней — кость, на коленях костяные шипы.
+ * Паук-проводник в стиле вардена — органичный и тёмный, кость только мелкими акцентами (кончики жвал, коготки на ногах).
+ * Кости и анимации модели из плагина не трогаются; исходные кубы получают свою развёртку с плотностью 2 пикселя на единицу.
+ *   форма: брюшко, грудь и голова скруглены ступенчатыми наростами (сверху, сзади, по бокам) — силуэт луковицы, а не ящика;
+ *   голова: тёмный надбровный нарост над гроздью светящихся глаз, жвала сведены к центру;
+ *   проводник: светящееся ядро, вросшее в брюшко, вокруг — скалковые отростки сенсора (2D) со светящимися кончиками;
+ *   ноги: тёмные с бирюзовой жилой, на концах маленькие костяные коготки.
  */
-export const SPIDER_KIT = ['brow', 'visor', 'thorax_plate', 'abdomen_tail', 'spinneret', 'carapace_1', 'carapace_2', 'carapace_3', 'conduit_core', 'prong_1', 'prong_2', 'prong_3', 'prong_4'];
+export const SPIDER_KIT = ['head_top', 'brow_ridge', 'thorax_top', 'abdomen_top', 'abdomen_crown', 'abdomen_rear', 'abdomen_side_l', 'abdomen_side_r', 'spinneret', 'conduit_core', 'sensor_x', 'sensor_z', ...SPIDER_OLD];
 export function addConduitSpiderKit(editor, o = {}) {
   const seed = o.seed ?? 83, S = o.uvScale ?? 2, r = rng(seed);
-  const legs = []; for (const side of ['l', 'r']) for (let i = 0; i < 4; i++) legs.push({ side, i, femur: `femur_${side}${i}`, tibia: `tibia_${side}${i}`, spike: `knee_spike_${side}${i}` });
-  dropOld(editor, [...SPIDER_KIT, ...legs.map((l) => l.spike)]);
+  const legs = []; for (const side of ['l', 'r']) for (let i = 0; i < 4; i++) legs.push({ side, femur: `femur_${side}${i}`, tibia: `tibia_${side}${i}` });
+  dropOld(editor, SPIDER_KIT);
   const add = (o2) => editor.addCube({ uvScale: S, ...o2 });
   // ----- голова
   const mask = cubeByName(editor, 'mask'), hb = boneOf(editor, 'mask'), [mx, my, mz] = mask.from, [mw, mh, md] = mask.size, mTop = my + mh;
-  editor.setCube('fang_l', { from: [mx + 0.55, my - 1.9, mz - 0.4], size: [1.1, 2.4, 1.1], origin: [mx + 1.1, my + 0.4, mz + 0.15], rotation: [0, 0, 22.5], reallocUV: true });
-  editor.setCube('fang_r', { from: [mx + mw - 1.65, my - 1.9, mz - 0.4], size: [1.1, 2.4, 1.1], origin: [mx + mw - 1.1, my + 0.4, mz + 0.15], rotation: [0, 0, -22.5], reallocUV: true });
-  const brow = add({ name: 'brow', bone: hb, from: [mx - 0.3, mTop - 0.1, mz + 0.4], size: [mw + 0.6, 0.9, md - 0.4], origin: [0, mTop, mz + md] });
-  const visor = add({ name: 'visor', bone: hb, from: [mx - 0.3, mTop - 0.1, mz - 0.9], size: [mw + 0.6, 0.9, 1.4], origin: [0, mTop + 0.8, mz + 0.5], rotation: [-22.5, 0, 0] }); // козырёк над глазами, перёд опущен
-  // ----- грудь и брюшко
+  editor.setCube('fang_l', { from: [mx + 0.7, my - 1.6, mz - 0.2], size: [0.9, 2.1, 0.9], origin: [mx + 1.15, my + 0.4, mz + 0.25], rotation: [0, 0, 22.5], reallocUV: true });
+  editor.setCube('fang_r', { from: [mx + mw - 1.6, my - 1.6, mz - 0.2], size: [0.9, 2.1, 0.9], origin: [mx + mw - 1.15, my + 0.4, mz + 0.25], rotation: [0, 0, -22.5], reallocUV: true });
+  add({ name: 'head_top', bone: hb, from: [mx + 0.6, mTop - 0.2, mz + 0.9], size: [mw - 1.2, 0.8, md - 1.3] });
+  add({ name: 'brow_ridge', bone: hb, from: [mx + 0.3, mTop - 0.9, mz - 0.45], size: [mw - 0.6, 0.9, 1.4], origin: [0, mTop, mz + 0.95], rotation: [-22.5, 0, 0] }); // нарост над глазами, перёд опущен
+  // ----- грудь и брюшко: ступенчатые наросты скругляют форму
   const th = cubeByName(editor, 'thorax'), tb = boneOf(editor, 'thorax'), [tx, ty, tz] = th.from, [tw, thh, td] = th.size;
-  const plate = add({ name: 'thorax_plate', bone: tb, from: [tx + 0.5, ty + thh - 0.3, tz + 0.3], size: [tw - 1, 0.8, td - 0.6], origin: [0, ty + thh, tz + td] });
+  add({ name: 'thorax_top', bone: tb, from: [tx + 0.6, ty + thh - 0.2, tz + 0.5], size: [tw - 1.2, 0.7, td - 1] });
   const ab = cubeByName(editor, 'abdomen'), [ax, ay, az] = ab.from, [aw, ah, ad] = ab.size, aTop = ay + ah, aBack = az + ad;
-  const tail = add({ name: 'abdomen_tail', bone: tb, from: [ax + 1, ay + 0.5, aBack - 0.3], size: [aw - 2, ah - 1.3, 1.6], origin: [0, ay + 2, aBack] });
-  const spin = add({ name: 'spinneret', bone: tb, from: [-0.9, ay + 1, aBack + 1.1], size: [1.8, 1.5, 1.1], origin: [0, ay + 1.75, aBack + 1.1], rotation: [22.5, 0, 0] });
-  const scales = [0, 1, 2].map((i) => add({ name: 'carapace_' + (i + 1), bone: tb, from: [ax + 0.6 + i * 0.3, aTop - 0.4, az + 0.4 + i * 1.6], size: [aw - 1.2 - i * 0.6, 0.9, 2.2], origin: [0, aTop, az + 0.4 + i * 1.6], rotation: [-22.5, 0, 0] })); // пивот у переднего края: задний край чешуи приподнят
-  const cz = az + ad * 0.62, heart = add({ name: 'conduit_core', bone: tb, from: [-1.1, aTop + 0.5, cz - 1.1], size: [2.2, 2.2, 2.2], origin: [0, aTop + 1.6, cz] });
-  const prongs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => add({ name: 'prong_' + (i + 1), bone: tb, from: [sx * 1.75 - 0.35, aTop - 0.2, cz + sz * 1.45 - 0.35], size: [0.7, 3.2, 0.7], origin: [sx * 1.75, aTop, cz + sz * 1.45], rotation: [0, 0, sx > 0 ? 22.5 : -22.5] }));
-  // ----- шипы на коленях
-  for (const l of legs) {
-    const fm = cubeByName(editor, l.femur), [fx, fy, fz] = fm.from, [fw, , fd] = fm.size, kx = l.side === 'l' ? fx + 0.3 : fx + fw - 1.0;
-    add({ name: l.spike, bone: boneOf(editor, l.femur), from: [kx, fy + 0.7, fz + fd / 2 - 0.35], size: [0.7, 1.5, 0.7], origin: [kx + 0.35, fy + 0.7, fz + fd / 2], rotation: [0, 0, l.side === 'l' ? 22.5 : -22.5] });
-  }
-  // ----- покраска
-  paintSculk(editor, { ribs: false, core: false, face: '', claws: [], patches: ['abdomen', 'thorax'], seed, sparkle: 0.02 });
-  const A = cubeByName(editor, 'abdomen');
-  ribs(editor, A, 'east', seed, r, { top: 1, height: 0.65, x: 1 }); ribs(editor, A, 'west', seed, r, { top: 1, height: 0.65, x: 1 });
-  const ringBack = cubeByName(editor, 'abdomen_tail');
-  core(editor, ringBack, 'south', seed, r, { w: Math.min(6, ringBack.faces.south.w - 2), h: Math.min(5, ringBack.faces.south.h - 2), y: 1 });
-  for (const c of [brow, visor, plate, ...scales, spin].map((c) => cubeByName(editor, c.name))) paintBone(editor, c, seed, 0.02);
-  for (const p of prongs) paintBone(editor, cubeByName(editor, p.name), seed, 0.06);
-  paintGlow(editor, cubeByName(editor, heart.name), seed);
-  for (const v of ['venom_l', 'venom_r']) { const c = cubeByName(editor, v); for (const f of Object.values(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const n = noise(f.x + x, f.y + y, 1.8, seed + 5); editor.setPixel(f.x + x, f.y + y, n > 0.66 ? P.glow2 : n > 0.42 ? P.glow1 : n > 0.25 ? P.glow0 : P.teal2); } }
-  for (const fg of ['fang_l', 'fang_r']) boneLimb(editor, cubeByName(editor, fg), seed, r, { from: 'bottom', length: 0.9 });
+  add({ name: 'abdomen_top', bone: tb, from: [ax + 0.7, aTop - 0.2, az + 0.6], size: [aw - 1.4, 1, ad - 1.2] });
+  add({ name: 'abdomen_crown', bone: tb, from: [ax + 1.7, aTop + 0.6, az + 1.6], size: [aw - 3.4, 0.6, ad - 3.2] });
+  add({ name: 'abdomen_rear', bone: tb, from: [ax + 0.8, ay + 0.6, aBack - 0.2], size: [aw - 1.6, ah - 1.2, 1] });
+  add({ name: 'abdomen_side_l', bone: tb, from: [ax - 0.6, ay + 0.7, az + 0.8], size: [0.8, ah - 1.4, ad - 1.6] });
+  add({ name: 'abdomen_side_r', bone: tb, from: [ax + aw - 0.2, ay + 0.7, az + 0.8], size: [0.8, ah - 1.4, ad - 1.6] });
+  add({ name: 'spinneret', bone: tb, from: [-0.8, ay + 1.2, aBack + 0.7], size: [1.6, 1.4, 0.9], origin: [0, ay + 1.9, aBack + 0.7], rotation: [22.5, 0, 0] });
+  const cz = az + ad * 0.55, cy = aTop + 1.0;
+  add({ name: 'conduit_core', bone: tb, from: [-0.9, cy - 0.5, cz - 0.9], size: [1.8, 1.8, 1.8] });
+  const sw = SENSOR[0].length / S, sh = SENSOR.length / S;           // плоскости рисуются по пикселю на пиксель текстуры
+  add({ name: 'sensor_x', bone: tb, from: [-sw / 2, cy + 0.9, cz], size: [sw, sh, 0] });
+  add({ name: 'sensor_z', bone: tb, from: [0, cy + 0.9, cz - sw / 2], size: [0, sh, sw] });
+  // ----- покраска: тёмная основа на всём, затем скалк, свечение и мелкая кость
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: [], patches: ['abdomen_crown', 'abdomen_top', 'thorax_top', 'head_top'], seed, sparkle: 0.025 });
+  for (const n of ['abdomen_side_l', 'abdomen_side_r', 'abdomen_rear']) { const c = cubeByName(editor, n); for (const f of ['east', 'west', 'south']) patch(editor, c, f, seed + 9, r); }
+  const rear = cubeByName(editor, 'abdomen_rear');
+  core(editor, rear, 'south', seed, r, { w: Math.min(6, rear.faces.south.w - 2), h: Math.min(5, rear.faces.south.h - 2), y: 1 });
+  paintGlow(editor, cubeByName(editor, 'conduit_core'), seed);
+  drawPlane(editor, 'sensor_x', SENSOR, SENSOR_PAL); drawPlane(editor, 'sensor_z', SENSOR, SENSOR_PAL);
+  for (const v of ['venom_l', 'venom_r']) { const c = cubeByName(editor, v); for (const f of Object.values(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const n = noise(f.x + x, f.y + y, 1.8, seed + 5); editor.setPixel(f.x + x, f.y + y, n > 0.7 ? P.glow2 : n > 0.48 ? P.glow1 : n > 0.3 ? P.glow0 : P.teal1); } }
+  for (const fg of ['fang_l', 'fang_r']) boneLimb(editor, cubeByName(editor, fg), seed, r, { from: 'bottom', length: 0.4 });
   // глаза
-  const fn = cubeByName(editor, 'mask').faces.north, ex0 = Math.floor((fn.w - SPIDER_EYES[0].length) / 2), ey0 = Math.max(1, Math.round(fn.h * 0.3));
+  const fn = cubeByName(editor, 'mask').faces.north, ex0 = Math.floor((fn.w - SPIDER_EYES[0].length) / 2), ey0 = Math.max(2, Math.round(fn.h * 0.35));
   for (let y = ey0 - 1; y <= ey0 + SPIDER_EYES.length; y++) for (let x = ex0; x < ex0 + SPIDER_EYES[0].length; x++) blend(editor, fn, x, y, P.pit, 0.55);
   const EP = { G: P.glow3, g: P.glow2, c: P.glow1 };
   SPIDER_EYES.forEach((row, y) => [...row].forEach((ch, x) => { if (EP[ch]) px(editor, fn, ex0 + x, ey0 + y, EP[ch]); }));
-  // ноги: жила сверху, кость на кончиках голеней
-  for (const l of legs) {
-    for (const name of [l.femur, l.tibia]) {
-      const c = cubeByName(editor, name), tip = l.side === 'l' ? -1 : 1, isTibia = name === l.tibia;
-      for (const [face, f] of Object.entries(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
-        let u; // 0 — у тела, 1 — у кончика
-        if (face === 'east') u = tip > 0 ? 1 : 0; else if (face === 'west') u = tip > 0 ? 0 : 1;
-        else { const fromPlusX = face === 'south' ? 1 - (x + 0.5) / f.w : (x + 0.5) / f.w; u = tip > 0 ? 1 - fromPlusX : fromPlusX; }
-        if (isTibia && u > 0.62) { editor.setPixel(f.x + x, f.y + y, grad(0.04 + (1 - u) * 0.9 + noise(f.x + x, f.y + y, 1.4, seed) * 0.08)); continue; }
-        if (face === 'up' && y === Math.floor(f.h / 2)) editor.setPixel(f.x + x, f.y + y, (x + (isTibia ? 1 : 0)) % 3 ? P.glow1 : P.glow2);
-      }
+  // ноги: жила сверху, маленький костяной коготок на конце голени
+  for (const l of legs) for (const name of [l.femur, l.tibia]) {
+    const c = cubeByName(editor, name), tip = l.side === 'l' ? -1 : 1, isTibia = name === l.tibia;
+    for (const [face, f] of Object.entries(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      let u; // 0 — у тела, 1 — у кончика
+      if (face === 'east') u = tip > 0 ? 1 : 0; else if (face === 'west') u = tip > 0 ? 0 : 1;
+      else { const fromPlusX = face === 'south' ? 1 - (x + 0.5) / f.w : (x + 0.5) / f.w; u = tip > 0 ? 1 - fromPlusX : fromPlusX; }
+      if (isTibia && u > 0.84) { editor.setPixel(f.x + x, f.y + y, grad(0.08 + (1 - u) * 1.6)); continue; }
+      if (face === 'up' && y === Math.floor(f.h / 2) && u < 0.84) editor.setPixel(f.x + x, f.y + y, (x + (isTibia ? 1 : 0)) % 4 === 0 ? P.glow1 : P.glow0); // приглушённая жила, редкие яркие точки
     }
-    paintBone(editor, cubeByName(editor, l.spike), seed, 0.04);
   }
   return editor.info().warnings;
 }

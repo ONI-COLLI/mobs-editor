@@ -1744,6 +1744,19 @@ export function paintRavagerVanilla(editor, o = {}) {
  * шкура → скалк (paintSculk), светлые серо-бирюзовые обручи → кость ступенями, оранжевое седло → светящееся ядро скалка,
  * тёмные нос и пасть → провалы, белки и зелёные зрачки → свечение. Рисунок оригинала сохраняется.
  */
+/**
+ * Пиксель рога: строка 0 — острие, последняя — основание. Кость ступенями: у основания тёмная, с уходом в бирюзу, к острию светлая;
+ * поперечные кольца-наросты через 3 пикселя, тёмные рёбра граней, лёгкий разброс. Торец у острия — светлый, у основания — тёмный.
+ */
+function hornPixel(face, f, x, y, seed) {
+  if (face === 'up') return grad(0.03 + hash(f.x + x, f.y + y, seed) * 0.05, STOPS, 8);
+  if (face === 'down') return P.teal1;
+  const u = y / Math.max(1, f.h - 1);                                   // 0 у острия … 1 у основания
+  const ring = y % 3 === 2, edge = x === 0 || x === f.w - 1;
+  let t = 0.04 + u * 0.5 + (ring ? 0.12 : 0) + (edge ? 0.08 : 0) + (hash(f.x + x, f.y + y, seed + 6) - 0.5) * 0.08;
+  if (u > 0.85 && hash(f.x + x, f.y + y, seed + 7) < 0.4) return P.teal2;  // у основания рог обрастает скалком
+  return grad(Math.min(0.75, t * 0.75), STOPS_NO_GREY, 8);                // без серой середины: кость сразу переходит в бирюзу
+}
 export function paintRavagerFromVanilla(editor, o = {}) {
   const seed = o.seed ?? 109;
   const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes); w(b.bones); }); w(editor.info().bones);
@@ -1754,7 +1767,7 @@ export function paintRavagerFromVanilla(editor, o = {}) {
     const v = f.rows[y][x]; if (!v) continue; const { r, g, b, l } = HSL(v);
     const face = cube.name === 'head' && fname === 'north';                           // глаза бывают только на лице
     let col = null;
-    if (/horn/.test(cube.name)) { px(editor, f, x, y, grad(Math.max(0.02, 0.3 - l / 255 * 0.3), STOPS, 6)); continue; }   // рога — кость
+    if (/horn/.test(cube.name)) { px(editor, f, x, y, hornPixel(fname, f, x, y, seed)); continue; }   // рога — свой узор кости
     if (r > g + 45 && r > b + 60) col = l > 120 ? P.glow2 : l > 85 ? P.glow1 : P.glow0;                 // седло → ядро скалка
     else if (b > r + 8 && l > 95) col = grad(Math.max(0, 0.36 - (l - 95) / 160 * 0.36), STOPS, 6);       // обручи → кость
     else if (face && g > r + 25 && g > b + 10) col = P.glow2;                                            // зелёные зрачки

@@ -1693,3 +1693,47 @@ export function paintRavager2(editor, o = {}) {
   for (const k of ['a', 'b']) { drawPlane(editor, `sensor_${k}_x`, SENSOR, SENSOR_PAL); drawPlane(editor, `sensor_${k}_z`, SENSOR, SENSOR_PAL); }
   return { seed };
 }
+
+/* ---------- разоритель, вариант 3: ванильная форма плагина + 2D-элементы ---------- */
+/** Только плоскости: гребень по хребту, два отростка сенсора на спине, усики по бокам головы. Исходные кубы не меняются. */
+export function ravagerPlanes(editor) {
+  const body = cubeByName(editor, 'massive_back'), [bx, by, bz] = body.from, [bw, bh, bd] = body.size, top = by + bh;
+  editor.addCube({ name: 'crest', bone: 'body', from: [0, top, bz + 3], size: [0, CREST.length, CREST[0].length] });
+  const sw = SENSOR[0].length, sh = SENSOR.length;
+  for (const [k, xx, zz] of [['a', bx + bw * 0.25, bz + bd * 0.75], ['b', bx + bw * 0.75, bz + bd * 0.75]]) {
+    editor.addCube({ name: `sensor_${k}_x`, bone: 'body', from: [xx - sw / 2, top, zz], size: [sw, sh, 0] });
+    editor.addCube({ name: `sensor_${k}_z`, bone: 'body', from: [xx, top, zz - sw / 2], size: [0, sh, sw] });
+  }
+  const head = cubeByName(editor, 'head'), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, ew = EAR[0].length, eh = EAR.length, zc = hz + hd / 2, y0 = hy + hh - eh + 2;
+  editor.addCube({ name: 'tendril_right', bone: 'h_head', from: [hx + hw, y0, zc], size: [ew, eh, 0] });
+  editor.addCube({ name: 'tendril_left', bone: 'h_head', from: [hx - ew, y0, zc], size: [ew, eh, 0] });
+}
+/** Покраска для ванильной формы: тёмный скалк с прожилками и ядром, глаза, пятачок, зубы, рога ступенями, манжеты и копыта, плоскости. */
+export function paintRavagerVanilla(editor, o = {}) {
+  const seed = o.seed ?? 107, r = rng(seed), c = (n) => cubeByName(editor, n), G = (t) => grad(t, STOPS, 7);
+  const legs = ['right_front_leg', 'right_back_leg', 'left_front_leg', 'left_back_leg'];
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: legs, patches: ['head', 'massive_back'], seed, sparkle: 0.003, detail: 0.7 });
+  const body = c('massive_back');
+  for (const face of ['east', 'west', 'south']) veins(editor, body.faces[face], seed + face.length, 3);
+  core(editor, body, 'south', seed, r, { w: 9, h: 7, y: 6 });
+  const hf = c('head').faces.north, ey = 9;
+  for (const ex of [3, hf.w - 8]) { for (let y = ey - 1; y <= ey + 2; y++) for (let x = ex - 1; x < ex + 6; x++) px(editor, hf, x, y, y === ey - 1 ? P.teal0 : P.pit);
+    const inner = ex < hf.w / 2 ? ex + 3 : ex; px(editor, hf, inner, ey + 1, P.glow2); px(editor, hf, inner + 1, ey + 1, P.glow3); px(editor, hf, inner, ey, P.glow1); px(editor, hf, inner + 1, ey, P.glow1); }
+  const sn = c('snout');
+  for (const [face, f] of Object.entries(sn.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, grad(0.66 + hash(f.x + x, f.y + y, seed) * 0.14, SKIN, 6));
+  const snf = sn.faces.north; for (const x0 of [2, snf.w - 5]) for (let y = 3; y < 6; y++) for (let x = x0; x < x0 + 3; x++) px(editor, snf, x, y, y === 3 ? P.teal0 : P.pit);
+  const jaw = c('jaw'); for (const face of ['north', 'east', 'west']) { const f = jaw.faces[face]; for (let x = 0; x < f.w; x++) px(editor, f, x, 0, x % 2 === 0 ? G(0.04) : P.pit); }
+  for (const [h, k0] of [['right_horn', 0.3], ['left_horn', 0.3], ['right_horn_tip', 0.08], ['left_horn_tip', 0.08]]) { const k = c(h);
+    for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+      px(editor, f, x, y, face === 'down' ? G(0.5) : G(k0 + Math.floor((y / f.h) * 3) * 0.06 + (x === 0 || x === f.w - 1 ? 0.06 : 0) + hash(f.x + x, f.y + y, seed + 4) * 0.05)); }
+  for (const l of legs) { const k = c(l);
+    for (const n of SIDES) { const f = k.faces[n];
+      for (let x = 0; x < f.w; x++) { px(editor, f, x, f.h - 7, G(0.06)); px(editor, f, x, f.h - 6, x % 2 ? G(0.14) : G(0.22)); px(editor, f, x, f.h - 5, x % 2 ? P.teal1 : G(0.3));
+        for (let y = f.h - 2; y < f.h; y++) px(editor, f, x, y, y === f.h - 1 ? P.pit : mix(P.pit, P.base, 0.5)); } }
+    const d = k.faces.down; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) px(editor, d, x, y, P.pit); }
+  drawPlane(editor, 'crest', CREST, { 5: P.bone5, 4: P.bone4, 3: P.bone3, 2: P.bone2, 1: P.bone0, t: P.teal2 });
+  for (const k of ['a', 'b']) { drawPlane(editor, `sensor_${k}_x`, SENSOR, SENSOR_PAL); drawPlane(editor, `sensor_${k}_z`, SENSOR, SENSOR_PAL); }
+  const pal = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.55), d: P.teal3, e: P.teal2 };
+  drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
+  return { seed };
+}

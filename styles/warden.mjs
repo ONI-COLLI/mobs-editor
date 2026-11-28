@@ -1391,7 +1391,7 @@ export function addPillagerKit(editor, o = {}) {
   editor.addCube({ name: 'sprig_right', bone, from: [x + w + 0.5, top + 1.4, zc], size: [tw, th, 0], origin: [x + w + 0.5, top + 1.4, zc] });
   editor.addCube({ name: 'sprig_left', bone, from: [x - 0.5 - tw, top + 1.4, zc], size: [tw, th, 0], origin: [x - 0.5, top + 1.4, zc] });
   drawPlane(editor, 'sprig_right', TENDRIL, TENDRIL_PAL); drawPlane(editor, 'sprig_left', rev(TENDRIL), TENDRIL_PAL);
-  return [...PILLAGER_KIT, 'sprig_right', 'sprig_left', ...addTendrils(editor, { cube: 'head' }), ...addSideRibs(editor, { cube: 'body' }), ...addBackSpikes(editor, { cube: 'body' })];
+  return [...PILLAGER_KIT, 'sprig_right', 'sprig_left', ...addTendrils(editor, { cube: 'head' }), ...addSideRibs(editor, { cube: o.ribsCube || 'body' }), ...addBackSpikes(editor, { cube: o.spikesCube || 'body' })];
 }
 
 /**
@@ -1483,6 +1483,7 @@ export function paintPillagerTrapper(editor, o = {}) {
 }
 
 /* ---------- разбойник-стрелок: лицо оригинала, своя одежда ---------- */
+const EVOKER_RUNE = ['.g.g.', '..G..', 'gGGGg', '..G..', '.g.g.', '..g..']; // руна скалка на груди мантии
 const BOLTS = ['5..5.5', '4..4.4', '3.33.3', 't.tt.t', 't..t.t']; // болты из колчана, вид сзади: костяные наконечники вверху
 /**
  * Лицо с оригинала, переведённое в кожу скалка: rows — пиксели грани в плотности 2 (как в плагине), сжимаются 2×2 → 1.
@@ -1507,7 +1508,7 @@ function faceFromOriginal(editor, f, rows, seed, bias = 0) {
 export function paintPillagerRanger(editor, o = {}) {
   const seed = o.seed ?? 47, c = (n) => cubeByName(editor, n), L = (t) => grad(t, TEAL, 8);
   paintSculk(editor, { ribs: false, core: false, face: '', patches: ['head'], claws: ['right_leg', 'left_leg'], seed });
-  if (o.face) faceFromOriginal(editor, c('head').faces.north, o.face, seed);
+  if (o.face) faceFromOriginal(editor, c('head').faces.north, o.face, seed, o.faceBias ?? 0);
   if (o.nose) for (const [face, rows] of Object.entries(o.nose)) faceFromOriginal(editor, c('nose').faces[face], rows, seed, 0.45); // нос светлее: выступает на лице
   const b = c('body'), belt = 7;
   for (const n of SIDES) { const f = b.faces[n]; for (let x = 0; x < f.w; x++) { px(editor, f, x, belt, L(0.2 + hash(f.x + x, 1, seed) * 0.15)); px(editor, f, x, belt + 1, L(0.45)); } }
@@ -1518,5 +1519,23 @@ export function paintPillagerRanger(editor, o = {}) {
     px(editor, f, x, y, y % 3 === 1 ? grad(0.05) : L(0.15)); px(editor, f, x + 1, y, L(0.32)); } };
   if (o.straps === 'x') { strap(b.faces.south, false); strap(b.faces.south, true); }   // поборник: ремни крест-накрест на спине
   else { strap(b.faces.north, false); strap(b.faces.south, true); }                  // разбойник: перевязь от правого плеча к левому бедру, заклёпки через 3
+  if (o.mantle) {                                                                     // вызыватель: мантия поверх тела
+    const m = c(o.mantle), mn = m.faces.north, cx = Math.floor(mn.w / 2), mb = Math.round(mn.h * 0.34);
+    for (let y = 0; y < mn.h; y++) for (const x of [cx - 1, cx]) px(editor, mn, x, y, y < mb ? L(0.1) : P.pit); // разрез спереди (ниже пояса — провал)
+    for (let y = mb; y < mn.h; y++) for (const x of [cx - 2, cx + 1]) px(editor, mn, x, y, y % 3 === 0 ? grad(0.05) : L(0.3));   // окантовка с костяными заклёпками
+    for (const n of SIDES) { const f = m.faces[n]; for (let x = 0; x < f.w; x++) { px(editor, f, x, mb - 1, L(0.2 + hash(f.x + x, 2, seed) * 0.15)); px(editor, f, x, mb, L(0.45)); }
+      const hem = [2, 1, 3, 1, 2, 3, 1, 2, 1];                                      // рваный подол
+      for (let x = 0; x < f.w; x++) for (let k = 0; k < hem[x % hem.length]; k++) px(editor, f, x, f.h - 1 - k, k === 0 ? P.teal1 : L(0.35 + k * 0.1)); }
+    for (const [x, y] of [[cx - 1, mb - 1], [cx, mb - 1], [cx - 1, mb], [cx, mb]]) px(editor, mn, x, y, grad(0.06));                     // пряжка
+    const ex = cx - 2, ey = 2;
+    EVOKER_RUNE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'G') px(editor, mn, ex + x, ey + y, P.glow2); else if (ch === 'g') px(editor, mn, ex + x, ey + y, P.glow1); }));
+  }
+  if (o.hood) {                                                                       // капюшон: верх, бока и затылок головы темнее, костяная кромка у лица
+    const hd = c('head');
+    for (const [face, f] of Object.entries(hd.faces)) { if (face === 'north' || face === 'down') continue;
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, mix(L(0.55 + hash(f.x + x, f.y + y, seed + 9) * 0.25), P.pit, 0.35));
+      if (face === 'east' || face === 'west') for (let y = 0; y < f.h; y++) px(editor, f, face === 'east' ? f.w - 1 : 0, y, y % 2 ? grad(0.3) : grad(0.12)); }
+    const hn = hd.faces.north; for (let x = 0; x < hn.w; x++) px(editor, hn, x, 0, x % 2 ? grad(0.3) : grad(0.12));
+  }
   return { seed };
 }

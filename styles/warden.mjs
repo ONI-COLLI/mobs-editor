@@ -1495,8 +1495,9 @@ function faceFromOriginal(editor, f, rows, seed, bias = 0) {
     const px4 = []; for (let dy = 0; dy < sy; dy++) for (let dx = 0; dx < sx; dx++) { const v = rows[Math.floor(y * sy + dy)]?.[Math.floor(x * sx + dx)]; if (v) px4.push(v); }
     cells.push({ x, y, glow: px4.some(isGlow), l: px4.length ? px4.reduce((a, v) => a + lum(v), 0) / px4.length : 0 });
   }
-  const ls = cells.map((c) => c.l).sort((a, b) => a - b), lo = ls[Math.floor(ls.length * 0.05)], hi = ls[Math.floor(ls.length * 0.95)];
-  for (const c of cells) px(editor, f, c.x, c.y, c.glow ? P.glow2 : grad(Math.max(0, Math.min(1, (c.l - lo) / Math.max(1, hi - lo) * (1 - bias) + bias)), SKIN, 7));
+  const ls = cells.map((c) => c.l).sort((a, b) => a - b), mid = (ls[Math.floor(ls.length * 0.05)] + ls[Math.floor(ls.length * 0.95)]) / 2;
+  const span = Math.max(90, ls[Math.floor(ls.length * 0.95)] - ls[Math.floor(ls.length * 0.05)]), lo = mid - span / 2; // однотонную грань не растягиваем на всю шкалу — иначе шум превращается в шахматку
+  for (const c of cells) px(editor, f, c.x, c.y, c.glow ? P.glow2 : grad(Math.max(0, Math.min(1, ((c.l - lo) / span) * (1 - bias) + bias)), SKIN, 7));
 }
 /**
  * Разбойник-стрелок для копии модели с плотностью 1. Основа зомби-вардена, лицо — с оригинала (o.face, o.nose — пиксели граней плагина).
@@ -1513,10 +1514,9 @@ export function paintPillagerRanger(editor, o = {}) {
   const bn = b.faces.north; for (const [x, y] of [[3, belt], [4, belt], [3, belt + 1], [4, belt + 1]]) px(editor, bn, x, y, grad(0.06));
   const rag = [2, 3, 1, 3, 2, 3, 1, 2];
   for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x % 8]); y++) px(editor, bn, x, y, L(0.12 + hash(bn.x + x, bn.y + y, seed + 3) * 0.2));
-  for (const face of ['north', 'south']) {                                            // перевязь: от правого плеча к левому бедру, заклёпки через 3
-    const f = b.faces[face];
-    for (let y = 0; y < belt; y++) { const t = y / (belt - 1), sx = Math.round(t * (f.w - 2)), x = face === 'north' ? sx : f.w - 2 - sx;
-      px(editor, f, x, y, y % 3 === 1 ? grad(0.05) : L(0.15)); px(editor, f, x + 1, y, L(0.32)); }
-  }
+  const strap = (f, mirror) => { for (let y = 0; y < belt; y++) { const t = y / (belt - 1), sx = Math.round(t * (f.w - 2)), x = mirror ? f.w - 2 - sx : sx;
+    px(editor, f, x, y, y % 3 === 1 ? grad(0.05) : L(0.15)); px(editor, f, x + 1, y, L(0.32)); } };
+  if (o.straps === 'x') { strap(b.faces.south, false); strap(b.faces.south, true); }   // поборник: ремни крест-накрест на спине
+  else { strap(b.faces.north, false); strap(b.faces.south, true); }                  // разбойник: перевязь от правого плеча к левому бедру, заклёпки через 3
   return { seed };
 }

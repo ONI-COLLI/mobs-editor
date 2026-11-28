@@ -1,12 +1,15 @@
-// Скалк-поборник (sculk_vindicator) — как разбойник. Основа — полная модель из плагина: кости, топор (кость held_axe)
+// Скалк-поборник (sculk_vindicator) — как разбойник. Основа — полная модель из плагина: кости (вместе с пустой held_axe)
 // и 11 анимаций не меняются. Тело рисуется с нуля в стиле Ловца, лицо — с оригинала (paintPillagerRanger) на копии модели с обычной плотностью
-// и переносится на текстуру плагина (плотность 2) блоками 2×2. Топор сначала получает свою развёртку (detachItemPixels).
-// Запуск — на оригинале из плагина (тело рисуется с нуля, но так арбалет точно в исходных цветах):
-//   node tools/agent.mjs work/p.json --import-bb ...\sculk_pillager.bbmodel --run styles/examples/warden_pillager.mjs
-import { paintPillagerRanger, addPillagerKit, detachItemPixels } from '../warden.mjs';
+// и переносится на текстуру плагина (плотность 2) блоками 2×2. Топор из модели убирается — оружие добавляет плагин, кость held_axe остаётся.
+// Запуск — на оригинале из плагина (лицо берётся с исходной текстуры):
+//   node tools/agent.mjs work/v.json --import-bb ...sculk_vindicator.bbmodel --run styles/examples/warden_vindicator.mjs
+import { paintPillagerRanger, addPillagerKit } from '../warden.mjs';
 const BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_leg', 'left_leg'];
 export default async (editor) => {
-  editor.batch(() => detachItemPixels(editor, /iron_axe/));
+  editor.batch(() => { // топора в модели нет: оружие добавляет плагин; кость held_axe остаётся пустой (её двигают анимации)
+    const axe = []; const w = (l) => l.forEach((b) => { b.cubes.forEach((c) => { if (/^iron_axe/.test(c.name)) axe.push(c.name); }); w(b.bones); }); w(editor.info().bones);
+    axe.forEach((n) => editor.removeCube(n));
+  });
   const face = editor.getFace('head', 'north').rows, nose = Object.fromEntries(['north', 'east', 'west', 'south', 'down'].map((f) => [f, editor.getFace('nose', f).rows])); // лицо оригинала
   const saved = editor.project(), cubes = [];
   const walk = (l) => l.forEach((b) => { b.cubes.forEach((c) => { if (BODY.includes(c.name)) cubes.push(c); }); walk(b.bones); }); walk(editor.info().bones);

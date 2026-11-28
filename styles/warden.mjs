@@ -983,6 +983,66 @@ export function addAlchemistKit(editor, o = {}) {
   return NAMES;
 }
 
+const CREEPER_FACE = ['........', '........', '.EE..EE.', '.EE..EE.', '...MM...', '..MMMM..', '..MMMM..', '..M..M..'];
+/**
+ * Облик скалк-крипера поверх готовой покраски (одна модель для обычного и рейдового).
+ *   лицо: узнаваемая маска крипера — глаза и пасть-провалы, в глазах светящиеся зрачки, в пасти тлеет заряд;
+ *   голова: большие ветвистые «уши» (2D) и два костяных рога, наклонённых в стороны;
+ *   спина: три костяные пластины-чешуи, отогнутые назад; бока: наружные рёбра (2D);
+ *   ноги: костяные манжеты с зубцами над стопами. Все повороты — по одной оси, шаг 22.5°.
+ * Всё на существующих костях: уши и рога — в голове, пластины и рёбра — в теле, манжеты — каждая в своей ноге.
+ */
+export function addCreeperKit(editor, o = {}) {
+  const legs = o.legs || ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg'];
+  const NAMES = ['tendril_right', 'tendril_left', 'horn_right', 'horn_left', 'back_plate_1', 'back_plate_2', 'back_plate_3', ...legs.map((l) => 'cuff_' + l)];
+  dropOld(editor, NAMES);
+  const seed = o.seed ?? 67;
+  const paint = (c, fn) => { for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
+  const bonePaint = (face, x, py, f, k = 0) => {                                                    // светлая кость сверху, книзу темнее, по нижней кромке зубцы
+    if (face === 'down') return mix(P.base, P.pit, 0.5);
+    if (face === 'up') { const e = Math.min(x, py, f.w - 1 - x, f.h - 1 - py); return grad(0.03 + k + (e === 0 ? 0.12 : 0) + noise(f.x + x, f.y + py, 1.7, seed) * 0.1); }
+    return py === f.h - 1 ? (x % 2 === 0 ? grad(0.12 + k) : P.teal1) : grad(0.08 + k + py * 0.13 + (x === 0 || x === f.w - 1 ? 0.08 : 0));
+  };
+  // ----- лицо
+  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh, hcz = hz + hd / 2;
+  const f = head.faces.north, at = (x, y) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? '.' : CREEPER_FACE[Math.min(7, Math.floor((y * 8) / f.h))][Math.min(7, Math.floor((x * 8) / f.w))]);
+  for (let py = 0; py < f.h; py++) for (let x = 0; x < f.w; x++) {
+    const ch = at(x, py);
+    if (ch === '.') { const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => at(x + dx, py + dy) !== '.').length; if (near) blend(editor, f, x, py, P.teal2, 0.3 + near * 0.15); continue; } // бирюзовый ободок вокруг провалов
+    px(editor, f, x, py, mix(P.pit, P.base, hash(f.x + x, f.y + py, seed) * 0.4));
+  }
+  for (let py = 0; py < f.h; py++) for (let x = 0; x < f.w; x++) {
+    const inner = x < f.w / 2 ? x + 1 : x - 1;
+    if (at(x, py) === 'E' && at(inner, py) !== 'E' && at(x, py + 1) !== 'E') px(editor, f, x, py, P.glow2);                     // зрачки
+    if (at(x, py) === 'M' && at(x, py - 1) === 'M' && at(x, py + 1) === 'M' && at(x - 1, py) === 'M' && at(x + 1, py) === 'M') px(editor, f, x, py, P.glow1); // заряд в глубине пасти
+    else if (at(x, py) === 'M' && at(x, py - 1) !== 'M') blend(editor, f, x, py, P.glow0, 0.5);
+  }
+  // ----- уши и рога
+  const zc = hz + Math.round(hd / 2), y0 = top - 5, ew = EAR[0].length, eh = EAR.length;
+  editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [ew, eh, 0], origin: [hx + hw, y0, zc] });
+  editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - ew, y0, zc], size: [ew, eh, 0], origin: [hx, y0, zc] });
+  const pal = { a: P.glow2, b: P.glow1, c: mix(P.glow1, P.teal3, 0.55), d: P.teal3, e: P.teal2 };
+  drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
+  for (const [name, xx, roll] of [['horn_right', hx + hw - 2.5, -22.5], ['horn_left', hx + 0.5, 22.5]]) {
+    const hrn = editor.addCube({ name, bone: hb, from: [xx, top - 0.5, hcz - 1], size: [2, 5, 2], origin: [xx + 1, top, hcz], rotation: [0, 0, roll] });
+    paint(hrn, (face, x, py, ff) => (face === 'up' ? P.glow2 : face === 'down' ? P.pit : py === 0 ? grad(0.02) : grad(0.06 + py * 0.11 + (x === 0 ? 0.06 : 0))));
+  }
+  // ----- пластины на спине: три чешуи, верх отогнут назад на 22.5°
+  const body = cubeByName(editor, o.cube || 'body'), bb = boneOf(editor, body.name), [x, y, z] = body.from, [w, h, d] = body.size, zb = z + d, cx = x + w / 2;
+  [[6, 0.74], [5, 0.44], [4, 0.14]].forEach(([pw, fr], i) => {
+    const py0 = y + Math.round(h * fr);
+    const pl = editor.addCube({ name: 'back_plate_' + (i + 1), bone: bb, from: [cx - pw / 2, py0, zb - 0.5], size: [pw, 3, 1.5], origin: [cx, py0, zb], rotation: [22.5, 0, 0] });
+    paint(pl, (face, xx, py, ff) => bonePaint(face, xx, py, ff, i * 0.05));
+  });
+  // ----- манжеты на ногах
+  for (const name of legs) {
+    const leg = cubeByName(editor, name), [lx, ly, lz] = leg.from, [lw, lh, ld] = leg.size;
+    const cf = editor.addCube({ name: 'cuff_' + name, bone: boneOf(editor, leg.name), from: [lx - 0.5, ly + 1.5, lz - 0.5], size: [lw + 1, 2, ld + 1], origin: [lx + lw / 2, ly + 2.5, lz + ld / 2] });
+    paint(cf, (face, xx, py, ff) => bonePaint(face, xx, py, ff, 0.06));
+  }
+  return [...NAMES, ...addSideRibs(editor, { cube: body.name })];
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

@@ -1379,13 +1379,7 @@ export function detachItemPixels(editor, match = /crossbow/) {
 }
 export function addPillagerKit(editor, o = {}) {
   dropOld(editor, PILLAGER_KIT);
-  const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
-  detachItemPixels(editor, /crossbow/);
-  remapToSculk(editor, { only: PILLAGER_BODY, keep: isGlow, shift: o.shift ?? 0.18, shiftBy: { head: 0.5, nose: 0.45 }, keepLight: o.keepLight ?? 0.04, glowEyes: false, seed, sparkle: 0.008, creep: 0, steps: 10, stops: STOPS_NO_GREY });
-  sculkOverlay(editor, { cubes: PILLAGER_BODY.filter((n) => n !== 'nose'), amount: o.sculk ?? 0.42, block: 2, seed });
-  patch(editor, c('head'), 'up', seed, r);
-  for (const l of ['right_leg', 'left_leg']) claws(editor, c(l), 'north');
-  return [ ...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
+  return [...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
 }
 
 /**
@@ -1409,4 +1403,41 @@ export function sculkOverlay(editor, o = {}) {
       editor.setPixel(f.x + x, f.y + y, col);
     }
   }
+}
+
+/* ---------- скалк-разбойник, вариант «как Ловец»: рисуется с нуля в обычном масштабе ---------- */
+/**
+ * Покраска тела разбойника для копии модели с плотностью 1 (кубы body 8×12×6, head 8×10×8, nose 2×4×2, руки и ноги 4×12×4).
+ * Основа зомби-вардена (тёмный скалк с бирюзовыми подпалинами), поверх — узнаваемые детали разбойника, нарисованные вручную:
+ * лицо с тёмной сплошной бровью, светящимися глазами и длинным носом; пояс с костяной пряжкой, рваная накидка спереди,
+ * ремень наискось через спину, наплечники и манжеты, отвороты сапог, когти.
+ */
+export function paintPillagerFresh(editor, o = {}) {
+  const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: ['right_leg', 'left_leg'], patches: ['head'], seed, sparkle: 0.012 });
+  const L = (t) => grad(t, TEAL, 8);                                                 // ткань и кожа — ступени бирюзы
+  // лицо
+  const hf = c('head').faces.north;                                                  // 8×10
+  for (let x = 0; x < hf.w; x++) { px(editor, hf, x, 3, x === 0 || x === hf.w - 1 ? P.teal0 : P.pit); }   // сплошная бровь
+  for (const [x, col] of [[1, P.glow1], [2, P.glow2], [5, P.glow2], [6, P.glow1]]) px(editor, hf, x, 4, col);
+  for (const x of [1, 2, 5, 6]) blend(editor, hf, x, 5, P.glow0, 0.4);
+  for (let x = 2; x < 6; x++) px(editor, hf, x, 8, P.pit);                           // рот
+  for (const [x, y] of [[0, 1], [7, 2], [1, 7], [6, 6]]) px(editor, hf, x, y, P.teal3);
+  const nose = c('nose');
+  for (const f of Object.values(nose.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, y >= f.h - 1 ? L(0.25) : L(0.55 - y * 0.06));
+  // тело: пояс с пряжкой, накидка, ремень через спину
+  const b = c('body'), bn = b.faces.north, bs = b.faces.south, belt = 7;
+  for (const f of SIDES.map((k) => b.faces[k])) for (let x = 0; x < f.w; x++) { px(editor, f, x, belt, L(0.45)); px(editor, f, x, belt + 1, L(0.7)); }
+  for (const [x, y, t] of [[3, belt, 0.04], [4, belt, 0.04], [3, belt + 1, 0.12], [4, belt + 1, 0.12]]) px(editor, bn, x, y, grad(t));   // костяная пряжка
+  const rag = [2, 3, 1, 3, 2, 3, 1, 2];                                              // рваный край накидки
+  for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x]); y++) px(editor, bn, x, y, L(0.2 + ((x + y) % 3) * 0.08));
+  for (let i = 0; i < bs.h - 2; i++) { const x = bs.w - 1 - Math.round(i * (bs.w - 1) / (bs.h - 3)); px(editor, bs, x, i, L(0.35)); if (x - 1 >= 0) px(editor, bs, x - 1, i, L(0.55)); }
+  // руки: наплечники и манжеты
+  for (const a of ['right_arm', 'left_arm']) { const k = c(a);
+    for (const f of [...SIDES.map((n) => k.faces[n]), k.faces.up]) for (let x = 0; x < f.w; x++) for (let y = 0; y < (f === k.faces.up ? f.h : 3); y++) px(editor, f, x, y, L(y === 2 ? 0.48 + hash(f.x + x, f.y + y, seed + 1) * 0.14 : 0.24 + hash(f.x + x, f.y + y, seed) * 0.22));
+    for (const n of SIDES) { const f = k.faces[n]; for (let x = 0; x < f.w; x++) px(editor, f, x, f.h - 3, L(0.36 + hash(f.x + x, f.y, seed + 2) * 0.16)); } }
+  // ноги: отвороты сапог
+  for (const l of ['right_leg', 'left_leg']) { const k = c(l);
+    for (const n of SIDES) { const f = k.faces[n]; for (let x = 0; x < f.w; x++) { const v = hash(f.x + x, f.y, seed + 4); px(editor, f, x, f.h - 4, v < 0.2 ? grad(0.12) : L(0.25 + v * 0.14)); px(editor, f, x, f.h - 3, L(0.42 + hash(f.x + x, f.y + 1, seed + 5) * 0.16)); } } } // отворот: кожа с костяными заклёпками
+  return { seed };
 }

@@ -1046,6 +1046,67 @@ export function addCreeperKit(editor, o = {}) {
   return [...NAMES, ...addSideRibs(editor, { cube: body.name })];
 }
 
+/* ---------- скалк-крипер по референсу пользователя ---------- */
+const REF_EAR = ['a.a..a', 'b.b.ab', 'bbcbb.', '.cccb.', '..cdd.', '...dde', '....ee']; // правое ухо, вид спереди: корень справа внизу (у головы), отростки вверх
+const REF_CHEST = ['........', '.k....k.', 'kBb..bBk', 'BBttttBB', 'BbTccTbB', 'bBtcgtBb', 'BbTccTbB', 'kBttttBk', '.Bb..bB.', '.kB..Bk.', '..k..k..', '........'];
+const REF_BACK = ['........', '.kBBBBk.', '........', '.kBbbBk.', '...tt...', 'kBBbbBBk', '........', '.kBBBBk.', '...tt...', '..kBBk..', '........', '........'];
+const REF_SIDE = ['....', 'k...', '...B', 'k.bB', '...B', 'kk.b', '...B', 'k.bB', '...b', 'k..k', '....', '....']; // правый бок (east): слева зад, справа перёд
+const REF_TOES = ['....', '....', '....', 'k.k.', 'B.B.', 'B.b.'];
+/**
+ * Скалк-крипер 1 в 1 по референсу: бирюзовая пятнистая голова с ванильным чёрным лицом и бирюзовыми зрачками,
+ * ветвистые уши-отростки (2D) по верхним углам головы, грудная клетка из кости с ядром на груди,
+ * костяные полосы-позвонки на спине, тёмные ноги с искрами и костяными когтями-полосами внизу.
+ * Убирает прежние рога, пластины, манжеты и наружные рёбра. Кости не трогает.
+ */
+export function addCreeperRefKit(editor, o = {}) {
+  const legs = o.legs || ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg'];
+  dropOld(editor, ['tendril_right', 'tendril_left', 'horn_right', 'horn_left', 'back_plate_1', 'back_plate_2', 'back_plate_3', ...legs.map((l) => 'cuff_' + l), 'rib_right_1', 'rib_right_2', 'rib_left_1', 'rib_left_2']);
+  const seed = o.seed ?? 67;
+  const v = (f, x, y, k) => hash(f.x + x, f.y + y, seed + k);
+  const PAL = {
+    B: (f, x, y) => (v(f, x, y, 1) < 0.3 ? P.bone5 : v(f, x, y, 1) < 0.75 ? P.bone4 : P.bone3),
+    b: (f, x, y) => (v(f, x, y, 2) < 0.5 ? P.bone3 : P.bone2),
+    k: (f, x, y) => (v(f, x, y, 3) < 0.5 ? P.bone1 : P.bone0),
+    t: () => P.teal2, T: (f, x, y) => (v(f, x, y, 4) < 0.5 ? P.teal3 : P.teal4),
+    c: () => P.glow1, g: () => P.glow2,
+  };
+  const map = (cube, face, rows) => { const f = cube.faces[face]; if (!f) return; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch] && x < f.w && y < f.h) px(editor, f, x, y, PAL[ch](f, x, y)); })); };
+  // ----- голова: пятнистая бирюза, сверху светлее, по ней редкие тёмные и яркие пятнышки
+  const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh;
+  for (const [name, f] of Object.entries(head.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const n = noise(f.x + x, f.y + y, 2.3, seed) * 0.7 + v(f, x, y, 5) * 0.3, up = name === 'up' ? -0.15 : name === 'down' ? 0.25 : (y / f.h) * 0.25;
+    let c = grad(0.12 + n * 0.6 + up, TEAL);
+    const k = v(f, x, y, 6);
+    if (k < 0.06) c = P.teal0; else if (k > 0.97) c = P.teal4;
+    px(editor, f, x, y, c);
+  }
+  const fn = head.faces.north, at = (x, y) => (x < 0 || y < 0 || x >= fn.w || y >= fn.h ? '.' : CREEPER_FACE[Math.min(7, Math.floor((y * 8) / fn.h))][Math.min(7, Math.floor((x * 8) / fn.w))]);
+  for (let y = 0; y < fn.h; y++) for (let x = 0; x < fn.w; x++) {
+    if (at(x, y) === '.') continue;
+    const inner = x < fn.w / 2 ? x + 1 : x - 1;
+    px(editor, fn, x, y, at(x, y) === 'E' && at(inner, y) !== 'E' && at(x, y + 1) !== 'E' ? P.glow2 : mix('#05080b', P.pit, v(fn, x, y, 7) * 0.5));
+  }
+  // ----- уши-отростки на верхних углах головы
+  const zc = hz + Math.round(hd / 2), y0 = top - 4, ew = REF_EAR[0].length, eh = REF_EAR.length;
+  editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [ew, eh, 0], origin: [hx + hw, y0, zc] });
+  editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - ew, y0, zc], size: [ew, eh, 0], origin: [hx, y0, zc] });
+  const pal = { a: P.glow3, b: P.glow2, c: mix(P.glow1, P.teal4, 0.4), d: P.teal4, e: P.teal3 };
+  drawPlane(editor, 'tendril_right', REF_EAR, pal); drawPlane(editor, 'tendril_left', rev(REF_EAR), pal);
+  // ----- тело: грудная клетка с ядром спереди, позвонки сзади, рёбра заходят на бока
+  const body = cubeByName(editor, o.cube || 'body');
+  map(body, 'north', REF_CHEST); map(body, 'south', REF_BACK); map(body, 'east', REF_SIDE); map(body, 'west', rev(REF_SIDE));
+  // ----- ноги: тёмные с бирюзовыми искрами, внизу костяные когти-полосы
+  for (const name of legs) {
+    const leg = cubeByName(editor, name);
+    for (const face of ['north', 'east', 'west', 'south']) {
+      const f = leg.faces[face];
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { px(editor, f, x, y, mix(P.base, '#0c1a2e', v(f, x, y, 8) * 0.8)); if (v(f, x, y, 9) > 0.9) px(editor, f, x, y, v(f, x, y, 10) < 0.5 ? P.glow1 : P.teal3); }
+      if (face !== 'south' || /front/.test(name)) map(leg, face, REF_TOES);
+    }
+  }
+  return ['tendril_right', 'tendril_left'];
+}
+
 const RIB = ['....12', '..2344', '.34432', '443t..', '2t....']; // правое ребро, вид спереди: от позвоночника наружу и вниз
 const RIB_PAL = { 4: P.bone4, 3: P.bone3, 2: P.bone1, 1: P.bone0, t: P.teal2 };
 /** Наружные рёбра по бокам тела: по паре костяных дуг с каждой стороны, торчат из-за спины в стороны — как рёбра вардена. */

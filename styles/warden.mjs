@@ -1177,3 +1177,65 @@ export function paintSculk(editor, opts = {}) {
 }
 
 export default (editor) => paintSculk(editor);
+
+/* ---------- скалк-эндермен (sculk_enderman) ---------- */
+const ENDER_EYES = ['cgG..Ggc'];                         // глаза-полоски, как у эндермена: внутри ярче
+const ELBOW = ['..54', '.43.', '32..', 't...'];           // костяная шпора на локте, вид с правого бока: зад слева
+const ELBOW_PAL = { 5: P.bone5, 4: P.bone4, 3: P.bone3, 2: P.bone1, t: P.teal2 };
+/** Кость на маленьком кубе: светлая сверху, книзу темнеет в бирюзу, низ — тень. */
+const paintBone = (editor, c, seed, k = 0) => {
+  for (const [face, f] of Object.entries(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const e = Math.min(x, y, f.w - 1 - x, f.h - 1 - y), n = noise(f.x + x, f.y + y, 1.6, seed) * 0.12;
+    editor.setPixel(f.x + x, f.y + y, face === 'down' ? mix(P.base, P.teal1, 0.4) : face === 'up' ? grad(0.03 + k + n + (e === 0 ? 0.1 : 0)) : grad(0.06 + k + n + (y / Math.max(1, f.h - 1)) * 0.38 + (x === 0 || x === f.w - 1 ? 0.06 : 0)));
+  }
+};
+/**
+ * Покраска эндермена в стиле вардена — для копии модели с обычной плотностью (1 пиксель на единицу).
+ * Голова: тёмная, сверху пятно скалка, глаза-полоски бирюзового свечения, трещина рта.
+ * Торс: костяные клинья на груди, под ними светящееся сердце, позвоночник на спине.
+ * Кисти и стопы — кость снизу с когтями. o.arms / o.feet — имена кубов кистей и стоп.
+ */
+export function paintEnderman(editor, o = {}) {
+  const arms = o.arms || ['right_arm_0', 'left_arm_0'], feet = o.feet || ['right_leg_0', 'left_leg_0'], seed = o.seed ?? 71, r = rng(seed);
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: [...arms, ...feet], patches: [o.head || 'head'], seed, sparkle: 0.014 });
+  const torso = cubeByName(editor, o.torso || 'torso');
+  ribs(editor, torso, 'north', seed, r, { top: 1, height: 0.5 });
+  core(editor, torso, 'north', seed, r, { w: 6, h: 5, y: 6 });
+  spine(editor, torso, 'south', seed);
+  for (const a of arms) boneLimb(editor, cubeByName(editor, a), seed, r, { from: 'bottom', length: 0.45 });
+  for (const a of feet) boneLimb(editor, cubeByName(editor, a), seed, r, { from: 'bottom', length: 0.35 });
+  // лицо
+  const head = cubeByName(editor, o.head || 'head'), f = head.faces.north, ey = Math.round(f.h / 2);
+  for (let x = 0; x < f.w; x++) { px(editor, f, x, ey - 1, mix(P.pit, P.base, hash(x, ey, seed) * 0.6)); px(editor, f, x, ey, P.pit); blend(editor, f, x, ey + 1, P.pit, 0.7); } // тёмная полоса глазниц
+  const pal = { c: P.glow1, g: P.glow2, G: P.glow3 };
+  [...ENDER_EYES[0]].forEach((ch, x) => { if (!pal[ch]) return; px(editor, f, x, ey, pal[ch]); blend(editor, f, x, ey + 1, P.glow0, 0.3); });
+  pit(editor, head, 'north', 2, f.h - 2, f.w - 4, 1);
+  for (const x of [2, f.w - 3]) px(editor, f, x, f.h - 2, grad(0.1));                         // клыки по краям трещины
+  return { seed };
+}
+/**
+ * Детали эндермена поверх перенесённой текстуры: наплечники и наколенники из кости, шпоры на локтях,
+ * 2D-усики по бокам головы, наружные рёбра и гребень на спине, светящиеся кончики сенсоров.
+ * Всё в существующих костях, кости не создаются.
+ */
+export const ENDER_KIT = ['pauldron_right', 'pauldron_left', 'knee_right', 'knee_left', 'elbow_right', 'elbow_left'];
+export function addEndermanKit(editor, o = {}) {
+  dropOld(editor, ENDER_KIT);
+  const seed = o.seed ?? 71;
+  for (const [side, up, low, leg] of [['right', 'right_arm_1', 'right_arm_0', 'right_leg_1'], ['left', 'left_arm_1', 'left_arm_0', 'left_leg_1']]) {
+    const a = cubeByName(editor, up), [ax, ay, az] = a.from, [aw, ah] = a.size, top = ay + ah;
+    paintBone(editor, editor.addCube({ name: 'pauldron_' + side, bone: boneOf(editor, up), from: [ax - 0.75, top - 3, az - 0.75], size: [aw + 1.5, 3.5, aw + 1.5] }), seed);
+    const fa = cubeByName(editor, low), [fx, fy, fz] = fa.from, [fw, fh, fd] = fa.size;
+    editor.addCube({ name: 'elbow_' + side, bone: boneOf(editor, low), from: [fx + fw / 2, fy + fh - ELBOW.length + 1, fz + fd], size: [0, ELBOW.length, ELBOW[0].length] });
+    drawPlane(editor, 'elbow_' + side, ELBOW, ELBOW_PAL);
+    const l = cubeByName(editor, leg), [lx, ly, lz] = l.from, [lw, lh] = l.size;
+    paintBone(editor, editor.addCube({ name: 'knee_' + side, bone: boneOf(editor, leg), from: [lx - 0.25, ly + 3, lz - 1], size: [lw + 0.5, 3, 1] }), seed, 0.04);
+  }
+  const names = [...ENDER_KIT, ...addTendrils(editor, { cube: o.head || 'head' }), ...addSideRibs(editor, { cube: o.torso || 'torso' }), ...addBackSpikes(editor, { cube: o.torso || 'torso' })];
+  for (const s of o.sensors || ['left_sensor', 'right_sensor']) {                                 // сенсоры: тёмный стебель, светящийся кончик
+    const c = cubeByName(editor, s);
+    for (const [face, f] of Object.entries(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+      editor.setPixel(f.x + x, f.y + y, face === 'up' || y < 2 ? P.glow2 : y < 3 ? P.glow1 : face === 'down' ? P.base : grad(0.72 + (y / f.h) * 0.25));
+  }
+  return names;
+}

@@ -1,9 +1,9 @@
 // Скалк-разбойник (sculk_pillager), вариант «как Ловец». Основа — полная модель из плагина: кости, арбалет (кость held_crossbow)
-// и 11 анимаций не меняются. Тело рисуется с нуля в стиле зомби-вардена (paintPillagerFresh) на копии модели с обычной плотностью
+// и 11 анимаций не меняются. Тело рисуется с нуля как Ловец (paintPillagerTrapper) на копии модели с обычной плотностью
 // и переносится на текстуру плагина (плотность 2) блоками 2×2. Арбалет сначала получает свою развёртку (detachItemPixels).
 // Запуск — на оригинале из плагина (тело рисуется с нуля, но так арбалет точно в исходных цветах):
 //   node tools/agent.mjs work/p.json --import-bb ...\sculk_pillager.bbmodel --run styles/examples/warden_pillager.mjs
-import { paintPillagerFresh, addPillagerKit, detachItemPixels } from '../warden.mjs';
+import { paintPillagerTrapper, addPillagerKit, detachItemPixels } from '../warden.mjs';
 const BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_leg', 'left_leg'];
 export default async (editor) => {
   editor.batch(() => detachItemPixels(editor, /crossbow/));
@@ -12,7 +12,7 @@ export default async (editor) => {
   editor.newModel({ texture: [128, 128], name: 'tmp' });
   editor.addBone({ name: 'tmp' });
   for (const c of cubes) editor.addCube({ name: c.name, bone: 'tmp', from: c.from, size: c.size });
-  editor.batch(() => paintPillagerFresh(editor));
+  editor.batch(() => paintPillagerTrapper(editor));
   const shot = cubes.map((c) => ({ name: c.name, faces: Object.fromEntries(Object.keys(c.faces).map((f) => [f, editor.getFace(c.name, f).rows])) }));
   await editor.loadProject(saved);
   editor.batch(() => {

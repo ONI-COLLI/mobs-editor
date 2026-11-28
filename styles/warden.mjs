@@ -1363,7 +1363,7 @@ const PILLAGER_BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_l
  * Сверху: пятно скалка на макушке, скалк на кистях, когти, тлеющее ядро на груди; 3D/2D: усики на голове,
  * костяной наплечник на правом плече, гребень на спине. Арбалет и его кость не трогаются.
  */
-export const PILLAGER_KIT = ['pauldron_right'];
+export const PILLAGER_KIT = ['pauldron_right', 'pauldron_left'];
 /**
  * Кубики-пиксели предмета (арбалета) в плагине берут цвет из угла текстуры, который совпадает с гранью тела.
  * Даём каждому кубику свою развёртку и заливаем его исходным цветом — тогда перекраска тела предмет не задевает.
@@ -1378,8 +1378,18 @@ export function detachItemPixels(editor, match = /crossbow/) {
   return todo.length;
 }
 export function addPillagerKit(editor, o = {}) {
-  dropOld(editor, PILLAGER_KIT);
-  return [...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
+  dropOld(editor, [...PILLAGER_KIT, 'pauldron_left', 'back_spikes']);
+  const seed = o.seed ?? 47, body = cubeByName(editor, 'body'), bone = boneOf(editor, 'body'), [x, y, z] = body.from, [w, h, d] = body.size, top = y + h;
+  const pad = (face, px0, py, f) => {                                                 // как у Ловца: светлый верх, зубцы по нижней кромке
+    if (face === 'down') return mix(P.base, P.pit, 0.5);
+    if (face === 'up') { const e = Math.min(px0, py, f.w - 1 - px0, f.h - 1 - py); return grad(0.03 + (e === 0 ? 0.14 : 0) + noise(f.x + px0, f.y + py, 1.7, seed) * 0.1, STOPS, 10); }
+    return py === f.h - 1 ? (px0 % 2 === 0 ? grad(0.1) : P.teal1) : grad(0.1 + py * 0.16 + (px0 === 0 || px0 === f.w - 1 ? 0.08 : 0), STOPS, 10);
+  };
+  for (const [name, x0] of [['pauldron_right', x - 4.5], ['pauldron_left', x + w - 0.5]]) {
+    const c = editor.addCube({ name, bone, from: [x0, top - 2.5, z - 0.5], size: [5, 4, d + 1], origin: [x0 + 2.5, top, z + d / 2] }); // выше плеча: повёрнутая рука не проходит сквозь верх
+    for (const [face, f] of Object.entries(c.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, pad(face, px0, py, f));
+  }
+  return ['pauldron_right', 'pauldron_left', ...addTendrils(editor, { cube: 'head' })];
 }
 
 /**
@@ -1451,5 +1461,21 @@ export function paintPillagerFresh(editor, o = {}) {
   const rag = [2, 3, 1, 3, 2, 3, 1, 2];
   for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x % rag.length]); y++) if (!grown('body', 'north', bn, x, y)) px(editor, bn, x, y, pick(C.cloth, bn, x, y, 11));
   claws(editor, c('right_leg'), 'north'); claws(editor, c('left_leg'), 'north');
+  return { seed };
+}
+
+/**
+ * Разбойник «как Ловец» — для копии модели с плотностью 1: основа и лицо зомби-вардена (бирюзовая кожа, тёмные глаза-щёлки
+ * со светящимися зрачками), снаряжение Ловца без спины: витой канат через грудь и пояс, тёмный капюшон с костяной кромкой,
+ * правая рука обмотана канатом. Нос — та же кожа. Наплечники ставит addPillagerKit на кость тела (руки разбойника повёрнуты).
+ */
+export function paintPillagerTrapper(editor, o = {}) {
+  const seed = o.seed ?? 47;
+  paintSculk(editor, { faceStyle: 'zombie', glowEyes: true, ribs: false, core: false, patches: [], claws: ['right_leg', 'left_leg'], seed });
+  addTrapperKit(editor, { back: false, bothShoulders: false, seed });
+  const nose = cubeByName(editor, 'nose');
+  for (const [face, f] of Object.entries(nose.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+    px(editor, f, x, y, grad(face === 'down' ? 0.5 : Math.max(0, 0.72 - (y / f.h) * 0.36 - (x === 0 || x === f.w - 1 ? 0 : 0.06)), SKIN, 8));
+  const nf = nose.faces.north; px(editor, nf, 0, nf.h - 1, P.pit); px(editor, nf, nf.w - 1, nf.h - 1, P.pit);   // ноздри
   return { seed };
 }

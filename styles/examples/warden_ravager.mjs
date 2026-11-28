@@ -30,7 +30,7 @@ export default async (editor) => {
       if (v.name === 'mouth') editor.setBone('jaw', { origin: v.origin });
       if (!bones.has(bone)) { editor.addBone({ name: bone, parent: v.name === 'body' ? 'body' : 'h_head', origin: v.origin, rotation: v.rotation }); bones.add(bone); }
       for (const c of v.cubes) {
-        editor.addCube({ name: c.name, bone, from: c.from, size: c.size, origin: c.origin, rotation: c.rotation, uvScale: 2, color: null });
+        editor.addCube({ name: c.name, bone, from: c.from, size: c.size, origin: c.origin, rotation: c.rotation, inflate: c.name === 'mouth' ? 0.06 : c.inflate, uvScale: 2, color: null }); // пасть чуть больше головы: иначе её грани совпадают с гранями головы и мерцают
         for (const [face, rows] of Object.entries(c.rows)) { const R = editor.faceRect(c.name, face), sx = R.w / rows[0].length, sy = R.h / rows.length;
           for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) editor.setPixel(R.x + x, R.y + y, rows[Math.floor(y / sy)][Math.floor(x / sx)]); }
       }

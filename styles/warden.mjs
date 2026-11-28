@@ -1817,9 +1817,18 @@ export function paintVex(editor, o = {}) {
   paintSculk(editor, { ribs: false, core: false, face: '', claws: ['right_arm', 'left_arm'], patches: ['head'], seed, sparkle: 0.01 });
   // голова: глаза-щёлки (внешний край выше — злой прищур), зрачки у переносицы, пасть с зубками
   const hf = c('head').faces.north;
-  const EYES = ['.PP....PP.', '..PPg.gPP.', '...PG.GP..'];                  // 10 px
-  EYES.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'P') px(editor, hf, x, 3 + y, P.pit); else if (ch === 'g') px(editor, hf, x, 3 + y, P.glow1); else if (ch === 'G') px(editor, hf, x, 3 + y, P.glow3); }));
-  for (let x = 3; x < 7; x++) { px(editor, hf, x, 7, P.pit); px(editor, hf, x, 8, x % 2 ? P.pit : G(0.05)); }
+  if (o.face) {                                                                       // лицо ванильной вредины (o.face — пиксели грани), в коже скалка
+    const rows = o.face, sy = rows.length / hf.h, sx = rows[0].length / hf.w;
+    for (let y = 0; y < hf.h; y++) for (let x = 0; x < hf.w; x++) {
+      const v = rows[Math.floor(y * sy)]?.[Math.floor(x * sx)]; if (!v) continue;
+      const [r0, g0, b0] = rgb(v.slice(0, 7)), l = 0.3 * r0 + 0.59 * g0 + 0.11 * b0;
+      px(editor, hf, x, y, l > 205 ? (x % 2 ? P.glow2 : P.glow3) : l < 95 ? (l < 70 ? P.pit : P.base) : grad(Math.min(1, (l - 95) / 110), SKIN, 6));
+    }
+  } else {
+    const EYES = ['.PP....PP.', '..PPg.gPP.', '...PG.GP..'];                  // 10 px
+    EYES.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'P') px(editor, hf, x, 3 + y, P.pit); else if (ch === 'g') px(editor, hf, x, 3 + y, P.glow1); else if (ch === 'G') px(editor, hf, x, 3 + y, P.glow3); }));
+    for (let x = 3; x < 7; x++) { px(editor, hf, x, 7, P.pit); px(editor, hf, x, 8, x % 2 ? P.pit : G(0.05)); }
+  }
   // тело: рёбра и сердце; хвост
   const bn = c('body').faces.north;
   for (let y = 1; y < bn.h - 1; y += 2) for (const x of [0, 1, bn.w - 2, bn.w - 1]) px(editor, bn, x, y, G(0.08 + (x === 0 || x === bn.w - 1 ? 0.1 : 0)));

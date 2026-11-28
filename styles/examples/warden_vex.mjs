@@ -6,7 +6,9 @@ import { paintVex } from '../warden.mjs';
 const MAP = { head: 'h_head', body: 'body', right_arm: 'right_arm', left_arm: 'left_arm', right_wing: 'right_wing_shape', left_wing: 'left_wing_shape' };
 export default async (editor) => {
   const saved = editor.project();
-  await editor.loadMob('vex', { vanilla: false });
+  const ok = await editor.loadMob('vex');
+  if (!ok.vanillaTexture) throw new Error('Нет public/vanilla/vex.png — запустите tools/extract-vanilla.ps1');
+  const face = editor.getFace('head', 'north').rows;                                // лицо ванильной вредины
   const vb = editor.info().bones.map((b) => ({ name: b.name, origin: b.origin, rotation: b.rotation, cubes: b.cubes }));
   await editor.loadProject(saved);
   editor.batch(() => {
@@ -17,7 +19,7 @@ export default async (editor) => {
       if (/wing/.test(v.name) && !bones.has(bone)) { editor.addBone({ name: bone, parent: v.name, origin: v.origin, rotation: v.rotation }); bones.add(bone); }
       for (const c of v.cubes) editor.addCube({ name: c.name, bone, from: c.from, size: c.size, origin: c.origin, rotation: c.rotation, inflate: c.inflate, uvScale: 2 });
     }
-    paintVex(editor);
+    paintVex(editor, { face });
   });
   return editor.info().warnings;
 };

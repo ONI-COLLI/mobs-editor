@@ -1006,15 +1006,18 @@ export function addCreeperKit(editor, o = {}) {
   // ----- лицо
   const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh, hcz = hz + hd / 2;
   const f = head.faces.north, at = (x, y) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? '.' : CREEPER_FACE[Math.min(7, Math.floor((y * 8) / f.h))][Math.min(7, Math.floor((x * 8) / f.w))]);
+  if (o.tealHead !== false) for (const hf of Object.values(head.faces)) for (let py = 0; py < hf.h; py++) for (let x = 0; x < hf.w; x++) // голова светлее и бирюзовее тела — на ней читается чёрное лицо
+    blend(editor, hf, x, py, hash(hf.x + x, hf.y + py, seed + 3) > 0.72 ? P.teal3 : P.teal2, 0.3 + noise(hf.x + x, hf.y + py, 2.2, seed) * 0.35);
   for (let py = 0; py < f.h; py++) for (let x = 0; x < f.w; x++) {
     const ch = at(x, py);
-    if (ch === '.') { const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => at(x + dx, py + dy) !== '.').length; if (near) blend(editor, f, x, py, P.teal2, 0.3 + near * 0.15); continue; } // бирюзовый ободок вокруг провалов
-    px(editor, f, x, py, mix(P.pit, P.base, hash(f.x + x, f.y + py, seed) * 0.4));
+    if (ch === '.') { const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => at(x + dx, py + dy) !== '.').length; if (near && o.rim) blend(editor, f, x, py, P.teal2, 0.3 + near * 0.15); continue; } // o.rim: бирюзовый ободок вокруг провалов
+    px(editor, f, x, py, mix('#05080b', P.pit, hash(f.x + x, f.y + py, seed) * 0.5));                                           // ванильное лицо: чёрные глаза и пасть
   }
   for (let py = 0; py < f.h; py++) for (let x = 0; x < f.w; x++) {
     const inner = x < f.w / 2 ? x + 1 : x - 1;
-    if (at(x, py) === 'E' && at(inner, py) !== 'E' && at(x, py + 1) !== 'E') px(editor, f, x, py, P.glow2);                     // зрачки
-    if (at(x, py) === 'M' && at(x, py - 1) === 'M' && at(x, py + 1) === 'M' && at(x - 1, py) === 'M' && at(x + 1, py) === 'M') px(editor, f, x, py, P.glow1); // заряд в глубине пасти
+    if (at(x, py) === 'E' && at(inner, py) !== 'E' && at(x, py + 1) !== 'E') px(editor, f, x, py, P.glow2);                     // зрачки, как на референсе
+    if (!o.charge) continue;
+    if (at(x, py) === 'M' && at(x, py - 1) === 'M' && at(x, py + 1) === 'M' && at(x - 1, py) === 'M' && at(x + 1, py) === 'M') px(editor, f, x, py, P.glow1); // o.charge: заряд в глубине пасти
     else if (at(x, py) === 'M' && at(x, py - 1) !== 'M') blend(editor, f, x, py, P.glow0, 0.5);
   }
   // ----- уши и рога

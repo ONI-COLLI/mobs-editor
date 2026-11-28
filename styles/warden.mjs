@@ -146,13 +146,13 @@ export function ribs(ed, cube, face, seed, r, o = {}) {
       for (let i = 0; start + i < f.h; i++) {
         const u = i / l, t = (u < 0.5 ? 0.02 + u * 0.36 : 0.2 + (u - 0.5) * 1.6) + edgeW + edgeB;
         if (t >= 1) break;
-        px(ed, f, col, start + i, grad(t));
+        px(ed, f, col, start + i, grad(t, STOPS, o.steps ?? 30));
       }
     }
     x += w;
     if (x <= x1) { // узкая тень между клиньями: тот же градиент, сдвинутый в тёмную часть
       const l = len * 0.8;
-      for (let i = 0; start + 1 + i < f.h; i++) { const t = 0.42 + (i / l) * 0.6; if (t >= 1) break; px(ed, f, x, start + 1 + i, grad(t)); }
+      for (let i = 0; start + 1 + i < f.h; i++) { const t = 0.42 + (i / l) * 0.6; if (t >= 1) break; px(ed, f, x, start + 1 + i, grad(t, STOPS, o.steps ?? 30)); }
       x += 1;
     }
   }
@@ -194,7 +194,7 @@ export function spine(ed, cube, face, seed, o = {}) {
     const bar = i % 2 === 0, half = 0.8 + Math.sin(((i + 0.5) / rows) * Math.PI) * (f.w * 0.3);
     for (let x = 0; x < f.w; x++) {
       const d = Math.abs(x - cx), t = bar ? 0.03 + Math.pow(d / (half + 2.2), 1.6) * 1.05 : 0.45 + Math.pow(d / (half + 1), 1.3) * 0.6;
-      if (t < 0.97) px(ed, f, x, 1 + i, grad(t));
+      if (t < 0.97) px(ed, f, x, 1 + i, grad(t, STOPS, o.steps ?? 30));
     }
   }
 }
@@ -1538,4 +1538,62 @@ export function paintPillagerRanger(editor, o = {}) {
     const hn = hd.faces.north; for (let x = 0; x < hn.w; x++) px(editor, hn, x, 0, x % 2 ? grad(0.3) : grad(0.12));
   }
   return { seed };
+}
+
+/* ---------- скалк-разоритель (sculk_ravager) ---------- */
+/**
+ * Покраска разорителя для копии модели с плотностью 1 (кубы как в плагине: massive_back 28×25×25, head 22×22×17, snout, jaw, рога, ноги 8×18×8).
+ * Основа зомби-вардена; кость — только ступенями (steps 8), без длинных плавных переходов:
+ *   тело: рёбра-клинья на боках, позвонки по хребту (верх), тлеющее ядро сзади; голова: тёмные глазницы со светящимися глазами,
+ *   пятачок с ноздрями, зубы по краю челюсти, рога из кости (кончики светлее); ноги: костяные манжеты, тёмные копыта, когти.
+ */
+export function paintRavager(editor, o = {}) {
+  const seed = o.seed ?? 103, r = rng(seed), c = (n) => cubeByName(editor, n), G = (t) => grad(t, STOPS, 8);
+  const legs = ['right_front_leg', 'right_back_leg', 'left_front_leg', 'left_back_leg'];
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: legs, patches: ['head', 'massive_back'], seed, sparkle: 0.012 });
+  const body = c('massive_back');
+  for (const side of ['east', 'west']) ribs(editor, body, side, seed, r, { top: 1, height: 0.5, x: 2, steps: 7 });
+  spine(editor, body, 'up', seed, { rows: Math.round(body.faces.up.h * 0.55), steps: 7 });
+  core(editor, body, 'south', seed, r, { w: 9, h: 7, y: 6 });
+  // голова
+  const hf = c('head').faces.north, ew = 5, ey = 9;
+  for (const ex of [3, hf.w - 3 - ew]) {
+    for (let y = ey - 1; y <= ey + 2; y++) for (let x = ex - 1; x <= ex + ew; x++) px(editor, hf, x, y, y === ey - 1 ? P.teal0 : P.pit);   // глазница с бровью
+    const inner = ex < hf.w / 2 ? ex + ew - 2 : ex;
+    px(editor, hf, inner, ey + 1, P.glow2); px(editor, hf, inner + 1, ey + 1, P.glow3); px(editor, hf, inner, ey, P.glow1); px(editor, hf, inner + 1, ey, P.glow1);
+  }
+  const sn = c('snout');
+  for (const [face, f] of Object.entries(sn.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, grad(face === 'up' ? 0.62 : 0.72 + hash(f.x + x, f.y + y, seed) * 0.12, SKIN, 6));
+  const snf = sn.faces.north; for (const x0 of [2, snf.w - 5]) for (let y = 3; y < 6; y++) for (let x = x0; x < x0 + 3; x++) px(editor, snf, x, y, y === 3 ? P.teal0 : P.pit);
+  const jaw = c('jaw');
+  for (const face of ['north', 'east', 'west']) { const f = jaw.faces[face]; for (let x = 0; x < f.w; x++) px(editor, f, x, 0, x % 2 === 0 ? G(0.04) : P.pit); }
+  for (const h of ['right_horn', 'left_horn', 'right_horn_tip', 'left_horn_tip']) {
+    const k = c(h), tip = /tip/.test(h);
+    for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const along = tip ? (face === 'north' ? 1 : face === 'south' ? 0 : face === 'up' || face === 'down' ? 1 - y / Math.max(1, f.h - 1) : x / Math.max(1, f.w - 1)) : 1 - y / Math.max(1, f.h - 1);
+      px(editor, f, x, y, face === 'down' && !tip ? P.base : G(0.32 - along * 0.28 + (x === 0 || x === f.w - 1 ? 0.06 : 0) + hash(f.x + x, f.y + y, seed + 4) * 0.05));
+    }
+  }
+  // ноги: манжеты и копыта
+  for (const l of legs) { const k = c(l);
+    for (const n of SIDES) { const f = k.faces[n];
+      for (let x = 0; x < f.w; x++) { px(editor, f, x, f.h - 7, G(0.06)); px(editor, f, x, f.h - 6, x % 2 ? G(0.14) : G(0.22)); px(editor, f, x, f.h - 5, x % 2 ? P.teal1 : G(0.3));
+        for (let y = f.h - 2; y < f.h; y++) px(editor, f, x, y, y === f.h - 1 ? P.pit : mix(P.pit, P.base, 0.5)); } }
+    const d = k.faces.down; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) px(editor, d, x, y, P.pit);
+  }
+  return { seed };
+}
+/** Детали разорителя: 2D-гребень вдоль спины и два отростка сенсора скалка на спине (в кости тела). */
+export const RAVAGER_KIT = ['sensor_a_x', 'sensor_a_z', 'sensor_b_x', 'sensor_b_z'];
+export function addRavagerKit(editor, o = {}) {
+  dropOld(editor, RAVAGER_KIT);
+  const body = cubeByName(editor, 'massive_back'), bone = boneOf(editor, 'massive_back'), [x, y, z] = body.from, [w, h, d] = body.size, top = y + h;
+  const sw = SENSOR[0].length, sh = SENSOR.length;
+  for (const [k, zz, xx] of [['a', z + d * 0.35, x + w * 0.3], ['b', z + d * 0.7, x + w * 0.7]]) {
+    editor.addCube({ name: `sensor_${k}_x`, bone, from: [xx - sw / 2, top, zz], size: [sw, sh, 0] });
+    editor.addCube({ name: `sensor_${k}_z`, bone, from: [xx, top, zz - sw / 2], size: [0, sh, sw] });
+    drawPlane(editor, `sensor_${k}_x`, SENSOR, SENSOR_PAL); drawPlane(editor, `sensor_${k}_z`, SENSOR, SENSOR_PAL);
+  }
+  dropOld(editor, ['back_spikes']); // у четвероногого «спина» — верх: вертикальный гребень сзади смотрелся бы как полоса на торце
+  return RAVAGER_KIT;
 }

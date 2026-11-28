@@ -13,7 +13,7 @@ const { createAPI } = await import('../src/api.js');
 const HELP = `Использование: node tools/agent.mjs <проект.json> [действия...]
 
 Проект — тот же файл, что «Файл → Сохранить проект» в редакторе. Действия выполняются по порядку:
-  --new <id>            создать проект: zombie, skeleton, creeper, piglin, piglin_brute, ravager, pig, cow, chicken, spider, enderman, empty, skin
+  --new <id>            создать проект: zombie, skeleton, creeper, piglin, piglin_brute, ravager, vex, pig, cow, chicken, spider, enderman, empty, skin
   --import-bb <файл>    создать проект из .bbmodel (кости, кубы, текстура, анимации)
   --no-vanilla          для --new: заготовка вместо оригинальной текстуры
   --info                напечатать JSON: кости, кубы, прямоугольники граней, анимации

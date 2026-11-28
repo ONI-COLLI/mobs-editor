@@ -1811,7 +1811,9 @@ export const VEX_KIT = ['tendril_right', 'tendril_left'];
 export function paintVex(editor, o = {}) {
   const seed = o.seed ?? 113, r = rng(seed), c = (n) => cubeByName(editor, n), G = (t) => grad(t, STOPS, 7);
   dropOld(editor, VEX_KIT);
-  for (const n of ['head', 'body', 'tail', 'right_arm', 'left_arm', 'right_wing', 'left_wing']) editor.setCube(n, { uvScale: 2, reallocUV: true });
+  const has = (n) => { try { cubeByName(editor, n); return true; } catch { return false; } };
+  const TAIL = has('tail') ? 'tail' : 'body_lower';
+  for (const n of ['head', 'body', TAIL, 'right_arm', 'left_arm', 'right_wing', 'left_wing']) editor.setCube(n, { uvScale: 2, reallocUV: true });
   paintSculk(editor, { ribs: false, core: false, face: '', claws: ['right_arm', 'left_arm'], patches: ['head'], seed, sparkle: 0.01 });
   // голова: глаза-щёлки (внешний край выше — злой прищур), зрачки у переносицы, пасть с зубками
   const hf = c('head').faces.north;
@@ -1822,7 +1824,7 @@ export function paintVex(editor, o = {}) {
   const bn = c('body').faces.north;
   for (let y = 1; y < bn.h - 1; y += 2) for (const x of [0, 1, bn.w - 2, bn.w - 1]) px(editor, bn, x, y, G(0.08 + (x === 0 || x === bn.w - 1 ? 0.1 : 0)));
   for (const [x, y, col] of [[2, 3, P.glow1], [3, 3, P.glow2], [2, 4, P.glow2], [3, 4, P.glow3], [2, 5, P.glow1], [3, 5, P.glow1]]) px(editor, bn, x, y, col);
-  const tail = c('tail');
+  const tail = c(TAIL);
   for (const [face, f] of Object.entries(tail.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
     if (face === 'up') continue;
     const u = face === 'down' ? 1 : y / Math.max(1, f.h - 1), k = hash(f.x + x, f.y + y, seed + 2);
@@ -1832,8 +1834,10 @@ export function paintVex(editor, o = {}) {
   for (const [name, rootLeft] of [['right_wing', true], ['left_wing', false]]) {
     const wc = c(name);
     for (const [face, f] of Object.entries(wc.faces)) {
-      if (face !== 'north' && face !== 'south') { for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) editor.setPixel(f.x + x, f.y + y, null); continue; } // торцы прозрачные: край перепонки рваный
-      const fromRoot = (x) => { const leftIsRoot = face === 'north' ? rootLeft : !rootLeft; return leftIsRoot ? x / (f.w - 1) : 1 - x / (f.w - 1); };
+      const yz = wc.size[0] < 0.1;                                                   // ванильное крыло — плоскость YZ (грани east/west), у плагина — XY
+      const big = yz ? ['east', 'west'] : ['north', 'south'];
+      if (!big.includes(face)) { for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) editor.setPixel(f.x + x, f.y + y, null); continue; } // торцы прозрачные: край перепонки рваный
+      const fromRoot = (x) => { const leftIsRoot = yz ? face === 'west' : face === 'north' ? rootLeft : !rootLeft; return leftIsRoot ? x / (f.w - 1) : 1 - x / (f.w - 1); };
       for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
         const u = fromRoot(x), v = y / (f.h - 1), top = 0.04 + 0.12 * u, bot = 0.96 - 0.6 * Math.pow(u, 1.2) - (hash(x, 0, seed + 5) < 0.35 ? 0.1 : 0);
         if (v < top || v > bot) { editor.setPixel(f.x + x, f.y + y, null); continue; }                          // вне контура — прозрачно

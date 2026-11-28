@@ -1382,7 +1382,31 @@ export function addPillagerKit(editor, o = {}) {
   const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
   detachItemPixels(editor, /crossbow/);
   remapToSculk(editor, { only: PILLAGER_BODY, keep: isGlow, shift: o.shift ?? 0.18, shiftBy: { head: 0.5, nose: 0.45 }, keepLight: o.keepLight ?? 0.04, glowEyes: false, seed, sparkle: 0.008, creep: 0, steps: 10, stops: STOPS_NO_GREY });
+  sculkOverlay(editor, { cubes: PILLAGER_BODY.filter((n) => n !== 'nose'), amount: o.sculk ?? 0.42, block: 2, seed });
   patch(editor, c('head'), 'up', seed, r);
   for (const l of ['right_leg', 'left_leg']) claws(editor, c(l), 'north');
   return [ ...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
+}
+
+/**
+ * Пятна скалка поверх перекрашенной текстуры: тёмная основа с бирюзовыми ячейками и светящимися точками, как у блока скалка.
+ * Без плавных переходов: каждый пиксель — один из нескольких тонов. Внизу боковых граней пятен больше (скалк ползёт снизу).
+ * o.cubes — имена кубов, o.amount — доля площади (0…1, по умолчанию 0.4), o.block — размер «пикселя» узора
+ * (2 для текстур с плотностью 2, чтобы узор был в масштабе Minecraft), o.climb — насколько больше пятен у низа (по умолчанию 0.35).
+ */
+export function sculkOverlay(editor, o = {}) {
+  const seed = o.seed ?? 101, amount = o.amount ?? 0.4, B = o.block ?? 1, climb = o.climb ?? 0.35;
+  for (const name of o.cubes) {
+    const c = cubeByName(editor, name);
+    for (const [face, f] of Object.entries(c.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const gx = Math.floor((f.x + x) / B), gy = Math.floor((f.y + y) / B);
+      const low = SIDES.includes(face) ? Math.pow(y / Math.max(1, f.h - 1), 1.5) * climb : face === 'down' ? climb : 0;
+      const m = noise(gx, gy, 3.2, seed) * 0.75 + hash(gx, gy, seed + 7) * 0.25 + low;
+      if (m < 1 - amount) continue;
+      const rim = m < 1 - amount + 0.06, cell = noise(gx, gy, 1.4, seed + 1), k = hash(gx, gy, seed + 3);
+      let col = rim ? P.teal1 : cell > 0.66 ? P.teal3 : cell > 0.5 ? P.teal2 : cell > 0.34 ? P.teal0 : P.base;
+      if (!rim && k < 0.035) col = P.glow2; else if (!rim && k < 0.07) col = P.glow1; else if (!rim && k < 0.1) col = P.teal4;
+      editor.setPixel(f.x + x, f.y + y, col);
+    }
+  }
 }

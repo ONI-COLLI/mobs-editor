@@ -1597,3 +1597,99 @@ export function addRavagerKit(editor, o = {}) {
   dropOld(editor, ['back_spikes']); // у четвероногого «спина» — верх: вертикальный гребень сзади смотрелся бы как полоса на торце
   return RAVAGER_KIT;
 }
+
+/* ---------- разоритель, вариант 2: форма со скосами, изогнутые рога, детали ---------- */
+export const RAVAGER_ORIG = ['massive_back', 'head', 'snout', 'jaw', 'right_horn', 'right_horn_tip', 'left_horn', 'left_horn_tip', 'right_front_leg', 'right_back_leg', 'left_front_leg', 'left_back_leg'];
+const CREST = ['..5...5...5...', '.54..54..54...', '543.543.543.5.', '4321432143214t', 'tt1ttt1ttt1ttt']; // гребень по горбу, вид сбоку: шипы назад-вверх
+/**
+ * Форма разорителя (для копии модели в плотности 1; те же имена костей, что в плагине). Пивоты костей не меняются,
+ * исходные кубы остаются, меняется только форма рогов; новые кубы скругляют силуэт и дают детали.
+ */
+export function ravagerShape(editor) {
+  const add = (o) => editor.addCube(o);
+  const B = 'body', H = 'h_head';
+  // тело: горб, грудь, бока, зад, брюхо
+  add({ name: 'hump', bone: B, from: [-11, 37.5, -6], size: [22, 3.5, 15] });
+  add({ name: 'hump_top', bone: B, from: [-7, 40.5, -3.5], size: [14, 2, 9] });
+  add({ name: 'chest', bone: B, from: [-15.5, 19, -10], size: [31, 17, 4] });
+  add({ name: 'flank_l', bone: B, from: [-15.2, 15, -5], size: [1.2, 19, 19] });
+  add({ name: 'flank_r', bone: B, from: [14, 15, -5], size: [1.2, 19, 19] });
+  add({ name: 'rump', bone: B, from: [-12, 16, 16.5], size: [24, 19, 1.5] });
+  add({ name: 'belly', bone: B, from: [-12, 12, -6], size: [24, 1.2, 21] });
+  // голова: макушка, наклонный надбровный нарост, скулы, клыки
+  add({ name: 'crown', bone: H, from: [-9, 38.5, -23], size: [18, 2, 13] });
+  add({ name: 'brow', bone: H, from: [-11.5, 32, -26.5], size: [23, 3.5, 7], origin: [0, 35.5, -19.5], rotation: [-22.5, 0, 0] });
+  add({ name: 'cheek_l', bone: H, from: [-12.2, 18, -23], size: [1.2, 12, 11] });
+  add({ name: 'cheek_r', bone: H, from: [11, 18, -23], size: [1.2, 12, 11] });
+  add({ name: 'tusk_l', bone: H, from: [-8.5, 13.5, -28.5], size: [2, 5, 2], origin: [-7.5, 18, -27.5], rotation: [0, 0, -22.5] });
+  add({ name: 'tusk_r', bone: H, from: [6.5, 13.5, -28.5], size: [2, 5, 2], origin: [7.5, 18, -27.5], rotation: [0, 0, 22.5] });
+  // рога: основание (исходный horn), подъём (исходный horn_tip), загиб вперёд и острие — новые
+  for (const [s, side] of [[-1, 'right'], [1, 'left']]) {
+    const bx = s < 0 ? -15 : 10;
+    editor.setCube(`${side}_horn`, { from: [bx, 35, -19], size: [5, 5, 5], origin: [bx + 2.5, 35, -16.5], rotation: [0, 0, s * -22.5] });
+    editor.setCube(`${side}_horn_tip`, { from: [bx + s * 2.5 + 0.5, 39.5, -18.5], size: [4, 8, 4], origin: [bx + s * 2.5 + 2.5, 39.5, -16.5], rotation: [0, 0, s * -22.5] });
+    add({ name: `${side}_horn_curl`, bone: H, from: [bx + s * 5.5 + 1, 46, -25], size: [3.5, 3.5, 8], origin: [bx + s * 5.5 + 2.75, 47.75, -17], rotation: [-22.5, 0, 0] });
+    add({ name: `${side}_horn_point`, bone: H, from: [bx + s * 5.5 + 1.75, 43, -28.5], size: [2, 2, 4], origin: [bx + s * 5.5 + 2.75, 44, -24.5], rotation: [-45, 0, 0] });
+  }
+  // ноги: копыта шире, костяные наколенники спереди
+  for (const l of ['right_front_leg', 'right_back_leg', 'left_front_leg', 'left_back_leg']) {
+    const c = cubeByName(editor, l), [x, y, z] = c.from, [w, , d] = c.size;
+    add({ name: l + '_hoof', bone: l, from: [x - 0.75, 0, z - 0.75], size: [w + 1.5, 2.5, d + 1.5] });
+    add({ name: l + '_knee', bone: l, from: [x + 1, 9, z - 1], size: [w - 2, 4, 1.2] });
+  }
+  // шипы на плечах, гребень по горбу, отростки сенсора
+  add({ name: 'spike_l', bone: B, from: [-14, 36, -7], size: [3, 5, 3], origin: [-12.5, 36, -5.5], rotation: [0, 0, 22.5] });
+  add({ name: 'spike_r', bone: B, from: [11, 36, -7], size: [3, 5, 3], origin: [12.5, 36, -5.5], rotation: [0, 0, -22.5] });
+  add({ name: 'crest', bone: B, from: [0, 42.5, -4], size: [0, CREST.length, CREST[0].length] });
+  const sw = SENSOR[0].length, sh = SENSOR.length;
+  for (const [k, xx, zz] of [['a', -8, 10], ['b', 8, 10]]) {
+    add({ name: `sensor_${k}_x`, bone: B, from: [xx - sw / 2, 38, zz], size: [sw, sh, 0] });
+    add({ name: `sensor_${k}_z`, bone: B, from: [xx, 38, zz - sw / 2], size: [0, sh, sw] });
+  }
+}
+/** Светящиеся прожилки-трещины на грани: несколько ломаных линий сверху вниз. */
+function veins(editor, f, seed, n = 2) {
+  for (let i = 0; i < n; i++) {
+    let x = Math.floor(hash(i, f.x, seed) * f.w), y = Math.floor(hash(f.y, i, seed + 1) * f.h * 0.3);
+    const len = Math.floor(f.h * (0.4 + hash(i, i, seed + 2) * 0.4));
+    for (let k = 0; k < len && y < f.h; k++) {
+      px(editor, f, x, y, k % 5 === 0 ? P.glow2 : P.glow1); blend(editor, f, x + 1, y, P.teal3, 0.6);
+      y++; const t = hash(x, y, seed + 3); if (t < 0.3) x--; else if (t > 0.7) x++; x = Math.max(0, Math.min(f.w - 1, x));
+    }
+  }
+}
+/** Покраска разорителя, вариант 2: тёмная основа без россыпи искр, крупные пятна скалка, прожилки, кость ступенями (пластины, рога, клыки, шипы). */
+export function paintRavager2(editor, o = {}) {
+  const seed = o.seed ?? 107, r = rng(seed), c = (n) => cubeByName(editor, n), G = (t) => grad(t, STOPS, 7);
+  const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes); w(b.bones); }); w(editor.info().bones);
+  const BONE = /horn|tusk|spike|_knee|hump_top/;   // остальное — скалк
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: [], patches: ['hump', 'crown', 'massive_back'], seed, sparkle: 0.003, detail: 0.7 });
+  const paintBoneStep = (cube, k = 0) => { for (const [face, f] of Object.entries(cube.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const e = x === 0 || x === f.w - 1 ? 0.08 : 0;
+    px(editor, f, x, y, face === 'down' ? G(0.5) : face === 'up' ? G(0.04 + k + e + hash(f.x + x, f.y + y, seed) * 0.06) : G(0.08 + k + e + Math.floor((y / f.h) * 3) * 0.1 + hash(f.x + x, f.y + y, seed + 1) * 0.05));
+  } };
+  const HORN_K = { horn: 0.3, horn_tip: 0.18, horn_curl: 0.08, horn_point: -0.02 };   // рог светлеет к острию ступенями
+  for (const cube of all) if (BONE.test(cube.name) && !cube.size.includes(0)) { const m = cube.name.match(/horn(_tip|_curl|_point)?$/); paintBoneStep(cube, m ? HORN_K['horn' + (m[1] || '')] : 0); }
+  // горб и грудь — скалк; кость только кромкой по верху груди и пластиной на вершине горба
+  { const ch = c('chest'); for (const n of ['north', 'east', 'west']) { const f = ch.faces[n]; for (let x = 0; x < f.w; x++) { px(editor, f, x, 0, x % 2 ? G(0.06) : G(0.18)); px(editor, f, x, 1, x % 3 === 0 ? G(0.3) : P.teal1); } }
+    const u = ch.faces.up; for (let y = 0; y < u.h; y++) for (let x = 0; x < u.w; x++) px(editor, u, x, y, G(0.1 + hash(u.x + x, u.y + y, seed) * 0.1)); }
+  { const hu = c('hump'); for (const n of SIDES) { const f = hu.faces[n]; for (let x = 0; x < f.w; x++) px(editor, f, x, 0, x % 2 ? G(0.12) : P.teal1); } }
+  // прожилки на боках и груди
+  for (const n of ['massive_back', 'flank_l', 'flank_r', 'rump']) { const k = c(n); for (const face of ['east', 'west', 'south']) if (k.faces[face]) veins(editor, k.faces[face], seed + n.length, n === 'massive_back' ? 3 : 2); }
+  core(editor, c('rump'), 'south', seed, r, { w: 7, h: 6, y: 5 });
+  // лицо: глазницы со светящимися глазами под надбровьем, пятачок с ноздрями, зубы
+  const hf = c('head').faces.north, ey = 9;
+  for (const ex of [3, hf.w - 8]) { for (let y = ey; y <= ey + 2; y++) for (let x = ex; x < ex + 5; x++) px(editor, hf, x, y, P.pit);
+    const inner = ex < hf.w / 2 ? ex + 3 : ex; px(editor, hf, inner, ey + 1, P.glow2); px(editor, hf, inner + 1, ey + 1, P.glow3); px(editor, hf, inner, ey + 2, P.glow0); px(editor, hf, inner + 1, ey + 2, P.glow0); }
+  const sn = c('snout');
+  for (const [face, f] of Object.entries(sn.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, grad(0.66 + hash(f.x + x, f.y + y, seed) * 0.14, SKIN, 6));
+  const snf = sn.faces.north; for (const x0 of [2, snf.w - 5]) for (let y = 3; y < 6; y++) for (let x = x0; x < x0 + 3; x++) px(editor, snf, x, y, y === 3 ? P.teal0 : P.pit);
+  const jaw = c('jaw'); for (const face of ['north', 'east', 'west']) { const f = jaw.faces[face]; for (let x = 0; x < f.w; x++) px(editor, f, x, 0, x % 2 === 0 ? G(0.04) : P.pit); }
+  // копыта
+  for (const l of ['right_front_leg', 'right_back_leg', 'left_front_leg', 'left_back_leg']) { const k = c(l + '_hoof');
+    for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, face === 'up' ? P.base : mix(P.pit, P.base, (x + y) % 3 === 0 ? 0.6 : 0.2));
+    claws(editor, c(l), 'north'); }
+  drawPlane(editor, 'crest', CREST, { 5: P.bone5, 4: P.bone4, 3: P.bone3, 2: P.bone2, 1: P.bone0, t: P.teal2 });
+  for (const k of ['a', 'b']) { drawPlane(editor, `sensor_${k}_x`, SENSOR, SENSOR_PAL); drawPlane(editor, `sensor_${k}_z`, SENSOR, SENSOR_PAL); }
+  return { seed };
+}

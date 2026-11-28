@@ -1412,32 +1412,44 @@ export function sculkOverlay(editor, o = {}) {
  * лицо с тёмной сплошной бровью, светящимися глазами и длинным носом; пояс с костяной пряжкой, рваная накидка спереди,
  * ремень наискось через спину, наплечники и манжеты, отвороты сапог, когти.
  */
+/** Одежда разбойника в своей палитре (снята с оригинала, кафтан чуть светлее, чтобы не сливался со скалком). */
+export const PILLAGER_CLOTH = {
+  coat: ['#262a44', '#2b3050', '#30365a', '#2a2e4b', '#353c63'], coatDark: ['#1d2034', '#20233a'],
+  leather: ['#4c382d', '#593e2f', '#664533', '#6f4b36'], leatherDark: ['#3e3029', '#2d2a2b'],
+  cloth: ['#564b4b', '#5f5352', '#6b5c59', '#635655', '#4e4545'], buckle: ['#b9b28f', '#d1d6b6'],
+};
 export function paintPillagerFresh(editor, o = {}) {
-  const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
+  const seed = o.seed ?? 97, c = (n) => cubeByName(editor, n), C = PILLAGER_CLOTH;
   paintSculk(editor, { ribs: false, core: false, face: '', claws: ['right_leg', 'left_leg'], patches: ['head'], seed, sparkle: 0.012 });
-  const L = (t) => grad(t, TEAL, 8);                                                 // ткань и кожа — ступени бирюзы
-  // лицо
-  const hf = c('head').faces.north;                                                  // 8×10
-  for (let x = 0; x < hf.w; x++) { px(editor, hf, x, 3, x === 0 || x === hf.w - 1 ? P.teal0 : P.pit); }   // сплошная бровь
+  const pick = (list, f, x, y, k = 0) => list[Math.floor(hash(f.x + x, f.y + y, seed + k) * list.length)];
+  // скалк прорастает сквозь одежду крупными пятнами, гуще к низу; там одежду не рисуем
+  const grown = (name, face, f, x, y) => { const low = SIDES.includes(face) ? (y / Math.max(1, f.h - 1)) * (/leg/.test(name) ? 0.45 : 0.25) : 0; return noise(f.x + x, f.y + y, 2.6, seed + 11) * 0.8 + low > 0.74; };
+  const wear = (name, list, faces, rows, k) => { const cube = c(name); for (const face of faces) { const f = cube.faces[face]; if (!f) continue;
+    for (let y = 0; y < f.h; y++) { if (rows && !rows(y, f, face)) continue; for (let x = 0; x < f.w; x++) { if (grown(name, face, f, x, y)) continue;
+      const edge = SIDES.includes(face) && (x === 0 || x === f.w - 1);
+      px(editor, f, x, y, edge && list === C.coat ? pick(C.coatDark, f, x, y, k) : pick(list, f, x, y, k)); } } } };
+  const ALL = ['north', 'south', 'east', 'west', 'up', 'down'];
+  // лицо — скалк
+  const hf = c('head').faces.north;
+  for (let x = 0; x < hf.w; x++) px(editor, hf, x, 3, x === 0 || x === hf.w - 1 ? P.teal0 : P.pit);
   for (const [x, col] of [[1, P.glow1], [2, P.glow2], [5, P.glow2], [6, P.glow1]]) px(editor, hf, x, 4, col);
   for (const x of [1, 2, 5, 6]) blend(editor, hf, x, 5, P.glow0, 0.4);
-  for (let x = 2; x < 6; x++) px(editor, hf, x, 8, P.pit);                           // рот
-  for (const [x, y] of [[0, 1], [7, 2], [1, 7], [6, 6]]) px(editor, hf, x, y, P.teal3);
-  const nose = c('nose');
-  for (const f of Object.values(nose.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, y >= f.h - 1 ? L(0.25) : L(0.55 - y * 0.06));
-  // тело: пояс с пряжкой, накидка, ремень через спину
-  const b = c('body'), bn = b.faces.north, bs = b.faces.south, belt = 7;
-  for (const f of SIDES.map((k) => b.faces[k])) for (let x = 0; x < f.w; x++) { px(editor, f, x, belt, L(0.45)); px(editor, f, x, belt + 1, L(0.7)); }
-  for (const [x, y, t] of [[3, belt, 0.04], [4, belt, 0.04], [3, belt + 1, 0.12], [4, belt + 1, 0.12]]) px(editor, bn, x, y, grad(t));   // костяная пряжка
-  const rag = [2, 3, 1, 3, 2, 3, 1, 2];                                              // рваный край накидки
-  for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x]); y++) px(editor, bn, x, y, L(0.2 + ((x + y) % 3) * 0.08));
-  for (let i = 0; i < bs.h - 2; i++) { const x = bs.w - 1 - Math.round(i * (bs.w - 1) / (bs.h - 3)); px(editor, bs, x, i, L(0.35)); if (x - 1 >= 0) px(editor, bs, x - 1, i, L(0.55)); }
-  // руки: наплечники и манжеты
-  for (const a of ['right_arm', 'left_arm']) { const k = c(a);
-    for (const f of [...SIDES.map((n) => k.faces[n]), k.faces.up]) for (let x = 0; x < f.w; x++) for (let y = 0; y < (f === k.faces.up ? f.h : 3); y++) px(editor, f, x, y, L(y === 2 ? 0.48 + hash(f.x + x, f.y + y, seed + 1) * 0.14 : 0.24 + hash(f.x + x, f.y + y, seed) * 0.22));
-    for (const n of SIDES) { const f = k.faces[n]; for (let x = 0; x < f.w; x++) px(editor, f, x, f.h - 3, L(0.36 + hash(f.x + x, f.y, seed + 2) * 0.16)); } }
-  // ноги: отвороты сапог
-  for (const l of ['right_leg', 'left_leg']) { const k = c(l);
-    for (const n of SIDES) { const f = k.faces[n]; for (let x = 0; x < f.w; x++) { const v = hash(f.x + x, f.y, seed + 4); px(editor, f, x, f.h - 4, v < 0.2 ? grad(0.12) : L(0.25 + v * 0.14)); px(editor, f, x, f.h - 3, L(0.42 + hash(f.x + x, f.y + 1, seed + 5) * 0.16)); } } } // отворот: кожа с костяными заклёпками
+  for (let x = 2; x < 6; x++) px(editor, hf, x, 8, P.pit);
+  for (const f of Object.values(c('nose').faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) px(editor, f, x, y, grad(y >= f.h - 1 ? 0.62 : 0.72 - y * 0.03, TEAL, 8));
+  // кафтан, рукава до кистей, штаны
+  wear('body', C.coat, ALL, null, 1);
+  for (const a of ['right_arm', 'left_arm']) wear(a, C.coat, ALL.filter((f) => f !== 'down'), (y, f, face) => face === 'up' || y < f.h - 3, 2);
+  for (const l of ['right_leg', 'left_leg']) wear(l, C.coat, ['north', 'south', 'east', 'west', 'up'], (y, f, face) => face === 'up' || y < f.h - 4, 3);
+  // кожа: пояс, ремень через спину, наплечники, манжеты, отвороты сапог
+  const b = c('body'), belt = 7;
+  wear('body', C.leather, ['north', 'south', 'east', 'west'], (y) => y === belt || y === belt + 1, 4);
+  const bn = b.faces.north; for (const [x, y] of [[3, belt], [4, belt], [3, belt + 1], [4, belt + 1]]) px(editor, bn, x, y, pick(C.buckle, bn, x, y, 5));
+  const bs = b.faces.south; for (let i = 0; i < bs.h - 2; i++) { const x = bs.w - 1 - Math.round(i * (bs.w - 1) / (bs.h - 3)); for (const dx of [0, -1]) if (x + dx >= 0 && !grown('body', 'south', bs, x + dx, i)) px(editor, bs, x + dx, i, pick(dx ? C.leatherDark : C.leather, bs, x + dx, i, 6)); }
+  for (const a of ['right_arm', 'left_arm']) { wear(a, C.leather, ['north', 'south', 'east', 'west', 'up'], (y, f, face) => face === 'up' || y < 3, 7); wear(a, C.leatherDark, ['north', 'south', 'east', 'west'], (y, f) => y === f.h - 4, 8); }
+  for (const l of ['right_leg', 'left_leg']) { wear(l, C.leather, ['north', 'south', 'east', 'west'], (y, f) => y === f.h - 4 || y === f.h - 3, 9); wear(l, C.leatherDark, ['north', 'south', 'east', 'west'], (y, f) => y >= f.h - 2, 10); }
+  // рваная накидка спереди
+  const rag = [2, 3, 1, 3, 2, 3, 1, 2];
+  for (let x = 0; x < bn.w; x++) for (let y = belt + 2; y < Math.min(bn.h, belt + 2 + rag[x % rag.length]); y++) if (!grown('body', 'north', bn, x, y)) px(editor, bn, x, y, pick(C.cloth, bn, x, y, 11));
+  claws(editor, c('right_leg'), 'north'); claws(editor, c('left_leg'), 'north');
   return { seed };
 }

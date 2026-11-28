@@ -326,13 +326,14 @@ export function sparkles(ed, cube, r, density = 0.01, skip = null) {
  *       shiftBy — свой сдвиг для отдельных кубов: { right_arm: 0.15 }; shiftFace — для отдельных граней: { 'head.north': 0.1 },
  *       shift — общий сдвиг в тёмную сторону рампы (0…0.5: больше бирюзы и основы, меньше светлой кости),
  *       keepLight — доля самых светлых пикселей, которые остаются костью несмотря на сдвиг (по умолчанию 0.12),
- *       face — куб с лицом (по умолчанию head), sparkle — густота искр (по умолчанию 0.006), seed.
+ *       face — куб с лицом (по умолчанию head), sparkle — густота искр (по умолчанию 0.006), seed,
+ *       only — перекрашивать только эти кубы (имена), keep(hex) — пиксели, для которых true, не трогать (например, уже светящиеся).
  */
 export function remapToSculk(editor, opts = {}) {
   const info = editor.info(), cubes = [];
   const walk = (list) => list.forEach((b) => { cubes.push(...b.cubes); walk(b.bones); });
   walk(info.bones); cubes.push(...info.looseCubes);
-  for (let i = cubes.length - 1; i >= 0; i--) if (cubes[i].size.includes(0)) cubes.splice(i, 1); // 2D-плоскости не перекрашиваем
+  for (let i = cubes.length - 1; i >= 0; i--) if (cubes[i].size.includes(0) || (opts.only && !opts.only.includes(cubes[i].name))) cubes.splice(i, 1); // 2D-плоскости не перекрашиваем
   const lum = (c) => { const [r, g, b] = rgb(c.slice(0, 7)); return 0.3 * r + 0.59 * g + 0.11 * b; };
   const all = [];
   const faces = cubes.map((c) => ({ c, faces: Object.fromEntries(Object.keys(c.faces).map((f) => [f, editor.getFace(c.name, f)])) }));
@@ -347,7 +348,7 @@ export function remapToSculk(editor, opts = {}) {
       const side = SIDES.includes(name);
       for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
         const v = f.rows[y][x], key = (f.x + x) + ',' + (f.y + y);
-        if (!v || done.has(key)) continue; // общую развёртку зеркальных конечностей красим один раз
+        if (!v || done.has(key) || (opts.keep && opts.keep(v))) continue; // общую развёртку зеркальных конечностей красим один раз
         done.add(key);
         const n = Math.max(0, Math.min(1, (lum(v) - lo) / span));
         let t = Math.pow(1 - n, gamma) * dark;
@@ -1346,4 +1347,39 @@ export function addPiglinBruteKit(editor, o = {}) {
   paintBone(editor, editor.addCube({ name: 'pauldron_left', bone, from: [x - 0.75, top - 2.5, z - 0.75], size: [w + 1.5, 3.5, d + 1.5], origin: [x + w / 2, top, z + d / 2] }), seed);
   paintBone(editor, editor.addCube({ name: 'pauldron_spike', bone, from: [x + 0.25, top + 0.5, z + d / 2 - 0.75], size: [1.5, 3, 1.5], origin: [x + 1, top + 0.5, z + d / 2], rotation: [0, 0, 22.5] }), seed, 0.03); // шип наклонён наружу
   return [...PIGLIN_KIT, ...addBackSpikes(editor, { cube: 'body' }), ...addSideRibs(editor, { cube: 'body' })];
+}
+
+/* ---------- скалк-разбойник (sculk_pillager) ---------- */
+/** Уже светящийся бирюзовый пиксель оригинала: насыщенный, зелёный и синий заметно выше красного. */
+export const isGlow = (v) => { const [r, g, b] = rgb(v.slice(0, 7)); return g > 120 && b > 120 && g - r > 70 && b - r > 70; };
+const PILLAGER_BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_leg', 'left_leg'];
+/**
+ * Разбойник в стиле вардена. Модель из плагина (полная, с арбалетом из 103 кубиков) не меняется по форме:
+ * перекрашиваются только кубы тела, рисунок одежды сохраняется, уже светящиеся пиксели оригинала остаются.
+ * Сверху: пятно скалка на макушке, скалк на кистях, когти, тлеющее ядро на груди; 3D/2D: усики на голове,
+ * костяной наплечник на правом плече, гребень на спине. Арбалет и его кость не трогаются.
+ */
+export const PILLAGER_KIT = ['pauldron_right'];
+/**
+ * Кубики-пиксели предмета (арбалета) в плагине берут цвет из угла текстуры, который совпадает с гранью тела.
+ * Даём каждому кубику свою развёртку и заливаем его исходным цветом — тогда перекраска тела предмет не задевает.
+ * Повторный вызов ничего не меняет: у переселённых кубиков грани уже не пересекаются с телом.
+ */
+export function detachItemPixels(editor, match = /crossbow/) {
+  const all = []; const walk = (l) => l.forEach((b) => { all.push(...b.cubes); walk(b.bones); }); walk(editor.info().bones);
+  const items = all.filter((c) => match.test(c.name)), others = all.filter((c) => !match.test(c.name));
+  const hit = (c) => Object.values(c.faces).some((r) => others.some((b) => Object.values(b.faces).some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)));
+  const todo = items.filter(hit).map((c) => ({ name: c.name, cols: Object.fromEntries(Object.entries(c.faces).map(([f, r]) => [f, editor.getPixel(r.x, r.y)])) }));
+  for (const t of todo) { editor.setCube(t.name, { reallocUV: true }); const R = cubeByName(editor, t.name).faces; for (const [f, r] of Object.entries(R)) for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) editor.setPixel(r.x + x, r.y + y, t.cols[f] || t.cols.north); }
+  return todo.length;
+}
+export function addPillagerKit(editor, o = {}) {
+  dropOld(editor, PILLAGER_KIT);
+  const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
+  detachItemPixels(editor, /crossbow/);
+  remapToSculk(editor, { only: PILLAGER_BODY, keep: isGlow, shift: o.shift ?? 0.18, shiftBy: { head: 0.5, nose: 0.45 }, keepLight: o.keepLight ?? 0.04, glowEyes: false, seed, sparkle: 0.008 });
+  patch(editor, c('head'), 'up', seed, r);
+  for (const a of ['right_arm', 'left_arm']) boneLimb(editor, c(a), seed, r, { from: 'bottom', length: 0.25 });
+  for (const l of ['right_leg', 'left_leg']) claws(editor, c(l), 'north');
+  return [ ...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
 }

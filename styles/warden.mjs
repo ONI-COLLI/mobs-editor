@@ -1997,10 +1997,12 @@ export function buildSentinel2(editor) {
     for (let i = 0; i < 3; i++) {
       const fx = cx + (i - 1) * 2.8 * s;
       // передний торец предплечья после наклона: z ≈ −10.4…−13.9, низ на y ≈ 7 — пальцы висят прямо под ним
+      editor.setBone(`${side}_finger_${i}`, { origin: [fx, 9, -11.7] });            // пивот пальца — на кисти, иначе при сгибе пальцы отрываются
       add(`${side}_finger_${i}`, `${side}_finger_${i}_a`, [fx - 1, 3.5, -13], [2, 5.5, 2.6]);
       add(`${side}_finger_${i}`, `${side}_finger_${i}_claw`, [fx - 0.8, 0, -13.3], [1.6, 3.8, 2], [22.5, 0, 0], [fx, 3.6, -12.3]);
     }
     const tx = cx - s * 5;
+    editor.setBone(`${side}_thumb`, { origin: [tx, 9, -11.3] });
     add(`${side}_thumb`, `${side}_thumb_a`, [tx - 1, 3.5, -12.5], [2, 5, 2.4], [0, 0, s * 22.5], [tx, 8.5, -11.3]);
   }
   // ноги: бедро сужается, вытянутая стопа, наклонный наколенник

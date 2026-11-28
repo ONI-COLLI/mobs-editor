@@ -327,6 +327,8 @@ export function sparkles(ed, cube, r, density = 0.01, skip = null) {
  *       shift — общий сдвиг в тёмную сторону рампы (0…0.5: больше бирюзы и основы, меньше светлой кости),
  *       keepLight — доля самых светлых пикселей, которые остаются костью несмотря на сдвиг (по умолчанию 0.12),
  *       face — куб с лицом (по умолчанию head), sparkle — густота искр (по умолчанию 0.006), seed,
+ *       stops — своя шкала цветов вместо главной рампы (например, без серой середины: STOPS_NO_GREY),
+ *       steps — число ступеней цвета (по умолчанию 30; меньше — переходы заметными шагами, без «цифрового» градиента),
  *       only — перекрашивать только эти кубы (имена), keep(hex) — пиксели, для которых true, не трогать (например, уже светящиеся).
  */
 export function remapToSculk(editor, opts = {}) {
@@ -355,7 +357,7 @@ export function remapToSculk(editor, opts = {}) {
         const sh = (opts.shiftBy && opts.shiftBy[c.name]) ?? (opts.shiftFace && opts.shiftFace[c.name + '.' + name]) ?? shift; // у отдельных кубов и граней — свой сдвиг
         if (sh) t += sh * (n >= hiCut ? 0.25 : 1); // блики кости почти не темним — иначе пропадёт рисунок
         if (side && creep) t += creep * Math.pow(y / Math.max(1, f.h - 1), 2.2);
-        editor.setPixel(f.x + x, f.y + y, grad(Math.min(1, t)));
+        editor.setPixel(f.x + x, f.y + y, grad(Math.min(1, t), opts.stops || STOPS, opts.steps ?? 30));
       }
     }
     const fc = cubes.find((c) => c.name === (opts.face ?? 'head'));
@@ -1350,6 +1352,8 @@ export function addPiglinBruteKit(editor, o = {}) {
 }
 
 /* ---------- скалк-разбойник (sculk_pillager) ---------- */
+/** Шкала без серо-синей середины: светлое сразу кость, дальше ступени бирюзы. На плотных текстурах серая середина выглядит размытым цифровым градиентом. */
+export const STOPS_NO_GREY = [[0, P.bone5], [0.08, P.bone4], [0.16, P.bone3], [0.22, P.teal4], [0.42, P.teal3], [0.6, P.teal2], [0.76, P.teal1], [0.9, P.teal0], [1, P.base]];
 /** Уже светящийся бирюзовый пиксель оригинала: насыщенный, зелёный и синий заметно выше красного. */
 export const isGlow = (v) => { const [r, g, b] = rgb(v.slice(0, 7)); return g > 120 && b > 120 && g - r > 70 && b - r > 70; };
 const PILLAGER_BODY = ['body', 'head', 'nose', 'right_arm', 'left_arm', 'right_leg', 'left_leg'];
@@ -1377,9 +1381,8 @@ export function addPillagerKit(editor, o = {}) {
   dropOld(editor, PILLAGER_KIT);
   const seed = o.seed ?? 97, r = rng(seed), c = (n) => cubeByName(editor, n);
   detachItemPixels(editor, /crossbow/);
-  remapToSculk(editor, { only: PILLAGER_BODY, keep: isGlow, shift: o.shift ?? 0.18, shiftBy: { head: 0.5, nose: 0.45 }, keepLight: o.keepLight ?? 0.04, glowEyes: false, seed, sparkle: 0.008 });
+  remapToSculk(editor, { only: PILLAGER_BODY, keep: isGlow, shift: o.shift ?? 0.18, shiftBy: { head: 0.5, nose: 0.45 }, keepLight: o.keepLight ?? 0.04, glowEyes: false, seed, sparkle: 0.008, creep: 0, steps: 10, stops: STOPS_NO_GREY });
   patch(editor, c('head'), 'up', seed, r);
-  for (const a of ['right_arm', 'left_arm']) boneLimb(editor, c(a), seed, r, { from: 'bottom', length: 0.25 });
   for (const l of ['right_leg', 'left_leg']) claws(editor, c(l), 'north');
   return [ ...addTendrils(editor, { cube: 'head' }), ...addBackSpikes(editor, { cube: 'body' })];
 }

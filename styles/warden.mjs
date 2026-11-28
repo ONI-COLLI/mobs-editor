@@ -1047,6 +1047,16 @@ export function addCreeperKit(editor, o = {}) {
 }
 
 /* ---------- скалк-крипер по референсу пользователя ---------- */
+/** Цвета, снятые с референса пользователя (замер по областям картинки): всё темнее и спокойнее основной палитры вардена. */
+const RP = {
+  headDark: ['#121518', '#172229', '#1b2b34', '#161d23', '#1a333b', '#0f1418'], headTeal: ['#23424b', '#23565a', '#1d434a', '#253d46', '#2a5f62'],
+  pit: ['#0b0e12', '#0a0c0e', '#0d1013'], pupil: '#6fb3b1',
+  ear: { a: '#86b9b8', b: '#66aaaa', c: '#2f7270', d: '#23565a', e: '#23424b' },
+  bodyDark: ['#131718', '#151d24', '#182329', '#13181b', '#1b2832', '#0e1315'], bodyTeal: ['#1a393c', '#1c3c43', '#243b44', '#1a464b'],
+  legDark: ['#131719', '#0e1213', '#131719', '#0c0e11', '#101416'], spark: '#3a8784',
+  bone: ['#a3a28e', '#999886', '#8c8e7e'], boneMid: ['#838677', '#787c74'], boneDark: ['#636558', '#555a57', '#54564b'],
+  coreDark: ['#19383b', '#1b3c45'], core: ['#255556', '#2b6564'], coreLight: '#347675', glow: '#5fa9a6',
+};
 const REF_EAR = ['a.a..a', 'b.b.ab', 'bbcbb.', '.cccb.', '..cdd.', '...dde', '....ee']; // правое ухо, вид спереди: корень справа внизу (у головы), отростки вверх
 const REF_CHEST = ['........', '.k....k.', 'kBb..bBk', 'BBttttBB', 'BbTccTbB', 'bBtcgtBb', 'BbTccTbB', 'kBttttBk', '.Bb..bB.', '.kB..Bk.', '..k..k..', '........'];
 const REF_BACK = ['........', '.kBBBBk.', '........', '.kBbbBk.', '...tt...', 'kBBbbBBk', '........', '.kBBBBk.', '...tt...', '..kBBk..', '........', '........'];
@@ -1063,44 +1073,42 @@ export function addCreeperRefKit(editor, o = {}) {
   dropOld(editor, ['tendril_right', 'tendril_left', 'horn_right', 'horn_left', 'back_plate_1', 'back_plate_2', 'back_plate_3', ...legs.map((l) => 'cuff_' + l), 'rib_right_1', 'rib_right_2', 'rib_left_1', 'rib_left_2']);
   const seed = o.seed ?? 67;
   const v = (f, x, y, k) => hash(f.x + x, f.y + y, seed + k);
+  const pick = (list, t) => list[Math.min(list.length - 1, Math.floor(t * list.length))];
   const PAL = {
-    B: (f, x, y) => (v(f, x, y, 1) < 0.3 ? P.bone5 : v(f, x, y, 1) < 0.75 ? P.bone4 : P.bone3),
-    b: (f, x, y) => (v(f, x, y, 2) < 0.5 ? P.bone3 : P.bone2),
-    k: (f, x, y) => (v(f, x, y, 3) < 0.5 ? P.bone1 : P.bone0),
-    t: () => P.teal2, T: (f, x, y) => (v(f, x, y, 4) < 0.5 ? P.teal3 : P.teal4),
-    c: () => P.glow1, g: () => P.glow2,
+    B: (f, x, y) => pick(RP.bone, v(f, x, y, 1)), b: (f, x, y) => pick(RP.boneMid, v(f, x, y, 2)), k: (f, x, y) => pick(RP.boneDark, v(f, x, y, 3)),
+    t: (f, x, y) => pick(RP.coreDark, v(f, x, y, 4)), T: (f, x, y) => pick(RP.core, v(f, x, y, 4)), c: () => RP.coreLight, g: () => RP.glow,
   };
   const map = (cube, face, rows) => { const f = cube.faces[face]; if (!f) return; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch] && x < f.w && y < f.h) px(editor, f, x, y, PAL[ch](f, x, y)); })); };
-  // ----- голова: пятнистая бирюза, сверху светлее, по ней редкие тёмные и яркие пятнышки
+  /** Пятнистая основа из цветов референса: тёмные тона вперемешку, где шум высокий — приглушённая бирюза. */
+  const skin = (cube, darks, teals, amount, k0) => { for (const f of Object.values(cube.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const n = noise(f.x + x, f.y + y, 2.2, seed + k0) * 0.75 + v(f, x, y, k0) * 0.25;
+    px(editor, f, x, y, n > 1 - amount ? pick(teals, v(f, x, y, k0 + 1)) : pick(darks, v(f, x, y, k0 + 2)));
+  } };
+  // ----- голова: тёмный сланец с крупными пятнами приглушённой бирюзы (цвета сняты с референса)
   const head = cubeByName(editor, o.head || 'head'), hb = boneOf(editor, head.name), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh;
-  for (const [name, f] of Object.entries(head.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
-    const n = noise(f.x + x, f.y + y, 2.3, seed) * 0.7 + v(f, x, y, 5) * 0.3, up = name === 'up' ? -0.15 : name === 'down' ? 0.25 : (y / f.h) * 0.25;
-    let c = grad(0.12 + n * 0.6 + up, TEAL);
-    const k = v(f, x, y, 6);
-    if (k < 0.06) c = P.teal0; else if (k > 0.97) c = P.teal4;
-    px(editor, f, x, y, c);
-  }
+  skin(head, RP.headDark, RP.headTeal, 0.6, 11);
   const fn = head.faces.north, at = (x, y) => (x < 0 || y < 0 || x >= fn.w || y >= fn.h ? '.' : CREEPER_FACE[Math.min(7, Math.floor((y * 8) / fn.h))][Math.min(7, Math.floor((x * 8) / fn.w))]);
   for (let y = 0; y < fn.h; y++) for (let x = 0; x < fn.w; x++) {
     if (at(x, y) === '.') continue;
     const inner = x < fn.w / 2 ? x + 1 : x - 1;
-    px(editor, fn, x, y, at(x, y) === 'E' && at(inner, y) !== 'E' && at(x, y + 1) !== 'E' ? P.glow2 : mix('#05080b', P.pit, v(fn, x, y, 7) * 0.5));
+    px(editor, fn, x, y, at(x, y) === 'E' && at(inner, y) !== 'E' && at(x, y + 1) !== 'E' ? RP.pupil : pick(RP.pit, v(fn, x, y, 7)));
   }
   // ----- уши-отростки на верхних углах головы
   const zc = hz + Math.round(hd / 2), y0 = top - 4, ew = REF_EAR[0].length, eh = REF_EAR.length;
   editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [ew, eh, 0], origin: [hx + hw, y0, zc] });
   editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - ew, y0, zc], size: [ew, eh, 0], origin: [hx, y0, zc] });
-  const pal = { a: P.glow3, b: P.glow2, c: mix(P.glow1, P.teal4, 0.4), d: P.teal4, e: P.teal3 };
-  drawPlane(editor, 'tendril_right', REF_EAR, pal); drawPlane(editor, 'tendril_left', rev(REF_EAR), pal);
-  // ----- тело: грудная клетка с ядром спереди, позвонки сзади, рёбра заходят на бока
+  drawPlane(editor, 'tendril_right', REF_EAR, RP.ear); drawPlane(editor, 'tendril_left', rev(REF_EAR), RP.ear);
+  // ----- тело: почти чёрная синева с редкой бирюзой; грудная клетка с ядром спереди, позвонки сзади, рёбра заходят на бока
   const body = cubeByName(editor, o.cube || 'body');
+  skin(body, RP.bodyDark, RP.bodyTeal, 0.22, 21);
   map(body, 'north', REF_CHEST); map(body, 'south', REF_BACK); map(body, 'east', REF_SIDE); map(body, 'west', rev(REF_SIDE));
-  // ----- ноги: тёмные с бирюзовыми искрами, внизу костяные когти-полосы
+  // ----- ноги: почти чёрные с редкими бирюзовыми искрами, внизу когти-полосы из серой кости
   for (const name of legs) {
     const leg = cubeByName(editor, name);
+    skin(leg, RP.legDark, RP.bodyTeal, 0.08, 31);
     for (const face of ['north', 'east', 'west', 'south']) {
       const f = leg.faces[face];
-      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { px(editor, f, x, y, mix(P.base, '#0c1a2e', v(f, x, y, 8) * 0.8)); if (v(f, x, y, 9) > 0.9) px(editor, f, x, y, v(f, x, y, 10) < 0.5 ? P.glow1 : P.teal3); }
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (v(f, x, y, 9) > 0.92) px(editor, f, x, y, v(f, x, y, 10) < 0.5 ? RP.spark : RP.core[0]);
       if (face !== 'south' || /front/.test(name)) map(leg, face, REF_TOES);
     }
   }

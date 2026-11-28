@@ -18,6 +18,7 @@ node tools/agent.mjs work/boss.json --sheet work/views.png       # 6 видов:
 node tools/agent.mjs work/boss.json --sheet work/walk.png --anim walk --frames 6   # кадры анимации
 node tools/agent.mjs work/boss.json --texture work/tex.png --scale 8               # текстура крупно
 node tools/agent.mjs work/boss.json --bbmodel out/boss.bbmodel --yaml out/boss.yml
+node tools/agent.mjs work/orig.json --import-bb path/to/model.bbmodel   # проект из готового .bbmodel (кости, кубы, текстура, анимации)
 ```
 
 Действия выполняются по порядку, проект сохраняется сам. Файл проекта открывается в редакторе: «Файл → Открыть проект».

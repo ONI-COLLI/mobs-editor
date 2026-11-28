@@ -14,6 +14,7 @@ const HELP = `Использование: node tools/agent.mjs <проект.jso
 
 Проект — тот же файл, что «Файл → Сохранить проект» в редакторе. Действия выполняются по порядку:
   --new <id>            создать проект: zombie, skeleton, creeper, pig, cow, chicken, spider, enderman, empty, skin
+  --import-bb <файл>    создать проект из .bbmodel (кости, кубы, текстура, анимации)
   --no-vanilla          для --new: заготовка вместо оригинальной текстуры
   --info                напечатать JSON: кости, кубы, прямоугольники граней, анимации
   --run <скрипт.mjs>    выполнить скрипт: export default async (editor) => { ... }
@@ -35,7 +36,7 @@ const file = argv[0].startsWith('--') ? null : argv.shift();
 if (!file) { console.error('Первым аргументом укажите файл проекта (.json).\n\n' + HELP); process.exit(1); }
 
 // разбор: действия по порядку, остальные флаги — параметры
-const ACTIONS = ['new', 'info', 'run', 'eval', 'render', 'sheet', 'texture', 'texture-in', 'bbmodel', 'yaml'], NOARG = ['info', 'dry', 'no-vanilla'];
+const ACTIONS = ['new', 'import-bb', 'info', 'run', 'eval', 'render', 'sheet', 'texture', 'texture-in', 'bbmodel', 'yaml'], NOARG = ['info', 'dry', 'no-vanilla'];
 const actions = [], opt = {};
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]; if (!a.startsWith('--')) { console.error(`Лишний аргумент: ${a}`); process.exit(1); }
@@ -49,7 +50,7 @@ const editor = createAPI({ doc: () => doc, changed() { dirty = true; } });
 if (fs.existsSync(file)) {
   const o = JSON.parse(fs.readFileSync(file, 'utf8'));
   doc = new Doc(o.kind === 'skin' ? 'skin' : 'mob'); await doc.load(o);
-} else if (!actions.some(([k]) => k === 'new')) { console.error(`Файл ${file} не найден. Создайте проект: --new zombie`); process.exit(1); }
+} else if (!actions.some(([k]) => k === 'new' || k === 'import-bb')) { console.error(`Файл ${file} не найден. Создайте проект: --new zombie`); process.exit(1); }
 
 const save = (out, buf) => { fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, buf); console.error(`записано: ${out}`); };
 const num = (k, d) => (opt[k] != null ? parseFloat(opt[k]) : d);
@@ -60,6 +61,11 @@ try {
     if (key === 'new') {
       if (val === 'skin') { doc = new Doc('skin'); newSkin(doc, false); }
       else { doc = new Doc('mob'); const ok = await loadMob(doc, val === 'empty' ? null : val, !opt['no-vanilla']); if (val !== 'empty' && !doc.children.length) throw new Error(`Нет моба «${val}»`); console.error(val === 'empty' ? 'создана пустая модель' : `моб ${val}: ${ok ? 'оригинальная текстура' : 'текстура-заготовка'}`); }
+      doc.undoStack.length = 0; dirty = true;
+    } else if (key === 'import-bb') {
+      const { importBB } = await import('../src/bbmodel.js');
+      const data = importBB(fs.readFileSync(val, 'utf8')); doc = new Doc('mob'); await doc.load({ ...data, tex: data.tex || null });
+      console.error(`импорт ${val}: ${doc.cubes().length} куб(ов), анимаций: ${doc.animations.length}` + (data.skipped ? `, пропущено элементов: ${data.skipped}` : ''));
       doc.undoStack.length = 0; dirty = true;
     } else if (key === 'info') console.log(JSON.stringify(editor.info(), null, 1));
     else if (key === 'run') {

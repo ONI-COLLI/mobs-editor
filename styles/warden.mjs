@@ -1865,3 +1865,88 @@ export function paintVex(editor, o = {}) {
   drawPlane(editor, 'tendril_right', TENDRIL, TENDRIL_PAL); drawPlane(editor, 'tendril_left', rev(TENDRIL), TENDRIL_PAL);
   return editor.info().warnings;
 }
+
+/* ---------- новый варден-страж (sculk_warden_sentinel), по референсу пользователя ---------- */
+/**
+ * Строит модель стража заново в костях плагина (body, rib_left/right, core, h_head, left/right_tendril, *_horn_branch,
+ * left/right_arm, *_finger_0..2, *_thumb, left/right_leg) — пивоты не меняются, анимации плагина работают.
+ * Силуэт по референсу: массивный сгорбленный торс, утопленная голова с пастью-провалом, ветвистые светящиеся тендрилы,
+ * огромные плечи и предплечья с костяными пластинами, длинные костяные пальцы с когтями, толстые ноги с наколенниками.
+ */
+export function buildSentinel(editor) {
+  const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes.map((c) => c.name)); w(b.bones); }); w(editor.info().bones);
+  for (const n of all) editor.removeCube(n);
+  const add = (bone, name, from, size, rot, origin) => editor.addCube({ name, bone, from, size, ...(rot ? { rotation: rot, origin } : {}) });
+  // тело
+  add('body', 'torso', [-9, 12, -5.5], [18, 17, 11]);
+  add('body', 'chest', [-11, 27, -7], [22, 9, 13]);
+  add('body', 'hump', [-8, 35.5, -3], [16, 3, 9]);
+  add('core', 'resonant_heart', [-2.5, 20, -6.8], [5, 7, 1.5]);
+  for (const [side, sx, bone] of [['l', -1, 'rib_left'], ['r', 1, 'rib_right']]) for (let i = 0; i < 3; i++) {
+    const y = 18 + i * 3.2, x0 = sx < 0 ? -8.5 : 3.5;
+    add(bone, `rib_${side}_${i}`, [x0, y, -6.6], [5, 1.4, 1.2], [0, 0, sx * -22.5], [sx < 0 ? -3.5 : 3.5, y + 0.7, -6]);
+  }
+  for (let i = 0; i < 3; i++) add('body', `spine_${i}`, [-1, 25 + i * 4, 5.2], [2, 4, 2.5], [-22.5, 0, 0], [0, 25 + i * 4, 5.5]);
+  // голова и тендрилы
+  add('h_head', 'head', [-6, 33, -7.5], [12, 11, 10]);
+  for (const [s, bone, br] of [[-1, 'left_tendril', 'left_horn_branch'], [1, 'right_tendril', 'right_horn_branch']]) {
+    const x = s < 0 ? -7.5 : 6;
+    add(bone, `${bone}_0`, [x, 43, -3], [1.5, 6, 1.5], [0, 0, s * -22.5], [x + 0.75, 43, -2.25]);
+    add(bone, `${bone}_1`, [x + s * 3, 48, -3], [1.5, 6, 1.5], [0, 0, s * 22.5], [x + s * 3 + 0.75, 48, -2.25]);
+    add(bone, `${bone}_2`, [x + s * 2, 53.5, -3], [1.5, 4, 1.5], [0, 0, s * -22.5], [x + s * 2 + 0.75, 53.5, -2.25]);
+    add(br, `${br}_0`, [x + s * 4, 46.5, -3], [1.2, 4.5, 1.2], [0, 0, s * -45], [x + s * 4 + 0.6, 46.5, -2.4]);
+    add(br, `${br}_1`, [x - s * 0.5, 50, -3], [1.2, 4, 1.2], [0, 0, s * 45], [x - s * 0.5 + 0.6, 50, -2.4]);
+  }
+  // руки: плечо, плечевая, огромное предплечье, пальцы и большой палец
+  for (const [s, side] of [[-1, 'left'], [1, 'right']]) {
+    const arm = `${side}_arm`, cx = s * 14.5;
+    add(arm, `${side}_shoulder`, [cx - 5, 28, -5.5], [10, 9, 12]);
+    add(arm, `${side}_upper`, [cx - 3.5, 20, -4], [7, 8.5, 9]);
+    add(arm, `${side}_forearm`, [cx - 5.5, 9, -5.5], [11, 11.5, 12]);
+    for (let i = 0; i < 3; i++) {
+      const fx = cx + (i - 1) * 2.6 * s;
+      add(`${side}_finger_${i}`, `${side}_finger_${i}_a`, [fx - 1, 3.5, -4.5], [2, 5.8, 2.6]);
+      add(`${side}_finger_${i}`, `${side}_finger_${i}_claw`, [fx - 0.8, -0.5, -4.8], [1.6, 4.2, 2], [22.5, 0, 0], [fx, 3.6, -3.8]);
+    }
+    const tx = cx - s * 5;
+    add(`${side}_thumb`, `${side}_thumb_a`, [tx - 1, 5, -5.2], [2, 5.5, 2.4], [0, 0, s * -22.5], [tx, 10.5, -4]);
+  }
+  // ноги
+  for (const [s, side] of [[-1, 'left'], [1, 'right']]) {
+    const leg = `${side}_leg`, cx = s * 4.8;
+    add(leg, `${side}_thigh`, [cx - 4.5, 0, -4.5], [9, 14, 9]);
+    add(leg, `${side}_knee`, [cx - 3.5, 6, -5.4], [7, 4.5, 1.2]);
+  }
+}
+/** Покраска стража: тёмный скалк, костяные пластины ступенями (без серой середины), пасть-провал, светящиеся тендрилы и сердце. */
+export function paintSentinel(editor, o = {}) {
+  const seed = o.seed ?? 127, r = rng(seed), c = (n) => cubeByName(editor, n);
+  const all = []; const w = (l) => l.forEach((b) => { all.push(...b.cubes); w(b.bones); }); w(editor.info().bones);
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: [], patches: ['hump', 'head'], seed, sparkle: 0.005, detail: 0.8 });
+  const N = (t) => grad(t, STOPS_NO_GREY, 7);
+  /** Костяная пластина: светлая сверху, ступенями уходит в бирюзу и тёмное к доле frac высоты; рёбра граней темнее. */
+  const plate = (cube, frac = 0.6, k = 0) => { for (const [face, f] of Object.entries(cube.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    if (face === 'down') continue;
+    const u = face === 'up' ? 0 : y / Math.max(1, f.h - 1); if (u > frac) continue;
+    const e = x === 0 || x === f.w - 1 ? 0.08 : 0, n = (hash(f.x + x, f.y + y, seed) - 0.5) * 0.06;
+    px(editor, f, x, y, N(k + Math.pow(u / frac, 1.8) * 0.75 + e + n));             // кость держится почти до низа пластины, потом ступенями уходит в бирюзу
+  } };
+  for (const s of ['left', 'right']) { plate(c(`${s}_shoulder`), 1); plate(c(`${s}_forearm`), 0.85, 0.02); plate(c(`${s}_upper`), 0.45, 0.08);
+    for (const n of all.filter((x) => new RegExp(`^${s}_(finger|thumb)`).test(x.name))) plate(c(n.name), 1.2, /claw/.test(n.name) ? -0.02 : 0.04);
+    plate(c(`${s}_knee`), 1.1, 0.04); claws(editor, c(`${s}_thigh`), 'north'); }
+  for (const n of all.filter((x) => /^rib_|^spine_/.test(x.name))) plate(c(n.name), 1.2, 0.02);
+  plate(c('chest'), 0.2, 0.25);                                                        // кромка плеч
+  // сердце и провал за рёбрами
+  for (const f of Object.values(c('resonant_heart').faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const d = Math.max(Math.abs((x + 0.5) / f.w - 0.5), Math.abs((y + 0.5) / f.h - 0.5)) * 2; px(editor, f, x, y, d < 0.4 ? P.glow3 : d < 0.75 ? P.glow2 : P.glow1); }
+  core(editor, c('torso'), 'north', seed, r, { w: 10, h: 9, y: 4 });
+  // лицо: пасть-провал с бирюзовой кромкой, как на референсе
+  const hf = c('head').faces.north; pit(editor, c('head'), 'north', 3, 3, 6, 4);
+  for (let x = 4; x < 8; x++) px(editor, hf, x, 6, x % 2 ? P.glow0 : P.pit);
+  // тендрилы: тёмная сердцевина, бирюза, светящиеся концы
+  for (const n of all.filter((x) => /tendril|horn_branch/.test(x.name))) { const k = c(n.name);
+    for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+      px(editor, f, x, y, face === 'up' || (y === 0 && /_2$|_0$/.test(n.name) && /branch|_2$/.test(n.name)) ? P.glow2 : (x + y) % 3 === 0 ? P.glow1 : y < f.h / 2 ? P.teal4 : P.teal2); }
+  for (const s of ['left', 'right']) for (const f of Object.values(c(`${s}_thigh`).faces)) for (let x = 0; x < f.w; x++) px(editor, f, x, f.h - 1, P.pit);
+  return { seed };
+}

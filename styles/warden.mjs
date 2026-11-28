@@ -1378,21 +1378,20 @@ export function detachItemPixels(editor, match = /crossbow/) {
   return todo.length;
 }
 export function addPillagerKit(editor, o = {}) {
-  dropOld(editor, [...PILLAGER_KIT, 'back_spikes']);
+  dropOld(editor, [...PILLAGER_KIT, 'sprig_right', 'sprig_left']);
   const seed = o.seed ?? 47, body = cubeByName(editor, 'body'), bone = boneOf(editor, 'body'), [x, y, z] = body.from, [w, h, d] = body.size, top = y + h, zb = z + d;
   const paint = (cb, fn) => { for (const [face, f] of Object.entries(cb.faces)) for (let py = 0; py < f.h; py++) for (let px0 = 0; px0 < f.w; px0++) editor.setPixel(f.x + px0, f.y + py, fn(face, px0, py, f)); };
   const L = (t) => grad(t, TEAL, 8);
   // кожаные наплечники с костяными заклёпками по нижней кромке (у Ловца — целиком костяные)
-  for (const [name, x0] of [['pauldron_right', x - 4.5], ['pauldron_left', x + w - 0.5]])
+  for (const [name, x0] of [['pauldron_left', x - 4.5], ['pauldron_right', x + w - 0.5]]) // −X — левое плечо моба, +X — правое
     paint(editor.addCube({ name, bone, from: [x0, top - 2.5, z - 0.5], size: [5, 4, d + 1], origin: [x0 + 2.5, top, z + d / 2] }),
       (face, px0, py, f) => face === 'down' ? P.base : face === 'up' ? L(0.1 + hash(f.x + px0, f.y + py, seed) * 0.18) : py === f.h - 2 && px0 % 2 === 0 ? grad(0.05) : py === f.h - 1 ? L(0.55) : L(0.12 + py * 0.08 + hash(f.x + px0, f.y + py, seed + 1) * 0.1));
-  // колчан на спине, наискось, с болтами
-  const qx = x + 1, qy = y + 3;
-  paint(editor.addCube({ name: 'quiver', bone, from: [qx, qy, zb], size: [2.5, 8, 2], origin: [qx + 1.25, qy + 4, zb + 1], rotation: [0, 0, -22.5] }),
-    (face, px0, py, f) => face === 'up' ? P.pit : (py === 1 || py === f.h - 2) ? (px0 % 2 ? grad(0.05) : L(0.45)) : L(0.18 + hash(f.x + px0, f.y + py, seed + 2) * 0.14));
-  editor.addCube({ name: 'quiver_bolts', bone, from: [qx - 1.25, qy + 8, zb + 1], size: [BOLTS[0].length, BOLTS.length, 0], origin: [qx + 1.25, qy + 4, zb + 1], rotation: [0, 0, -22.5] });
-  drawPlane(editor, 'quiver_bolts', BOLTS, { 5: P.bone5, 4: P.bone3, 3: P.bone1, t: P.teal3 });
-  return [...PILLAGER_KIT, ...addTendrils(editor, { cube: 'head' })];
+  // 2D: отростки скалка растут вверх из наплечников (кончики наружу), наружные рёбра и гребень на спине
+  const tw = TENDRIL[0].length, th = TENDRIL.length, zc = z + d / 2;
+  editor.addCube({ name: 'sprig_right', bone, from: [x + w + 0.5, top + 1.4, zc], size: [tw, th, 0], origin: [x + w + 0.5, top + 1.4, zc] });
+  editor.addCube({ name: 'sprig_left', bone, from: [x - 0.5 - tw, top + 1.4, zc], size: [tw, th, 0], origin: [x - 0.5, top + 1.4, zc] });
+  drawPlane(editor, 'sprig_right', TENDRIL, TENDRIL_PAL); drawPlane(editor, 'sprig_left', rev(TENDRIL), TENDRIL_PAL);
+  return [...PILLAGER_KIT, 'sprig_right', 'sprig_left', ...addTendrils(editor, { cube: 'head' }), ...addSideRibs(editor, { cube: 'body' }), ...addBackSpikes(editor, { cube: 'body' })];
 }
 
 /**

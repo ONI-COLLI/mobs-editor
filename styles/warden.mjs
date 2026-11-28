@@ -1799,3 +1799,56 @@ export function addRavagerVanillaPlanes(editor) {
   drawPlane(editor, 'tendril_right', EAR, pal); drawPlane(editor, 'tendril_left', rev(EAR), pal);
   return RAVAGER_PLANES;
 }
+
+/* ---------- скалк-вредина (sculk_vex) ---------- */
+/**
+ * Вредина в стиле вардена. Модель из плагина (мелкая, плотность 2): форма и кости не меняются, кубы получают свою развёртку (uvScale 2).
+ *   голова: злые глаза-щёлки со светящимися зрачками, пасть с костяными зубками, пятно скалка на макушке, 2D-усики по бокам;
+ *   тело: костяные рёбра и светящееся сердце; хвост: ступенями в бирюзу, на конце свечение; руки: костяные коготки;
+ *   крылья: перепонка скалка ступенями бирюзы, костяные прожилки от основания, рваный задний край, светящиеся кончики.
+ */
+export const VEX_KIT = ['tendril_right', 'tendril_left'];
+export function paintVex(editor, o = {}) {
+  const seed = o.seed ?? 113, r = rng(seed), c = (n) => cubeByName(editor, n), G = (t) => grad(t, STOPS, 7);
+  dropOld(editor, VEX_KIT);
+  for (const n of ['head', 'body', 'tail', 'right_arm', 'left_arm', 'right_wing', 'left_wing']) editor.setCube(n, { uvScale: 2, reallocUV: true });
+  paintSculk(editor, { ribs: false, core: false, face: '', claws: ['right_arm', 'left_arm'], patches: ['head'], seed, sparkle: 0.01 });
+  // голова: глаза-щёлки (внешний край выше — злой прищур), зрачки у переносицы, пасть с зубками
+  const hf = c('head').faces.north;
+  const EYES = ['.PP....PP.', '..PPg.gPP.', '...PG.GP..'];                  // 10 px
+  EYES.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'P') px(editor, hf, x, 3 + y, P.pit); else if (ch === 'g') px(editor, hf, x, 3 + y, P.glow1); else if (ch === 'G') px(editor, hf, x, 3 + y, P.glow3); }));
+  for (let x = 3; x < 7; x++) { px(editor, hf, x, 7, P.pit); px(editor, hf, x, 8, x % 2 ? P.pit : G(0.05)); }
+  // тело: рёбра и сердце; хвост
+  const bn = c('body').faces.north;
+  for (let y = 1; y < bn.h - 1; y += 2) for (const x of [0, 1, bn.w - 2, bn.w - 1]) px(editor, bn, x, y, G(0.08 + (x === 0 || x === bn.w - 1 ? 0.1 : 0)));
+  for (const [x, y, col] of [[2, 3, P.glow1], [3, 3, P.glow2], [2, 4, P.glow2], [3, 4, P.glow3], [2, 5, P.glow1], [3, 5, P.glow1]]) px(editor, bn, x, y, col);
+  const tail = c('tail');
+  for (const [face, f] of Object.entries(tail.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    if (face === 'up') continue;
+    const u = face === 'down' ? 1 : y / Math.max(1, f.h - 1), k = hash(f.x + x, f.y + y, seed + 2);
+    px(editor, f, x, y, u > 0.85 ? (k < 0.5 ? P.glow1 : P.glow2) : grad(0.95 - Math.floor(u * 4) * 0.12 + (k - 0.5) * 0.08, TEAL, 6));
+  }
+  // крылья
+  for (const [name, rootLeft] of [['right_wing', true], ['left_wing', false]]) {
+    const wc = c(name);
+    for (const [face, f] of Object.entries(wc.faces)) {
+      if (face !== 'north' && face !== 'south') { for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) editor.setPixel(f.x + x, f.y + y, null); continue; } // торцы прозрачные: край перепонки рваный
+      const fromRoot = (x) => { const leftIsRoot = face === 'north' ? rootLeft : !rootLeft; return leftIsRoot ? x / (f.w - 1) : 1 - x / (f.w - 1); };
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+        const u = fromRoot(x), v = y / (f.h - 1), top = 0.04 + 0.12 * u, bot = 0.96 - 0.6 * Math.pow(u, 1.2) - (hash(x, 0, seed + 5) < 0.35 ? 0.1 : 0);
+        if (v < top || v > bot) { editor.setPixel(f.x + x, f.y + y, null); continue; }                          // вне контура — прозрачно
+        const edge = v - top < 0.09 || bot - v < 0.09;
+        const root = u < 0.07, vein = !root && [0.22, 0.48, 0.74].some((a) => Math.abs(v - (0.2 + a * u * 0.9)) < 0.045);
+        let col = root ? P.teal3 : edge ? (u > 0.7 ? P.glow1 : P.teal3) : vein ? (u < 0.45 ? G(0.1 + u * 0.3) : P.teal4) : ((x + y) % 4 === 0 ? P.teal2 : P.teal1);
+        if (u > 0.9 && edge) col = P.glow2;
+        editor.setPixel(f.x + x, f.y + y, col);
+      }
+    }
+  }
+  // 2D-усики по бокам головы (плоскости рисуются пиксель в пиксель: размер = узор / 2)
+  const head = c('head'), hb = boneOf(editor, 'head'), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, tw = TENDRIL[0].length / 2, th = TENDRIL.length / 2, zc = hz + hd / 2, y0 = hy + hh - th;
+  editor.addCube({ name: 'tendril_right', bone: hb, from: [hx + hw, y0, zc], size: [tw, th, 0], uvScale: 2 });
+  editor.addCube({ name: 'tendril_left', bone: hb, from: [hx - tw, y0, zc], size: [tw, th, 0], uvScale: 2 });
+  drawPlane(editor, 'tendril_right', TENDRIL, TENDRIL_PAL); drawPlane(editor, 'tendril_left', rev(TENDRIL), TENDRIL_PAL);
+  return editor.info().warnings;
+}

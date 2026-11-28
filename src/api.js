@@ -2,7 +2,7 @@
 // Работает и в браузере (window.editor, окно «Скрипт»), и без него (tools/agent.mjs).
 // Все узлы адресуются по имени; цвета — '#rrggbb' / '#rrggbbaa' / null (прозрачный). Справка: CLAUDE.md и editor.help().
 import { loadMob, makeBone, makeCube } from './doc.js';
-import { MOBS, FACES, faceRect, refreshFaces, boxUVSize } from './model.js';
+import { MOBS, FACES, faceRect, refreshFaces, boxUVSize, uvSize } from './model.js';
 import { makeAnim, setKey, removeKeys, defaultAnimations, CHANNELS, EASES, DEF, snapT } from './anim.js';
 import { adjustHSL } from './paint.js';
 import { exportBB, exportWarnings, mythicYAML, safeName } from './bbmodel.js';
@@ -80,8 +80,8 @@ export function createAPI(host) {
         if (size.some((s) => s < 0) || size.filter((s) => s === 0).length > 1) fail('size: размеры ≥ 0, нулевым может быть только один');
         let name = safeName(o.name || 'cube');
         if (doc.cubes().some((c) => c.name === name)) fail(`Куб «${name}» уже есть`);
-        const c = makeCube({ name, from, size, origin: o.origin ? v3(o.origin, 'origin') : [...b.origin], rotation: o.rotation ? v3(o.rotation, 'rotation') : [0, 0, 0], inflate: o.inflate || 0, mirror: !!o.mirror });
-        c.uv = o.uv ? [o.uv[0] | 0, o.uv[1] | 0] : doc.allocUV(size); refreshFaces(c);
+        const c = makeCube({ name, from, size, origin: o.origin ? v3(o.origin, 'origin') : [...b.origin], rotation: o.rotation ? v3(o.rotation, 'rotation') : [0, 0, 0], inflate: o.inflate || 0, mirror: !!o.mirror, ...(o.uvScale > 0 && o.uvScale !== 1 ? { uvScale: +o.uvScale } : {}) });
+        c.uv = o.uv ? [o.uv[0] | 0, o.uv[1] | 0] : doc.allocUV(uvSize(c)); refreshFaces(c);
         b.children.push(c); doc.invalidate();
         if (o.color !== undefined || !o.uv) doc.fillCube(c, o.color || '#9aa3b2');
         return cubeInfo(c);
@@ -93,9 +93,9 @@ export function createAPI(host) {
       return mut('model', (doc) => {
         const c = cube(name, doc);
         for (const k of ['from', 'size', 'origin', 'rotation']) if (p[k]) c[k] = v3(p[k], k);
-        if (p.inflate != null) c.inflate = +p.inflate; if (p.mirror != null) c.mirror = !!p.mirror; if (p.visible != null) c.visible = !!p.visible;
+        if (p.inflate != null) c.inflate = +p.inflate; if (p.uvScale != null) { if (+p.uvScale > 0 && +p.uvScale !== 1) c.uvScale = +p.uvScale; else delete c.uvScale; } if (p.mirror != null) c.mirror = !!p.mirror; if (p.visible != null) c.visible = !!p.visible;
         if (p.uv) c.uv = [p.uv[0] | 0, p.uv[1] | 0];
-        if (p.reallocUV) { c.faces = Object.fromEntries(FACES.map((f) => [f, [0, 0, 0, 0]])); doc.invalidate(); c.uv = doc.allocUV(c.size); }
+        if (p.reallocUV) { c.faces = Object.fromEntries(FACES.map((f) => [f, [0, 0, 0, 0]])); doc.invalidate(); c.uv = doc.allocUV(uvSize(c)); }
         refreshFaces(c); doc.invalidate();
         if (p.bone) doc.reparent(c, bone(p.bone, doc).id);
         if (p.name) c.name = safeName(p.name);
@@ -224,8 +224,8 @@ export function createAPI(host) {
 const HELP = `editor — API редактора. Полное описание: CLAUDE.md в корне проекта.
 Сведения:   info()  mobs()  views()  help()
 Модель:     loadMob(id,{vanilla})  newModel({texture:[W,H],name})  setName(name)
-            addBone({name,parent,origin,rotation})  addCube({name,bone,from,size,origin,rotation,inflate,color})
-            setBone(name,{origin,rotation,move,parent,visible,name})  setCube(name,{from,size,origin,rotation,inflate,uv,reallocUV,bone,name})
+            addBone({name,parent,origin,rotation})  addCube({name,bone,from,size,origin,rotation,inflate,color,uvScale})
+            setBone(name,{origin,rotation,move,parent,visible,name})  setCube(name,{from,size,origin,rotation,inflate,uv,uvScale,reallocUV,bone,name})
             removeBone(name)  removeCube(name)
 Текстура:   textureSize()  resizeTexture(W,H)  faceRect(cube,face)  getFace(cube,face)
             fillFace(cube,face,color,{x,y,w,h,noise})  drawFace(cube,face,rows,palette,{x,y,noise})  fillCube(cube,color)

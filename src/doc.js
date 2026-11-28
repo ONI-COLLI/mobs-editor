@@ -1,6 +1,6 @@
 // Документ: дерево модели + текстура + история.
 import { bus, app } from './state.js';
-import { FACES, faceRect, makeCube, makeBone, boxUVSize, refreshFaces, paintCube, playerModel, mobModel, paintTemplate, MOBS } from './model.js';
+import { FACES, faceRect, makeCube, makeBone, boxUVSize, refreshFaces, uvSize, paintCube, playerModel, mobModel, paintTemplate, MOBS } from './model.js';
 import { loadImage, uid } from './util.js';
 
 const AXIS = {
@@ -221,7 +221,7 @@ export class Doc {
       if (n.type === 'bone') { n.children.forEach(walkFix); return; }
       const old = n.faces; n.faces = { north: [0, 0, 0, 0], south: [0, 0, 0, 0], east: [0, 0, 0, 0], west: [0, 0, 0, 0], up: [0, 0, 0, 0], down: [0, 0, 0, 0] };
       this.invalidate();
-      n.uv = this.allocUV(n.size); refreshFaces(n); this.invalidate();
+      n.uv = this.allocUV(uvSize(n)); refreshFaces(n); this.invalidate();
       const d = this.img.data, W = this.W;
       for (const f of FACES) {
         const a = faceRect(old[f]), b = faceRect(n.faces[f]);

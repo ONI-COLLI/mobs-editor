@@ -55,13 +55,15 @@ export function makeCube(o = {}) {
     id: uid(), type: 'cube', name: 'cube', from: [0, 0, 0], size: [1, 1, 1], origin: [0, 0, 0], rotation: [0, 0, 0],
     inflate: 0, uv: [0, 0], mirror: false, visible: true, ...o,
   };
-  if (!c.faces) c.faces = boxUVFaces(c.uv[0], c.uv[1], c.size, c.mirror);
+  if (!c.faces) c.faces = boxUVFaces(c.uv[0], c.uv[1], uvSize(c), c.mirror);
   return c;
 }
 export function makeBone(o = {}) {
   return { id: uid(), type: 'bone', name: 'bone', origin: [0, 0, 0], rotation: [0, 0, 0], visible: true, children: [], ...o };
 }
-export const refreshFaces = (c) => { c.faces = boxUVFaces(c.uv[0], c.uv[1], c.size, c.mirror); };
+/** Размер развёртки в пикселях: c.uvScale — пикселей текстуры на единицу модели (по умолчанию 1, как в Minecraft). Для мелких кубов с дробными размерами — 2 и больше. */
+export const uvSize = (c) => (c.uvScale > 0 && c.uvScale !== 1 ? c.size.map((v) => v * c.uvScale) : c.size);
+export const refreshFaces = (c) => { c.faces = boxUVFaces(c.uv[0], c.uv[1], uvSize(c), c.mirror); };
 
 /* ---------- описание моделей в координатах Minecraft (ModelPart) ---------- */
 // part: {n, p:[pivot], r:[rot deg], c:[{t:[u,v], b:[x,y,z,w,h,d], m, i, col, det, layer, n}]}

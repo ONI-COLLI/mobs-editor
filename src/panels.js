@@ -2,7 +2,7 @@
 import { app, bus, setColor, setTool, selectBrush, saveBrushes, savePalettes, BRUSH_DEFAULT, BRUSH_PRESETS, PALETTE_PRESETS, rememberColor } from './state.js';
 import { h, clamp, rgbToHsv, hsvToRgb, rgbToHsl, hslToRgb, toHex, toCss, parseHex, toast, pickFile, readDataURL, loadImage, download, round } from './util.js';
 import { Stroke, adjustHSL, activePalette } from './paint.js';
-import { MOBS, refreshFaces, faceRect, FACES } from './model.js';
+import { MOBS, refreshFaces, faceRect, FACES, uvSize } from './model.js';
 import { newSkin, loadMob } from './doc.js';
 import { exportBB, exportWarnings, mythicYAML, safeName } from './bbmodel.js';
 import { icon } from './icons.js';
@@ -290,7 +290,7 @@ export function propsPanel() {
           h('button', { class: 'btn', title: 'Найти свободное место на текстуре и перенести туда рисунок', onclick: () => edit(() => {
             const old = n.faces, d0 = new Uint8ClampedArray(doc.img.data), W0 = doc.W, H0 = doc.H;
             n.faces = Object.fromEntries(FACES.map((f) => [f, [0, 0, 0, 0]])); doc.invalidate();
-            n.uv = doc.allocUV(n.size); refreshFaces(n);
+            n.uv = doc.allocUV(uvSize(n)); refreshFaces(n);
             const d = doc.img.data, W = doc.W; // текстура могла вырасти — читаем из копии со старой шириной
             for (const f of FACES) {
               const a = faceRect(old[f]), b = faceRect(n.faces[f]);

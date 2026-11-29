@@ -126,6 +126,7 @@ button.btn, .btn {
   background: var(--panel3); border: 1px solid var(--line2); border-radius: 5px; padding: 4px 9px; cursor: pointer; white-space: nowrap;
 }
 .btn:hover { border-color: #555; background: #222; }
+.btn.small { padding: 2px 7px; font-size: 11px; gap: 4px; }
 .btn.active { background: var(--accent2); border-color: var(--accent); color: #fff; }
 .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

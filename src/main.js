@@ -9,6 +9,7 @@ import { toolBar, toolOptions, brushPanel, colorPanel, palettePanel, outlinerPan
 import { animPanel } from './animpanel.js';
 import { scriptPanel } from './scriptpanel.js';
 import { libraryFilesPanel } from './librarypanel.js';
+import { soundPanel } from './soundpanel.js';
 import { dock, stack } from './dock.js';
 import { projectTreePanel, docHash } from './treepanel.js';
 import { libFile, libState } from './libapi.js';
@@ -120,6 +121,7 @@ const bottom = dock('bottom', [
   { id: 'files', title: 'Библиотека', icon: 'library', tabs: BOTH, el: libraryFilesPanel({ open: openProjectObject, thumb: () => editor.renderPNG({ view: 'iso', size: 96 }) }) },
   { id: 'mobs', title: 'Стандартные мобы', icon: 'mob', tabs: ['mob'], el: libraryPanel(actions) },
   { id: 'export', title: 'Экспорт', icon: 'export', tabs: ['mob'], el: exportPanel() },
+  { id: 'sounds', title: 'Звуки', icon: 'sound', tabs: ['mob'], el: soundPanel() },
   { id: 'script', title: 'Скрипт', icon: 'code', tabs: BOTH, el: scriptPanel(editor) },
 ]);
 const showIn = (d, winId, tabId) => { d.show(tabId); wm.toggle(winId, true); };

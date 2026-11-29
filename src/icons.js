@@ -19,6 +19,7 @@ const P = {
   save: 'M5 4h11l3 3v13H5V4z M8 4v5h7V4 M8 20v-6h8v6',
   refresh: 'M20 11a8 8 0 0 0-14.3-4 M4 4v4h4 M4 13a8 8 0 0 0 14.3 4 M20 20v-4h-4',
   play: 'M7 5l12 7-12 7V5z',
+  sound: 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11',
   pause: 'M8 5v14 M16 5v14',
   stop: 'M6 6h12v12H6z',
   copy: 'M9 9h11v11H9z M5 15H4V4h11v1',

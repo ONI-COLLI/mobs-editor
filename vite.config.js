@@ -119,9 +119,26 @@ const staticLibraryPlugin = () => ({
   },
 });
 
+/** Звуки мобов (папка sounds/ — синтез tools/sfx.mjs): локально раздаются по /sounds/…, в сборку копируются как есть. */
+const SOUNDS = path.resolve(process.cwd(), 'sounds');
+const TYPES = { '.ogg': 'audio/ogg', '.json': 'application/json; charset=utf-8' };
+const serveSounds = (req, res, next) => {
+  const m = req.url.match(/^\/sounds\/([^?#]+)/); if (!m) return next();
+  const file = path.resolve(SOUNDS, decodeURIComponent(m[1]));
+  if (!file.startsWith(SOUNDS + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; return res.end(); }
+  res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+};
+const soundsPlugin = () => ({
+  name: 'mobs-editor-sounds',
+  configureServer(server) { server.middlewares.use(serveSounds); },
+  configurePreviewServer(server) { server.middlewares.use(serveSounds); },
+  closeBundle() { if (fs.existsSync(SOUNDS)) fs.cpSync(SOUNDS, path.resolve(process.cwd(), 'dist', 'sounds'), { recursive: true }); },
+});
+
 export default defineConfig(({ command }) => ({
   base: './',                                   // относительные пути: сайт работает и в корне, и в /имя-репозитория/
   publicDir: command === 'build' ? false : 'public', // public/vanilla — текстуры Mojang, в сборку для публикации не попадают
-  plugins: [libraryPlugin(), staticLibraryPlugin()],
+  plugins: [libraryPlugin(), staticLibraryPlugin(), soundsPlugin()],
   server: { watch: { ignored: ['**/library/**'] } },
 }));

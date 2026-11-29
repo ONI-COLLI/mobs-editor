@@ -1,0 +1,154 @@
+{
+ "events": {
+  "ambient": "Фон",
+  "hurt": "Получает урон",
+  "death": "Смерть",
+  "attack": "Атака"
+ },
+ "mobs": {
+  "sculk_zombie": {
+   "name": "Зомби",
+   "sounds": {
+    "ambient": "sculk_zombie/ambient.ogg",
+    "hurt": "sculk_zombie/hurt.ogg",
+    "death": "sculk_zombie/death.ogg",
+    "attack": "sculk_zombie/attack.ogg"
+   }
+  },
+  "sculk_bombardier": {
+   "name": "Бомбардир",
+   "sounds": {
+    "ambient": "sculk_bombardier/ambient.ogg",
+    "hurt": "sculk_bombardier/hurt.ogg",
+    "death": "sculk_bombardier/death.ogg",
+    "attack": "sculk_bombardier/attack.ogg"
+   }
+  },
+  "sculk_trapper": {
+   "name": "Ловец",
+   "sounds": {
+    "ambient": "sculk_trapper/ambient.ogg",
+    "hurt": "sculk_trapper/hurt.ogg",
+    "death": "sculk_trapper/death.ogg",
+    "attack": "sculk_trapper/attack.ogg"
+   }
+  },
+  "sculk_resonator": {
+   "name": "Резонатор",
+   "sounds": {
+    "ambient": "sculk_resonator/ambient.ogg",
+    "hurt": "sculk_resonator/hurt.ogg",
+    "death": "sculk_resonator/death.ogg",
+    "attack": "sculk_resonator/attack.ogg"
+   }
+  },
+  "sculk_alchemist": {
+   "name": "Алхимик",
+   "sounds": {
+    "ambient": "sculk_alchemist/ambient.ogg",
+    "hurt": "sculk_alchemist/hurt.ogg",
+    "death": "sculk_alchemist/death.ogg",
+    "attack": "sculk_alchemist/attack.ogg"
+   }
+  },
+  "sculk_skeleton": {
+   "name": "Скелет",
+   "sounds": {
+    "ambient": "sculk_skeleton/ambient.ogg",
+    "hurt": "sculk_skeleton/hurt.ogg",
+    "death": "sculk_skeleton/death.ogg",
+    "attack": "sculk_skeleton/attack.ogg"
+   }
+  },
+  "sculk_creeper_ears": {
+   "name": "Крипер",
+   "sounds": {
+    "ambient": "sculk_creeper_ears/ambient.ogg",
+    "hurt": "sculk_creeper_ears/hurt.ogg",
+    "death": "sculk_creeper_ears/death.ogg",
+    "attack": "sculk_creeper_ears/attack.ogg"
+   }
+  },
+  "sculk_enderman": {
+   "name": "Эндермен",
+   "sounds": {
+    "ambient": "sculk_enderman/ambient.ogg",
+    "hurt": "sculk_enderman/hurt.ogg",
+    "death": "sculk_enderman/death.ogg",
+    "attack": "sculk_enderman/attack.ogg"
+   }
+  },
+  "sculk_conduit_spider": {
+   "name": "Паук-проводник",
+   "sounds": {
+    "ambient": "sculk_conduit_spider/ambient.ogg",
+    "hurt": "sculk_conduit_spider/hurt.ogg",
+    "death": "sculk_conduit_spider/death.ogg",
+    "attack": "sculk_conduit_spider/attack.ogg"
+   }
+  },
+  "sculk_piglin_brute": {
+   "name": "Пиглин-громила",
+   "sounds": {
+    "ambient": "sculk_piglin_brute/ambient.ogg",
+    "hurt": "sculk_piglin_brute/hurt.ogg",
+    "death": "sculk_piglin_brute/death.ogg",
+    "attack": "sculk_piglin_brute/attack.ogg"
+   }
+  },
+  "sculk_pillager": {
+   "name": "Разбойник",
+   "sounds": {
+    "ambient": "sculk_pillager/ambient.ogg",
+    "hurt": "sculk_pillager/hurt.ogg",
+    "death": "sculk_pillager/death.ogg",
+    "attack": "sculk_pillager/attack.ogg"
+   }
+  },
+  "sculk_vindicator": {
+   "name": "Поборник",
+   "sounds": {
+    "ambient": "sculk_vindicator/ambient.ogg",
+    "hurt": "sculk_vindicator/hurt.ogg",
+    "death": "sculk_vindicator/death.ogg",
+    "attack": "sculk_vindicator/attack.ogg"
+   }
+  },
+  "sculk_evoker": {
+   "name": "Вызыватель",
+   "sounds": {
+    "ambient": "sculk_evoker/ambient.ogg",
+    "hurt": "sculk_evoker/hurt.ogg",
+    "death": "sculk_evoker/death.ogg",
+    "attack": "sculk_evoker/attack.ogg"
+   }
+  },
+  "sculk_ravager": {
+   "name": "Разоритель",
+   "sounds": {
+    "ambient": "sculk_ravager/ambient.ogg",
+    "hurt": "sculk_ravager/hurt.ogg",
+    "death": "sculk_ravager/death.ogg",
+    "attack": "sculk_ravager/attack.ogg"
+   }
+  },
+  "sculk_vex": {
+   "name": "Вредина",
+   "sounds": {
+    "ambient": "sculk_vex/ambient.ogg",
+    "hurt": "sculk_vex/hurt.ogg",
+    "death": "sculk_vex/death.ogg",
+    "attack": "sculk_vex/attack.ogg"
+   }
+  },
+  "sculk_warden_sentinel": {
+   "name": "Страж",
+   "sounds": {
+    "ambient": "sculk_warden_sentinel/ambient.ogg",
+    "hurt": "sculk_warden_sentinel/hurt.ogg",
+    "death": "sculk_warden_sentinel/death.ogg",
+    "attack": "sculk_warden_sentinel/attack.ogg"
+   }
+  }
+ }
+}

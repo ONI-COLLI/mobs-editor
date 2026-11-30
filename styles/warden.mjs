@@ -2083,3 +2083,126 @@ export function addGeneralKit(editor, o = {}) {
   });
   return GENERAL_KIT;
 }
+
+/* ---------- семейство разбойников в стиле скелета-генерала ---------- */
+/**
+ * Разбойник, поборник и вызыватель в стиле генерала: тёмная сталь, золото с бликом, плащ из скалка с золотой каймой
+ * и рваным низом, светящаяся эмблема. У моделей плагина плотность текстуры 2, поэтому новые кубы тоже uvScale 2,
+ * а узоры рисуются попиксельно в размер грани. Старые кожаные наплечники и шипы на спине убираются, кости не трогаются.
+ *   rank: 'pillager'   — широкополая шляпа с золотой лентой и пером, наплечники, короткий плащ;
+ *         'vindicator' — шлем с рогами и гребнем скалка, большие двухъярусные наплечники, нагрудник с эмблемой, табард, длинный плащ;
+ *         'evoker'     — митра с камнем, нимб за головой, епитрахиль, плащ до пола с эмблемой.
+ */
+export const ILLAGER_GENERAL_KIT = ['collar', 'pauldron_r', 'pauldron_l', 'pauldron_r2', 'pauldron_l2', 'cape',
+  'hat_brim', 'hat_crown', 'hat_band', 'hat_feather',
+  'helmet_top', 'helmet_left', 'helmet_right', 'helmet_back', 'helmet_rim', 'helmet_nose', 'horn_r', 'horn_l', 'helmet_crest', 'breastplate', 'tabard',
+  'mitre_low', 'mitre_high', 'mitre_gem', 'halo', 'stole_r', 'stole_l', 'belt'];
+const FELT = ['#0a1a20', '#0d232a', '#112d35', '#15363f'];
+const BONEH = [P.bone2, P.bone3, P.bone4, P.bone5];
+// эмблема скалка (глаз-сенсор) 5×7, рисуется блоками по k пикселей
+const EMB = ['..a..', '.aGa.', 'aGWGa', '.aGa.', '..a..', '..b..', '.b.b.'];
+const EMB_PAL = { G: P.glow2, W: P.glow3, a: P.glow1, b: P.teal4 };
+
+export function addIllagerGeneralKit(editor, o = {}) {
+  const rank = o.rank || 'pillager', seed = o.seed ?? 151, U = 2;
+  dropOld(editor, [...ILLAGER_GENERAL_KIT, 'pauldron_left', 'pauldron_right', 'back_spikes']);
+  const c = (n) => cubeByName(editor, n);
+  const head = c('head'), hb = boneOf(editor, 'head'), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh;
+  const body = c('body'), bb = boneOf(editor, 'body'), [bx, by, bz] = body.from, [bw, bh, bd] = body.size;
+  const robe = rank === 'evoker' ? c('mantle') : null;
+  const pick = (list, f, x, y, k = 0) => list[Math.floor(hash(f.x + (x >> 1), f.y + (y >> 1), seed + k) * list.length)];
+  const paint = (name, fn) => { const k = cubeByName(editor, name); for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const v = fn(face, x, y, f); if (v !== undefined) editor.setPixel(f.x + x, f.y + y, v); } };
+  const add = (bone, name, from, size, fn, rot, origin) => { editor.addCube({ name, bone, from, size, uvScale: U, ...(rot ? { rotation: rot, origin } : {}) }); if (fn) paint(name, fn); return name; };
+  const edge = (x, y, f) => x < U || x >= f.w - U || y >= f.h - U;
+  const steel = (face, x, y, f) => (face === 'up' ? pick(STEEL.slice(2), f, x, y) : edge(x, y, f) ? STEEL[0] : y < U ? STEEL[4] : pick(STEEL.slice(1, 4), f, x, y));
+  const gold = (face, x, y, f) => (face === 'down' ? GOLD[0] : y < U || face === 'up' ? pick(GOLD.slice(3), f, x, y) : y >= f.h - U ? GOLD[1] : pick(GOLD.slice(2, 4), f, x, y, 1));
+  const cloth = (pal, glow = 0.74) => (face, x, y, f) => { const n = noise(f.x + x, f.y + y, 3.2, seed); return n > glow ? (hash(f.x + x, f.y + y, seed) < 0.3 ? P.glow1 : P.teal3) : pick(pal, f, x, y, 2); };
+  const emblemAt = (x, y, cx, cy, k = U) => { const ex = Math.floor((x - cx) / k), ey = Math.floor((y - cy) / k); return EMB_PAL[EMB[ey]?.[ex]]; };
+  const front = robe ? robe.from[2] : bz, backZ = robe ? robe.from[2] + robe.size[2] : bz + bd;
+
+  // золотой воротник и наплечники — у всех
+  add(bb, 'collar', [bx - 0.5, by + bh - 1.5, front - 0.5], [bw + 1, 2.2, backZ - front + 1], gold);
+  const big = rank === 'vindicator';
+  for (const [s, sx] of [['r', bx - 4.6], ['l', bx + bw - 0.4]]) {
+    // верх наплечника на полпикселя выше плеча: иначе верх руки совпадает с ним и мерцает
+    add(bb, `pauldron_${s}`, [sx, by + bh - (big ? 3.5 : 2.5), bz - 1.5], [5, big ? 4 : 3, bd + 3], gold);
+    if (big) add(bb, `pauldron_${s}2`, [sx + (s === 'r' ? -0.4 : 0.4) , by + bh - 5.5, bz - 1.2], [5, 2.5, bd + 2.4], steel);
+  }
+
+  // плащ: скалк с золотой каймой и рваным низом; длина и наклон по рангу
+  const cl = { pillager: { len: bh - 1, rot: -22.5 }, vindicator: { len: bh + 6, rot: -22.5 }, evoker: { len: bh + 10.5, rot: 0 } }[rank];
+  add(bb, 'cape', [bx - 0.6, by + bh - 0.5 - cl.len, backZ + 0.2], [bw + 1.2, cl.len, 0.6], (face, x, y, f) => {
+    if (face !== 'north' && face !== 'south') return face === 'up' ? GOLD[2] : CAPE[1];
+    const rag = [2, 4, 1, 3, 5, 2, 4, 1, 3], cut = rag[(x >> 1) % rag.length] * U;
+    if (y >= f.h - cut + U) return null;
+    if (x < U || x >= f.w - U || y >= f.h - cut) return pick(GOLD.slice(2, 4), f, x, y);
+    if (face === 'south' && rank !== 'pillager') { const e = emblemAt(x, y, Math.floor(f.w / 2) - 5, 6 * U); if (e) return e; }
+    return cloth(CAPE)(face, x, y, f);
+  }, cl.rot ? [cl.rot, 0, 0] : null, [0, by + bh - 0.5, backZ + 0.5]);
+
+  if (rank === 'pillager') {
+    // широкополая шляпа: фетр скалка, золотая лента, перо-плюмаж сбоку
+    add(hb, 'hat_brim', [hx - 2.5, top - 0.8, hz - 2.5], [hw + 5, 1, hd + 5], (face, x, y, f) => (face === 'up' ? ((x < U || y < U || x >= f.w - U || y >= f.h - U) ? GOLD[2] : pick(FELT.slice(1), f, x, y)) : face === 'down' ? FELT[0] : GOLD[1]));
+    add(hb, 'hat_crown', [hx - 0.4, top, hz - 0.4], [hw + 0.8, 3.6, hd + 0.8], (face, x, y, f) => (face === 'up' ? pick(FELT.slice(1), f, x, y) : y < U ? FELT[3] : pick(FELT, f, x, y)));
+    add(hb, 'hat_band', [hx - 0.6, top + 0.1, hz - 0.6], [hw + 1.2, 1.1, hd + 1.2], gold);
+    const pw = FEATHER[0].length, ph = FEATHER.length, K = 1.5;   // перо в полтора раза крупнее, чем у генерала
+    add(hb, 'hat_feather', [hx + hw + 0.5, top + 0.2, hz + 0.5], [0, ph * K, pw * K], null, [0, 0, -22.5], [hx + hw + 0.5, top + 0.2, hz + 4]);
+    const PL = { a: P.glow2, b: P.teal4, c: P.teal3, d: GOLD[2] }, kk = U * K;
+    paint('hat_feather', (face, x, y, f) => { const ch = FEATHER[Math.floor(y / kk)]?.[face === 'east' ? Math.floor(x / kk) : pw - 1 - Math.floor(x / kk)]; return PL[ch] || null; });
+  }
+
+  if (rank === 'vindicator') {
+    // шлем как у генерала, но с рогами из кости и гребнем скалка
+    add(hb, 'helmet_top', [hx - 0.5, top - 3, hz - 0.5], [hw + 1, 3.6, hd + 1], steel);
+    add(hb, 'helmet_left', [hx - 0.55, hy + 2, hz - 0.5], [1, hh - 5, hd + 1], steel);
+    add(hb, 'helmet_right', [hx + hw - 0.45, hy + 2, hz - 0.5], [1, hh - 5, hd + 1], steel);
+    add(hb, 'helmet_back', [hx - 0.5, hy + 1, hz + hd - 0.45], [hw + 1, hh - 4, 1], steel);
+    add(hb, 'helmet_rim', [hx - 0.7, top - 3.6, hz - 0.7], [hw + 1.4, 0.9, hd + 1.4], gold);
+    add(hb, 'helmet_nose', [hx + hw / 2 - 0.5, top - 6, hz - 0.85], [1, 3, 0.6], gold);
+    const horn = (face, x, y, f) => (y < U * 2 ? pick(GOLD.slice(3), f, x, y) : pick(BONEH, f, x, y, 4));
+    add(hb, 'horn_r', [hx - 2.2, top - 1.5, hz + hd / 2 - 0.75], [1.5, 5, 1.5], horn, [0, 0, 22.5], [hx - 0.5, top - 1.5, hz + hd / 2]);
+    add(hb, 'horn_l', [hx + hw + 0.7, top - 1.5, hz + hd / 2 - 0.75], [1.5, 5, 1.5], horn, [0, 0, -22.5], [hx + hw + 0.5, top - 1.5, hz + hd / 2]);
+    add(hb, 'helmet_crest', [hx + hw / 2, top + 0.5, hz - 0.5], [0, 3.5, hd + 1], (face, x, y, f) => {
+      if (face !== 'east' && face !== 'west') return null;
+      const hgt = Math.round(f.h * (0.55 + 0.45 * Math.abs(Math.sin((x >> 1) * 0.9 + 1)))); if (f.h - y > hgt) return null;
+      return f.h - y > hgt - U ? P.glow2 : f.h - y > hgt - 2 * U ? P.glow1 : P.teal3;
+    });
+    // нагрудник с эмблемой и табард ниже пояса
+    add(bb, 'breastplate', [bx - 0.3, by + 4, bz - 0.6], [bw + 0.6, bh - 5.5, 0.8], (face, x, y, f) => {
+      if (face === 'north') { const e = emblemAt(x, y, Math.floor(f.w / 2) - 5, U); if (e) return e; }
+      return x < U || x >= f.w - U ? GOLD[2] : steel(face, x, y, f);
+    });
+    add(bb, 'belt', [bx - 0.4, by + 2.8, bz - 0.4], [bw + 0.8, 1.4, bd + 0.8], (face, x, y, f) => ((face === 'north' && Math.abs(x - f.w / 2) < U * 1.5) ? GOLD[4] : FELT[1]));
+    add(bb, 'tabard', [bx + 1.5, by - 4, bz - 0.7], [bw - 3, 7, 0], (face, x, y, f) => {
+      const rag = [1, 3, 2, 4, 1], cut = rag[(x >> 1) % rag.length] * U;
+      if (y >= f.h - cut + U) return null;
+      if (x < U || x >= f.w - U || y >= f.h - cut) return pick(GOLD.slice(2, 4), f, x, y);
+      return cloth(CAPE)(face, x, y, f);
+    });
+  }
+
+  if (rank === 'evoker') {
+    // митра с камнем, нимб за головой, золотая епитрахиль поверх мантии
+    // митра: ткань скалка, золото только по переднему и заднему краю и поясом внизу
+    const mitre = (band) => (face, x, y, f) => (face === 'up' ? pick(GOLD.slice(2, 4), f, x, y) : band && y >= f.h - U ? GOLD[2] : (face === 'north' || face === 'south') && (x < U || x >= f.w - U) ? GOLD[3] : cloth(CAPE, 0.7)(face, x, y, f));
+    add(hb, 'mitre_low', [hx + 0.5, top, hz + 0.5], [hw - 1, 4, hd - 1], mitre(true));
+    add(hb, 'mitre_high', [hx + 2, top + 4, hz + 2], [hw - 4, 2.5, hd - 4], mitre(false));
+    add(hb, 'mitre_gem', [hx + hw / 2 - 1, top + 1, hz + 0.25], [2, 2, 0.4], (face, x, y) => (x === 1 && y === 1 ? P.glow3 : P.glow2));
+    const R = hw / 2 + 3;
+    add(hb, 'halo', [hx + hw / 2 - R, hy + 5 - R + 2, hz + hd + 0.8], [2 * R, 2 * R, 0], (face, x, y, f) => {
+      if (face !== 'north' && face !== 'south') return null;
+      const dx = (x + 0.5) / U - R, dy = (y + 0.5) / U - R, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      if (d > R - 1.6 && d < R - 0.4) return d > R - 0.9 ? GOLD[3] : GOLD[1];
+      const ray = Math.abs(Math.sin(a * 6)) > 0.93; if (ray && d > R - 0.4 && d < R) return P.glow2;
+      if (ray && d > R - 3.2 && d < R - 1.6) return P.glow1;
+      return null;
+    });
+    const rb = robe.from[1], rt = by + bh - 1.5;
+    for (const [s, sx] of [['r', bx + 1.1], ['l', bx + bw - 2.6]]) add(bb, `stole_${s}`, [sx, rb + 0.5, front - 0.3], [1.5, rt - rb - 0.5, 0.3], (face, x, y, f) => {
+      if (face !== 'north') return GOLD[1];
+      if (y % (5 * U) < U) return P.glow2;
+      return x < U / 2 || x >= f.w - U / 2 ? GOLD[1] : pick(GOLD.slice(2, 4), f, x, y, 5);
+    });
+  }
+  return ILLAGER_GENERAL_KIT;
+}

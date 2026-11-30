@@ -2014,3 +2014,72 @@ export function buildSentinel2(editor) {
     add(leg, `${side}_knee`, [cx - 3, 6.5, -5.6], [6, 4.5, 1.2], [22.5, 0, 0], [cx, 11, -5]);
   }
 }
+
+/* ---------- скалк-скелет-генерал (по референсу пользователя) ---------- */
+const STEEL = ['#2a2f36', '#353b44', '#41484f', '#4d555d', '#5b646c'];
+const GOLD = ['#7a5418', '#a2711f', '#c9952e', '#e0b84a', '#f2d77a'];
+const CAPE = ['#082128', '#0b2c33', '#0f3d45', '#134a53'];
+const FEATHER = ['..a.a..', '.aba.a.', '.bbab..', 'a.bbbba', '.abbcb.', '..bccb.', '...cc..', '...dd..', '...d...']; // плюмаж сбоку: вверх и назад
+/**
+ * Генерал из скалк-скелета: шлем (тёмная сталь, золотой обод и гребень, носовая пластина, бирюзовый плюмаж скалка),
+ * золотые наплечники и воротник, плащ с золотой каймой и рваным низом, знамя на древке в правой руке с эмблемой скалка.
+ * Всё в существующих костях (hi_head, body, right_arm, left_arm), кости не создаются.
+ */
+export const GENERAL_KIT = ['helmet_top', 'helmet_left', 'helmet_right', 'helmet_back', 'helmet_rim', 'helmet_nose', 'helmet_crest', 'plume', 'plume_l', 'plume_r',
+  'pauldron_right', 'pauldron_left', 'collar', 'cape', 'banner_pole', 'banner_bar', 'banner_tip', 'banner'];
+export function addGeneralKit(editor, o = {}) {
+  dropOld(editor, GENERAL_KIT);
+  const seed = o.seed ?? 131, c = (n) => cubeByName(editor, n);
+  const head = c('head'), hb = boneOf(editor, 'head'), [hx, hy, hz] = head.from, [hw, hh, hd] = head.size, top = hy + hh;
+  const body = c('body'), bb = boneOf(editor, 'body'), [bx, by, bz] = body.from, [bw, bh, bd] = body.size;
+  const pick = (list, f, x, y, k = 0) => list[Math.floor(hash(f.x + x, f.y + y, seed + k) * list.length)];
+  const paint = (cube, fn) => { const k = cubeByName(editor, cube.name); for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const v = fn(face, x, y, f); if (v !== undefined) editor.setPixel(f.x + x, f.y + y, v); } };
+  const steel = (face, x, y, f) => { const e = x === 0 || x === f.w - 1 || y === f.h - 1; return face === 'up' ? pick(STEEL.slice(2), f, x, y) : e ? STEEL[0] : pick(STEEL.slice(1, 4), f, x, y); };
+  const gold = (face, x, y, f) => (face === 'down' ? GOLD[0] : y === 0 || face === 'up' ? pick(GOLD.slice(3), f, x, y) : y === f.h - 1 ? GOLD[1] : pick(GOLD.slice(2, 4), f, x, y, 1));
+  const add = (bone, name, from, size, rot, origin, fn) => { const k = editor.addCube({ name, bone, from, size, ...(rot ? { rotation: rot, origin } : {}) }); if (fn) paint(k, fn); return k; };
+  // шлем: открытое лицо, металл сверху, по бокам и сзади
+  add(hb, 'helmet_top', [hx - 0.5, top - 3, hz - 0.5], [hw + 1, 3.6, hd + 1], null, null, steel);
+  add(hb, 'helmet_left', [hx - 0.55, hy + 0.5, hz - 0.5], [1, hh - 3, hd + 1], null, null, steel);
+  add(hb, 'helmet_right', [hx + hw - 0.45, hy + 0.5, hz - 0.5], [1, hh - 3, hd + 1], null, null, steel);
+  add(hb, 'helmet_back', [hx - 0.5, hy + 0.5, hz + hd - 0.45], [hw + 1, hh - 3, 1], null, null, steel);
+  add(hb, 'helmet_rim', [hx - 0.7, top - 3.6, hz - 0.7], [hw + 1.4, 0.9, hd + 1.4], null, null, gold);
+  add(hb, 'helmet_nose', [hx + hw / 2 - 0.5, hy + 2, hz - 0.85], [1, 3.6, 0.6], null, null, gold);
+  add(hb, 'helmet_crest', [hx + hw / 2 - 0.75, top + 0.55, hz], [1.5, 1, hd], null, null, gold);
+  // плюмаж: три плоскости веером, бирюза скалка со светящимися кончиками
+  const PL = { a: P.glow2, b: P.teal4, c: P.teal3, d: P.teal2 }, pw = FEATHER[0].length, ph = FEATHER.length;
+  for (const [name, rz] of [['plume', 0], ['plume_l', 22.5], ['plume_r', -22.5]]) {
+    editor.addCube({ name, bone: hb, from: [hx + hw / 2, top + 1.2, hz + 0.5], size: [0, ph, pw], ...(rz ? { rotation: [0, 0, rz], origin: [hx + hw / 2, top + 1.2, hz + 3] } : {}) });
+    drawPlane(editor, name, FEATHER, PL);
+  }
+  // золотые наплечники и воротник
+  for (const [side, arm] of [['right', 'right_arm'], ['left', 'left_arm']]) {
+    const a = c(arm), [ax, ay, az] = a.from, [aw, ah, ad] = a.size;
+    add(boneOf(editor, arm), `pauldron_${side}`, [ax - 1, ay + ah - 2.5, az - 1.25], [aw + 2, 3.5, ad + 2.5], null, null, gold);
+  }
+  add(bb, 'collar', [bx - 0.5, by + bh - 1.5, bz - 0.5], [bw + 1, 2.2, bd + 1], null, null, gold);
+  // плащ: от плеч вниз, низ отведён назад; бирюза скалка с золотой каймой и рваным краем
+  const cape = add(bb, 'cape', [bx - 0.5, by - 6, bz + bd + 0.2], [bw + 1, bh + 6, 0.6], [-22.5, 0, 0], [0, by + bh, bz + bd + 0.5]);
+  paint(cape, (face, x, y, f) => {
+    if (face !== 'north' && face !== 'south') return face === 'up' ? GOLD[2] : CAPE[1];
+    const rag = [2, 4, 1, 3, 5, 2, 4, 1, 3], cut = rag[x % rag.length];
+    if (y >= f.h - cut + 1) return null;                                            // рваный низ
+    if (x === 0 || x === f.w - 1 || y >= f.h - cut) return pick(GOLD.slice(2, 4), f, x, y); // золотая кайма
+    const n = noise(f.x + x, f.y + y, 2.4, seed); return n > 0.72 ? (hash(f.x + x, f.y + y, seed) < 0.3 ? P.glow1 : P.teal3) : pick(CAPE, f, x, y, 2);
+  });
+  // знамя в правой руке: древко сквозь кисть, перекладина, костяной наконечник, полотнище с эмблемой
+  const ra = c('right_arm'), rb = boneOf(editor, 'right_arm'), [rx, ry, rz] = ra.from, cx = rx + ra.size[0] / 2, cz = rz + ra.size[2] / 2 - 2.5;
+  add(rb, 'banner_pole', [cx - 0.5, ry - 8, cz - 0.5], [1, 42, 1], null, null, (face, x, y) => (y % 5 === 0 ? '#3e2a17' : '#5c3e22'));
+  add(rb, 'banner_bar', [cx - 0.5, ry + 31, cz - 0.5], [9, 1, 1], null, null, gold);
+  add(rb, 'banner_tip', [cx - 0.75, ry + 34, cz - 0.75], [1.5, 3.5, 1.5], null, null, (face, x, y, f) => grad(0.04 + (y / f.h) * 0.3, STOPS_NO_GREY, 6));
+  const flag = add(rb, 'banner', [cx + 0.6, ry + 15, cz], [8, 16, 0]);
+  const EMBLEM = ['..a..', '.aGa.', 'aGGGa', '.aGa.', '..a..', '..b..', '.b.b.'];
+  paint(flag, (face, x, y, f) => {
+    if (face !== 'north' && face !== 'south') return null;
+    if (y >= f.h - 2 && (x + y) % 3 === 0) return null;                               // зубцы снизу
+    if (x === 0 || x === f.w - 1 || y === 0) return pick(GOLD.slice(2, 4), f, x, y);
+    const ex = x - Math.floor((f.w - 5) / 2), ey = y - 4, ch = EMBLEM[ey]?.[face === 'north' ? ex : 4 - ex];
+    if (ch === 'G') return P.glow2; if (ch === 'a') return P.glow1; if (ch === 'b') return P.teal4;
+    return pick(CAPE, f, x, y, 3);
+  });
+  return GENERAL_KIT;
+}

@@ -2093,7 +2093,7 @@ export function addGeneralKit(editor, o = {}) {
  *         'vindicator' — шлем с рогами и гребнем скалка, большие двухъярусные наплечники, нагрудник с эмблемой, табард, длинный плащ;
  *         'evoker'     — митра с камнем, нимб за головой, епитрахиль, плащ до пола с эмблемой.
  */
-export const ILLAGER_GENERAL_KIT = ['collar', 'pauldron_r', 'pauldron_l', 'pauldron_r2', 'pauldron_l2', 'pauldron_r3', 'pauldron_l3', 'cape',
+export const ILLAGER_GENERAL_KIT = ['collar', 'capelet', 'stole', 'mitre_tip', 'pauldron_r', 'pauldron_l', 'pauldron_r2', 'pauldron_l2', 'pauldron_r3', 'pauldron_l3', 'cape',
   'hat_feather2', 'hat_feather3', 'helmet_crest_l', 'helmet_crest_r',
   'hat_brim', 'hat_crown', 'hat_band', 'hat_feather',
   'helmet_top', 'helmet_left', 'helmet_right', 'helmet_back', 'helmet_rim', 'helmet_nose', 'horn_r', 'horn_l', 'helmet_crest', 'breastplate', 'tabard',
@@ -2137,12 +2137,12 @@ export function addIllagerGeneralKit(editor, o = {}) {
   const front = robe ? robe.from[2] : bz, backZ = robe ? robe.from[2] + robe.size[2] : bz + bd;
 
   // золотой воротник и наплечники — у всех
-  add(bb, 'collar', [bx - 0.5, by + bh - 1.5, front - 0.5], [bw + 1, 2.2, backZ - front + 1], gold);
+  if (rank !== 'evoker') add(bb, 'collar', [bx - 0.5, by + bh - 1.5, front - 0.5], [bw + 1, 2.2, backZ - front + 1], gold);
   const big = rank === 'vindicator';
   // наплечники из ступенчатых пластин: каждая ниже, шире и чуть дальше от плеча — получается объём, как у брони.
   // Верх первой пластины на полпикселя выше плеча: иначе верх руки совпадает с ним и мерцает.
   const lames = big ? [gold, gold, plate] : [gold, gold];
-  for (const s of ['r', 'l']) lames.forEach((fn, i) => {
+  if (rank !== 'evoker') for (const s of ['r', 'l']) lames.forEach((fn, i) => {
     const w = 4.6 + i * 0.5, x0 = s === 'r' ? bx + 0.4 - w : bx + bw - 0.4, d = bd + 2.2 + i * 0.5;
     add(bb, `pauldron_${s}${i ? i + 1 : ''}`, [x0, by + bh + 0.5 - i * 1.3 - 1.8, bz + bd / 2 - d / 2], [w, 1.8, d], i === 0 ? fn : metal(i === 2 ? STEEL : GOLD, 6));
   });
@@ -2212,37 +2212,143 @@ export function addIllagerGeneralKit(editor, o = {}) {
   }
 
   if (rank === 'evoker') {
-    // митра с камнем, нимб за головой, золотая епитрахиль поверх мантии
-    // митра: ткань скалка, золото только по переднему и заднему краю и поясом внизу
-    // митра — металл, а не ткань: золотая рама с объёмом, внутри тёмная стальная эмаль со светящейся руной
-    // (ткань скалка сливалась с плотью головы)
+    // жрец: ступенчатая металлическая митра с камнем, нимб за головой, накидка на плечи с золотым подолом,
+    // широкая епитрахиль с колонкой рун. Вместо тяжёлых наплечников — накидка (они смотрелись грубо на мантии).
     const RUNE = ['.a.', 'aGa', '.a.', '.a.'];
-    const mitre = (band) => (face, x, y, f) => {
+    const mitre = (band, rune) => (face, x, y, f) => {
       if (face === 'up' || face === 'down') return gold(face, x, y, f);
       if (x < 1 || x >= f.w - 1 || y < 1 || (band && y >= f.h - U)) return gold(face, Math.min(x, 1), y, f);
-      const ex = x - Math.floor(f.w / 2 - 1.5), ey = y - 1, ch = face === 'north' || face === 'south' ? RUNE[ey]?.[ex] : null;
+      const ex = x - Math.floor(f.w / 2 - 1.5), ey = y - 1, ch = rune && (face === 'north' || face === 'south') ? RUNE[ey]?.[ex] : null;
       if (ch === 'G') return P.glow2; if (ch === 'a') return P.glow1;
       const side = face === 'east' || face === 'west' ? 1 : 0;
       return y === 1 ? STEEL[0] : STEEL[Math.max(0, (hash(f.x + (x >> 1), f.y + (y >> 1), seed + 3) < 0.3 ? 2 : 1) - side)];
     };
-    add(hb, 'mitre_low', [hx + 0.5, top, hz + 0.5], [hw - 1, 4, hd - 1], mitre(true));
-    add(hb, 'mitre_high', [hx + 2, top + 4, hz + 2], [hw - 4, 2.5, hd - 4], mitre(false));
-    add(hb, 'mitre_gem', [hx + hw / 2 - 1, top + 1, hz + 0.25], [2, 2, 0.4], (face, x, y) => (x === 1 && y === 1 ? P.glow3 : P.glow2));
-    const R = hw / 2 + 3;
-    add(hb, 'halo', [hx + hw / 2 - R, hy + 5 - R + 2, hz + hd + 0.8], [2 * R, 2 * R, 0], (face, x, y, f) => {
+    add(hb, 'mitre_low', [hx + 0.5, top, hz + 0.5], [hw - 1, 3, hd - 1], mitre(true, false));
+    add(hb, 'mitre_high', [hx + 1.5, top + 3, hz + 1.5], [hw - 3, 3, hd - 3], mitre(false, true));
+    add(hb, 'mitre_tip', [hx + 2.75, top + 6, hz + 2.75], [hw - 5.5, 1.5, hd - 5.5], gold);
+    add(hb, 'mitre_gem', [hx + hw / 2 - 1, top + 0.4, hz + 0.25], [2, 2, 0.4], (face, x, y) => (x === 1 && y === 1 ? P.glow3 : P.glow2));
+    // нимб: толстое золотое кольцо с бликом снаружи и тенью внутри, на нём восемь светящихся узлов
+    const R = hw / 2 + 2.5;
+    add(hb, 'halo', [hx + hw / 2 - R, hy + hh / 2 + 1 - R, hz + hd + 0.8], [2 * R, 2 * R, 0], (face, x, y, f) => {
       if (face !== 'north' && face !== 'south') return null;
       const dx = (x + 0.5) / U - R, dy = (y + 0.5) / U - R, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-      if (d > R - 1.6 && d < R - 0.4) return d > R - 0.9 ? GOLD[3] : GOLD[1];
-      const ray = Math.abs(Math.sin(a * 6)) > 0.93; if (ray && d > R - 0.4 && d < R) return P.glow2;
-      if (ray && d > R - 3.2 && d < R - 1.6) return P.glow1;
+      if (d > R - 2.2 && d < R - 0.2) {
+        const node = Math.abs(((a / (Math.PI / 4)) % 1 + 1) % 1 - 0.5) > 0.42;
+        if (node && d > R - 1.7 && d < R - 0.7) return d > R - 1.2 ? P.glow3 : P.glow2;
+        return d > R - 0.7 ? GOLD[4] : d > R - 1.5 ? GOLD[3] : GOLD[1];
+      }
       return null;
     });
-    const rb = robe.from[1], rt = by + bh - 1.5;
-    for (const [s, sx] of [['r', bx + 1.1], ['l', bx + bw - 2.6]]) add(bb, `stole_${s}`, [sx, rb + 0.5, front - 0.3], [1.5, rt - rb - 0.5, 0.3], (face, x, y, f) => {
+    // накидка на плечи: ткань скалка со складками, золотой подол фестонами, светящаяся застёжка спереди
+    const cap = add(bb, 'capelet', [bx - 4.4, by + bh - 4.6, front - 0.4], [bw + 8.8, 5.2, backZ - front + 0.8], (face, x, y, f) => {
+      if (face === 'down') return null;
+      if (face === 'up') return Math.abs(x - f.w / 2) < 4 && Math.abs(y - f.h / 2) < 3 ? FELT[0] : x < 1 || y < 1 || x >= f.w - 1 || y >= f.h - 1 ? GOLD[2] : pick([CAPE[2], CAPE[3], P.teal2], f, x, y);
+      if (face === 'north' && Math.abs(x - (f.w - 1) / 2) < 1.5 && y >= 1 && y <= 4) return y === 1 || y === 4 ? GOLD[3] : P.glow2;
+      const hem = y >= f.h - 3 + (((x >> 1) % 3) === 1 ? 1 : 0);
+      if (hem) return y === f.h - 1 ? GOLD[1] : GOLD[3];
+      if (y === 0) return GOLD[2];
+      const fold = (x >> 1) % 4; if (fold === 0) return CAPE[0]; if (fold === 1) return CAPE[3];
+      return cloth(CAPE)(face, x, y, f);
+    });
+    void cap;
+    // епитрахиль: широкая полоса по центру мантии, золотая кайма, колонка рун, бахрома внизу
+    const rb = robe.from[1], st = by + bh - 4.6;
+    add(bb, 'stole', [-1.75, rb + 0.3, front - 0.35], [3.5, st - rb - 0.1, 0.3], (face, x, y, f) => {
       if (face !== 'north') return GOLD[1];
-      if (y % (5 * U) < U) return P.glow2;
-      return x < U / 2 || x >= f.w - U / 2 ? GOLD[1] : pick(GOLD.slice(2, 4), f, x, y, 5);
+      if (y >= f.h - 3) return (x & 1) ? (y === f.h - 1 ? null : GOLD[2]) : GOLD[3];  // бахрома
+      if (x < 1 || x >= f.w - 1) return x < 1 ? GOLD[3] : GOLD[1];
+      const ry = y % 10, rx = x - Math.floor(f.w / 2 - 1.5), ch = RUNE[ry - 3]?.[rx];
+      if (ch === 'G') return P.glow2; if (ch === 'a') return P.glow1;
+      if (ry === 0) return GOLD[2];
+      return pick([STEEL[0], STEEL[1], CAPE[0]], f, x, y, 6);
     });
   }
   return ILLAGER_GENERAL_KIT;
+}
+
+/* ---------- разоритель в стиле скелета-генерала: боевой зверь армии ---------- */
+/**
+ * Стальной налобник с золотой каймой и эмблемой, золотые наконечники рогов, плюмаж скалка веером, стальные пластины
+ * на шее, попона с золотым подолом и большой эмблемой, знамя армии на спине, поножи на ногах.
+ * Всё в существующих костях (h_head, horn_*, body, *_leg), плотность текстуры 2, как у модели плагина.
+ */
+export const RAVAGER_GENERAL_KIT = ['chamfron', 'head_plate', 'horn_cap_r', 'horn_cap_l', 'plume', 'plume_l', 'plume_r',
+  'crinet_1', 'crinet_2', 'crinet_3', 'caparison', 'banner_pole', 'banner_bar', 'banner_tip', 'banner',
+  'greave_rf', 'greave_lf', 'greave_rb', 'greave_lb'];
+export function addRavagerGeneralKit(editor, o = {}) {
+  const seed = o.seed ?? 171, U = 2;
+  dropOld(editor, RAVAGER_GENERAL_KIT);
+  const pick = (list, f, x, y, k = 0) => list[Math.floor(hash(f.x + (x >> 1), f.y + (y >> 1), seed + k) * list.length)];
+  const paint = (name, fn) => { const k = cubeByName(editor, name); for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const v = fn(face, x, y, f); if (v !== undefined) editor.setPixel(f.x + x, f.y + y, v); } };
+  const add = (bone, name, from, size, fn, rot, origin) => { editor.addCube({ name, bone, from, size, uvScale: U, ...(rot ? { rotation: rot, origin } : {}) }); if (fn) paint(name, fn); return name; };
+  const metal = (R, rivet = 0) => (face, x, y, f) => {
+    const top = R.length - 1;
+    if (face === 'down') return R[0];
+    if (face === 'up') return x === 0 || y === 0 || x === f.w - 1 || y === f.h - 1 ? R[top - 1] : hash(f.x + (x >> 1), f.y + (y >> 1), seed) < 0.25 ? R[top - 1] : R[top];
+    if (y === 0) return R[top];
+    if (y === f.h - 1) return R[0];
+    if (rivet && y === 2 && x % rivet === rivet >> 1) return R[0];
+    if (rivet && y === 1 && x % rivet === rivet >> 1) return R[top];
+    const side = face === 'east' || face === 'west' ? 1 : 0;
+    let i = Math.round(1 + (top - 2) * (1 - y / (f.h - 1))) - side;
+    if (hash(f.x + (x >> 1), f.y + (y >> 1), seed + 7) < 0.15) i -= 1;
+    return R[Math.max(1, Math.min(top - 1, i))];
+  };
+  const gold = metal(GOLD), steel = metal(STEEL, 6);
+  const trimmed = (inner) => (face, x, y, f) => (face === 'up' || face === 'down' ? inner(face, x, y, f) : x < 1 || x >= f.w - 1 || y < 1 || y >= f.h - 1 ? gold(face, x, y, f) : inner(face, x, y, f));
+  const cloth = (face, x, y, f) => { const n = noise(f.x + x, f.y + y, 3.2, seed); return n > 0.74 ? (hash(f.x + x, f.y + y, seed) < 0.3 ? P.glow1 : P.teal3) : pick(CAPE, f, x, y, 2); };
+  const emblem = (x, y, cx, cy, k) => EMB_PAL[EMB[Math.floor((y - cy) / k)]?.[Math.floor((x - cx) / k)]];
+
+  // налобник и пластина на темени
+  // налобник — полоса по центру морды, как у боевого коня: глаза по бокам остаются открытыми; низ сужается
+  add('h_head', 'chamfron', [-3.5, 19, -26.1], [7, 16, 0.8], (face, x, y, f) => {
+    if (face === 'north') {
+      const taper = Math.max(0, y - (f.h - 8)) >> 1; if (x < taper || x >= f.w - taper) return null;
+      if (x <= taper || x >= f.w - 1 - taper) return GOLD[3];
+      const e = emblem(x, y, Math.floor(f.w / 2) - 5, 6, U); if (e) return e;
+      if (Math.abs(x - (f.w - 1) / 2) < 1) return STEEL[4];
+    }
+    return trimmed(steel)(face, x, y, f);
+  });
+  add('h_head', 'head_plate', [-7, 35, -25], [14, 0.8, 13], (face, x, y, f) => (face === 'up' ? (x < 1 || x >= f.w - 1 || y < 1 || y >= f.h - 1 ? GOLD[3] : Math.abs(x - (f.w - 1) / 2) < 1 ? STEEL[4] : steel(face, x, y, f)) : gold(face, x, y, f)));
+  // золотые наконечники рогов
+  add('horn_right', 'horn_cap_r', [7.7, 39.5, -21.8], [2.6, 3.8, 4.6], gold);
+  add('horn_left', 'horn_cap_l', [-10.3, 39.5, -21.8], [2.6, 3.8, 4.6], gold);
+  // плюмаж скалка веером из трёх плоскостей, как у генерала, только крупнее
+  const PL = { a: P.glow2, b: P.teal4, c: P.teal3, d: P.teal2 }, pw = FEATHER[0].length, ph = FEATHER.length, K = 1.6, kk = U * K;
+  for (const [name, rz] of [['plume', 0], ['plume_l', 22.5], ['plume_r', -22.5]]) {
+    add('h_head', name, [0, 35.6, -23], [0, ph * K, pw * K], null, rz ? [0, 0, rz] : null, [0, 35.6, -18]);
+    paint(name, (face, x, y) => { const ch = FEATHER[Math.floor(y / kk)]?.[face === 'east' ? Math.floor(x / kk) : pw - 1 - Math.floor(x / kk)]; return PL[ch] || null; });
+  }
+  // стальные пластины на шее: каждая следующая выше и шире, как чешуя
+  for (let i = 0; i < 3; i++) add('h_head', `crinet_${i + 1}`, [-5.6 - i * 0.3, 32 - 0.6 + i * 0.4, -12.2 + i * 5.6], [11.2 + i * 0.6, 1.4, 6.4], i === 1 ? gold : steel);
+  // попона между ногами: складки, большая эмблема на боках, золотой подол фестонами, верх — седло с каймой
+  add('body', 'caparison', [-7.8, 14, -0.5], [15.6, 22.6, 14], (face, x, y, f) => {
+    if (face === 'down') return CAPE[0];
+    if (face === 'up') return x < 2 || y < 2 || x >= f.w - 2 || y >= f.h - 2 ? GOLD[3] : pick([CAPE[2], CAPE[3], P.teal2], f, x, y);
+    if (y >= f.h - 4 + (((x >> 1) % 3) === 1 ? 2 : 0)) return y >= f.h - 1 ? GOLD[1] : GOLD[3];
+    if (y < 2) return GOLD[2];
+    if (face === 'east' || face === 'west') { const e = emblem(x, y, Math.floor(f.w / 2) - 10, 8, 4); if (e) return e; }
+    const fold = (x >> 1) % 5; if (fold === 0) return CAPE[0]; if (fold === 1) return CAPE[3];
+    return cloth(face, x, y, f);
+  });
+  // знамя армии на спине: древко, перекладина, костяной наконечник, полотнище с эмблемой
+  const px = -1.5, pz = 17;
+  add('body', 'banner_pole', [px - 0.5, 28, pz - 0.5], [1, 38, 1], (face, x, y) => ((y >> 1) % 5 === 0 ? '#3e2a17' : '#5c3e22'));
+  add('body', 'banner_bar', [px - 0.5, 62, pz - 0.5], [10, 1, 1], gold);
+  add('body', 'banner_tip', [px - 0.75, 66, pz - 0.75], [1.5, 3.5, 1.5], (face, x, y, f) => grad(0.04 + (y / f.h) * 0.3, STOPS_NO_GREY, 6));
+  add('body', 'banner', [px + 0.6, 44, pz], [9, 18, 0], (face, x, y, f) => {
+    if (face !== 'north' && face !== 'south') return null;
+    if (y >= f.h - 4 && ((x >> 1) + (y >> 1)) % 3 === 0) return null;
+    if (x < U || x >= f.w - U || y < U) return pick(GOLD.slice(2, 4), f, x, y);
+    const e = emblem(face === 'north' ? x : f.w - 1 - x, y, Math.floor(f.w / 2) - 5, 10, U); if (e) return e;
+    const fold = (x >> 1) % 4; if (fold === 0) return CAPE[0];
+    return pick(CAPE, f, x, y, 3);
+  });
+  // поножи: стальной обруч с золотыми кантами на середине каждой ноги
+  for (const [leg, name] of [['left_front_leg', 'greave_rf'], ['right_front_leg', 'greave_lf'], ['left_hind_leg', 'greave_rb'], ['right_hind_leg', 'greave_lb']]) {
+    const c = cubeByName(editor, leg), b = boneOf(editor, leg);
+    add(b, name, [c.from[0] - 0.4, 15, c.from[2] - 0.4], [c.size[0] + 0.8, 4, c.size[2] + 0.8], (face, x, y, f) => (face === 'up' || face === 'down' ? GOLD[2] : y < 2 || y >= f.h - 2 ? gold(face, x, y < 2 ? y : f.h - 1 - (f.h - 1 - y), f) : steel(face, x, y, f)));
+  }
+  return RAVAGER_GENERAL_KIT;
 }

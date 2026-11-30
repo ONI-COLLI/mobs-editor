@@ -49,8 +49,10 @@ export function soundPanel() {
   bus.on('anim', () => {
     const doc = app.docs.mob, a = app.anim.on && app.anim.playing ? doc.anim : null, key = a ? a.id : null;
     if (key && key !== lastAnim && auto.checked && app.tab === 'mob') {
-      const id = mobId(), rule = EVENT_OF.find(([re]) => re.test(a.name));
-      if (id && rule && index.mobs[id].sounds[rule[1]]) play(index.mobs[id].sounds[rule[1]]);
+      // свой звук у анимации с тем же именем (aim, charge, smash…), иначе общий по типу (атака, урон, смерть, фон)
+      const id = mobId(), snd = id && index.mobs[id].sounds, rule = EVENT_OF.find(([re]) => re.test(a.name));
+      const ev = snd && (snd[a.name] ? a.name : rule && rule[1]);
+      if (ev && snd[ev]) play(snd[ev]);
     }
     lastAnim = key;
   });

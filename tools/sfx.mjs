@@ -82,10 +82,6 @@ export const RECIPES = {
   sculk_enderman: sculkMob({ f: 60, rate: 9, click: 5, add: { ambient: [['whine', { f0: 320, f1: 260, vib: 6, gain: 0.3 }]], hurt: [['whine', { f0: 800, f1: 320, vib: 9, gain: 0.35 }]], death: [['whine', { f0: 600, f1: 120, vib: 5, gain: 0.3 }]], attack: [['whine', { f0: 220, f1: 900, vib: 18, gain: 0.3 }]] }, noise: { attack: { color: 'pink', gain: 0.35, hp: 400, lp: 4000 } } }),
   sculk_conduit_spider: sculkMob({ f: 160, rate: 40, click: 18, cg: 0.6, g: 0.3, crush: 0.3, noise: { ambient: { color: 'white', gain: 0.12, hp: 3000, lp: 7000 } }, set: { ambient: { d: 1.2 }, death: { d: 1.6 } } }),
   sculk_piglin_brute: sculkMob({ f: 95, rate: 12, click: 5, crush: 0.3, noise: { ambient: { color: 'pink', gain: 0.3, lp: 1400 } }, add: { attack: [['thump', { f: 60, at: 0.12, gain: 0.8 }]] } }),
-  sculk_pillager: sculkMob({ f: 125, rate: 8, click: 5, lp: 1800, g: 0.5 }),
-  sculk_vindicator: sculkMob({ f: 108, rate: 9, click: 5, lp: 1700, crush: 0.35, add: { attack: [['thump', { f: 70, at: 0.15, gain: 0.7 }]] } }),
-  sculk_evoker: sculkMob({ f: 135, rate: 7, click: 4, lp: 2000, add: { ambient: [['whine', { f0: 700, f1: 760, vib: 5, gain: 0.12 }]], attack: [['whine', { f0: 400, f1: 1600, vib: 8, gain: 0.3 }], ['whine', { f0: 600, f1: 2000, vib: 10, gain: 0.2 }]] }, set: { attack: { d: 1.1 } } }),
-  sculk_ravager: sculkMob({ f: 48, rate: 11, click: 4, lp: 1500, crush: 0.3, g: 0.7, add: { attack: [['thump', { f: 38, at: 0.2, gain: 1 }]], hurt: [['thump', { f: 40, gain: 0.6 }]] }, set: { death: { d: 3 }, ambient: { d: 2.2 } } }),
   sculk_vex: sculkMob({ f: 230, rate: 36, click: 10, g: 0.25, lp: 5000, add: { ambient: [['whine', { f0: 1400, f1: 1600, vib: 22, gain: 0.25 }]], hurt: [['whine', { f0: 2200, f1: 1200, vib: 25, gain: 0.3 }]], death: [['whine', { f0: 1800, f1: 400, vib: 20, gain: 0.3 }]], attack: [['whine', { f0: 900, f1: 2600, vib: 30, gain: 0.3 }]] }, set: { ambient: { d: 1.1 }, death: { d: 1.6 } } }),
   // генерал: голос ниже и медленнее скелета, костяной треск; в покое — гул боевого рога, атака — удар древком о землю с эхом
   sculk_skeleton_general: sculkMob({ f: 88, rate: 22, click: 12, cg: 0.5, g: 0.45, crush: 0.3, lp: 2200, add: { ambient: [['clicks', { rate: 9, gain: 0.4, decay: 110 }], ['whine', { f0: 180, f1: 175, vib: 3, gain: 0.18 }]], hurt: [['clicks', { rate: 24, gain: 0.55, decay: 120 }], ['thump', { f: 55, gain: 0.5 }]], death: [['clicks', { rate: 18, gain: 0.5, decay: 90 }], ['thump', { f: 42, at: 1.2, gain: 0.8 }]], attack: [['whine', { f0: 160, f1: 700, vib: 8, gain: 0.22 }], ['thump', { f: 40, at: 0.55, gain: 1 }], ['clicks', { rate: 30, gain: 0.45, decay: 130 }]] }, set: { attack: { d: 1.1 }, death: { d: 2 } } }),
@@ -98,7 +94,18 @@ export const RECIPES = {
 };
 /** Подписи для редактора. */
 export const NAMES = { sculk_zombie: 'Зомби', sculk_bombardier: 'Бомбардир', sculk_trapper: 'Ловец', sculk_resonator: 'Резонатор', sculk_alchemist: 'Алхимик', sculk_skeleton: 'Скелет', sculk_creeper_ears: 'Крипер', sculk_enderman: 'Эндермен', sculk_conduit_spider: 'Паук-проводник', sculk_piglin_brute: 'Пиглин-громила', sculk_pillager: 'Разбойник', sculk_vindicator: 'Поборник', sculk_evoker: 'Вызыватель', sculk_ravager: 'Разоритель', sculk_vex: 'Вредина', sculk_warden_sentinel: 'Страж', sculk_skeleton_general: 'Скелет-генерал' };
-export const EVENTS = { ambient: 'Фон', hurt: 'Получает урон', death: 'Смерть', attack: 'Атака' };
+// разбойник, поборник, вызыватель и разоритель — из настоящих записей, см. tools/sfx_rec.mjs
+export const EVENTS = { ambient: 'Фон', hurt: 'Получает урон', death: 'Смерть', attack: 'Атака', aim: 'Прицел', fire: 'Выстрел', charge: 'Замах / разгон',
+  dash: 'Рывок', recover: 'Передышка', smash: 'Крушение', cast: 'Заклинание', summon: 'Призыв', blink: 'Телепорт' };
+/** index.json — список для редактора по папкам sounds/<моб>/<событие>.ogg (и синтез, и записи из sfx_rec.mjs). */
+export function writeIndex(out) {
+  const index = { events: EVENTS, mobs: {} }, order = Object.keys(EVENTS);
+  for (const id of fs.readdirSync(out).filter((d) => fs.statSync(path.join(out, d)).isDirectory()).sort()) {
+    const evs = fs.readdirSync(path.join(out, id)).filter((f) => f.endsWith('.ogg')).map((f) => f.slice(0, -4)).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    if (evs.length) index.mobs[id] = { name: NAMES[id] || id, sounds: Object.fromEntries(evs.map((ev) => [ev, `${id}/${ev}.ogg`])) };
+  }
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1));
+}
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('sfx.mjs')) {
   const args = process.argv.slice(2), oi = args.indexOf('--out'), out = oi >= 0 ? args[oi + 1] : 'sounds';
@@ -108,10 +115,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
     if (!RECIPES[mob]) throw new Error(`Нет рецепта для «${mob}». Есть: ${Object.keys(RECIPES).join(', ')}`);
     for (const [ev, r] of Object.entries(RECIPES[mob])) { const f = path.join(out, mob, ev + '.ogg'); render(r, f); list.push(f); console.log('записано:', f); }
   }
-  // index.json — список для редактора: { events, mobs: { id: { name, sounds: { событие: 'id/событие.ogg' } } } }
-  const index = { events: EVENTS, mobs: {} };
-  for (const id of Object.keys(RECIPES)) if (fs.existsSync(path.join(out, id))) index.mobs[id] = { name: NAMES[id] || id, sounds: Object.fromEntries(Object.keys(RECIPES[id]).filter((ev) => fs.existsSync(path.join(out, id, ev + '.ogg'))).map((ev) => [ev, `${id}/${ev}.ogg`])) };
-  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1));
+  writeIndex(out); // index.json — { events, mobs: { id: { name, sounds: { событие: 'id/событие.ogg' } } } }
   if (args.includes('--preview')) { // все звуки подряд с паузой 0.6 с
     const pv = path.join(out, 'preview.ogg'), ins = list.flatMap((f) => ['-i', f]);
     const chain = list.map((_, i) => `[${i}:a]apad=pad_dur=0.6[a${i}]`).join(';') + ';' + list.map((_, i) => `[a${i}]`).join('') + `concat=n=${list.length}:v=0:a=1`;

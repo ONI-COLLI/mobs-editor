@@ -1,16 +1,23 @@
 // Окно «Библиотека»: каталог папок со скинами и моделями. Файлы лежат на диске в папке library/ проекта
 // (тот же формат, что «Сохранить проект»), поэтому с ними может работать и агент: node tools/agent.mjs library/…
 import { app, bus, store } from './state.js';
-import { h, toast } from './util.js';
+import { h, toast, download, pickFile, readText } from './util.js';
 import { icon } from './icons.js';
 import { apiURL, isStatic, libTree } from './libapi.js';
+import { deviceCall } from './devicelib.js';
 import { docHash } from './treepanel.js';
 
 const base = (name) => name.replace(/\.(mob|skin)\.json$|\.json$/i, '');
 const cleanFile = (s) => s.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/^\.+/, '').slice(0, 80);
 
+// Нет сервера (опубликованный сайт, телефон без компьютера) — библиотека хранится в самом браузере устройства.
+let device = null;
 async function call(op, params = {}, opts = {}) {
-  const res = await fetch(apiURL(op, params), { ...opts, headers: { 'x-mobs-editor': '1', ...(opts.headers || {}) } });
+  if (device) return deviceCall(op, params, opts);
+  let res;
+  try { res = await fetch(apiURL(op, params), { ...opts, headers: { 'x-mobs-editor': '1', ...(opts.headers || {}) } }); } catch { device = true; return deviceCall(op, params, opts); }
+  if (device === null && !(res.headers.get('content-type') || '').includes('json')) { device = true; return deviceCall(op, params, opts); }
+  device = false;
   const text = await res.text();
   let data; try { data = JSON.parse(text); } catch { throw Object.assign(new Error('Библиотека недоступна'), { offline: true }); }
   if (!res.ok) throw Object.assign(new Error(data.error || 'Ошибка библиотеки'), { status: res.status });
@@ -27,25 +34,29 @@ export function libraryFilesPanel(host) {
   async function refresh() {
     try { data = await call('list', { path: cwd }); } catch (e) {
       if (e.status === 404 && cwd) { cwd = ''; return refresh(); }
+      if (device) { data = null; crumbs.replaceChildren('Библиотека'); grid.replaceChildren(h('div', { class: 'hint' }, 'Память браузера недоступна: ' + e.message)); return; }
       data = null; crumbs.replaceChildren('Библиотека');
       grid.replaceChildren(h('div', { class: 'hint' }, e.offline ? (await libTree().then(() => isStatic(), () => false) ? 'На опубликованном сайте библиотека только для просмотра — она на вкладке «Проекты» справа. Свою работу сохраняйте через «Файл → Сохранить проект»; сохранение в библиотеку работает в локальной версии редактора.' : 'Библиотека работает, когда редактор запущен командой npm run dev: файлы хранятся в папке library рядом с редактором.') : e.message));
       return;
     }
     store.set('lib.cwd', cwd);
     const parts = cwd ? cwd.split('/') : [];
-    crumbs.replaceChildren(cwd ? h('a', { title: 'На уровень выше', onclick: () => go(parts.slice(0, -1).join('/')) }, icon('up', 13), ' ') : null, h('a', { onclick: () => go('') }, icon('library', 13), ' Библиотека'), ...parts.flatMap((p, i) => [' / ', h('a', { onclick: () => go(parts.slice(0, i + 1).join('/')) }, p)]));
+    crumbs.replaceChildren(cwd ? h('a', { title: 'На уровень выше', onclick: () => go(parts.slice(0, -1).join('/')) }, icon('up', 13), ' ') : '', h('a', { onclick: () => go('') }, icon('library', 13), device ? ' На этом устройстве' : ' Библиотека'), ...parts.flatMap((p, i) => [' / ', h('a', { onclick: () => go(parts.slice(0, i + 1).join('/')) }, p)]));
     const items = [];
     for (const f of data.folders) items.push(card('folder', f.name, f.count ? `${f.count} шт.` : 'пусто', () => go(join(cwd, f.name)), f.name, true));
     for (const f of data.files) items.push(card(f.thumb || (f.kind === 'skin' ? 'skin' : f.kind === 'broken' ? 'warn' : 'mob'), base(f.name), f.kind === 'skin' ? 'скин' : f.kind === 'broken' ? 'повреждён' : 'моб', () => openFile(f), f.name, false, f.kind));
     grid.replaceChildren(...(items.length ? items : [h('div', { class: 'hint' }, 'Папка пуста. Нажмите «Сохранить сюда», чтобы положить в неё текущий скин или моба.')]));
     const lp = libPath();
-    status.textContent = lp ? `Открыт из библиотеки: ${lp}` : `На диске: library/${cwd}`;
+    status.textContent = device
+      ? 'Хранится в памяти этого браузера на этом устройстве (без компьютера). Чтобы перенести на ПК или в другой браузер — «Скачать» у файла, на ПК положите его в library/.' + (lp ? ` Открыт: ${lp}` : '')
+      : lp ? `Открыт из библиотеки: ${lp}` : `На диске: library/${cwd}`;
   }
   const go = (p) => { cwd = p; refresh(); };
 
   function card(pic0, name, sub, onclick, realName, isFolder, kind) {
     const pic = pic0.startsWith('data:') ? h('img', { src: pic0, alt: '' }) : h('div', { class: 'lib-ico' }, icon(pic0, 36));
     const tools = realName ? h('div', { class: 'lib-tools' },
+      isFolder ? null : h('button', { title: 'Скачать файл', onclick: (ev) => { ev.stopPropagation(); downloadFile(realName); } }, icon('export', 12)),
       h('button', { title: 'Переименовать', onclick: (ev) => { ev.stopPropagation(); rename(realName, isFolder); } }, icon('edit', 12)),
       h('button', { title: 'Удалить (в корзину library/.trash)', onclick: (ev) => { ev.stopPropagation(); remove(realName, isFolder); } }, icon('trash', 12))) : null;
     return h('div', { class: 'lib-item' + (kind ? ' ' + kind : ''), title: realName || name, onclick }, pic, h('div', { class: 'lib-name' }, name), h('small', null, sub), tools);
@@ -83,6 +94,15 @@ export function libraryFilesPanel(host) {
     if (!confirm(`Перезаписать «${lp}» текущим ${app.tab === 'skin' ? 'скином' : 'мобом'}?`)) return;
     await write(lp, true); toast('Сохранено: ' + lp); refresh();
   });
+  const downloadFile = guard(async (name) => { const o = await call('file', { path: join(cwd, name) }); download(name, JSON.stringify(o), 'application/json'); });
+  const importFile = guard(async () => {
+    const f = await pickFile('.json,application/json'); if (!f) return;
+    const o = JSON.parse(await readText(f)); if (!o || !o.children || !o.W) throw new Error('Это не проект редактора');
+    const name = cleanFile(f.name).replace(/\.json$/i, '').replace(/\.(mob|skin)$/i, '') || o.name || 'model';
+    const path = join(cwd, `${name}.${o.kind === 'skin' ? 'skin' : 'mob'}.json`);
+    try { await call('file', { path }, { method: 'PUT', body: JSON.stringify(o) }); } catch (e) { if (e.status !== 409 || !confirm(`«${name}» уже есть в этой папке. Заменить?`)) { if (e.status !== 409) throw e; return; } await call('file', { path, overwrite: 1 }, { method: 'PUT', body: JSON.stringify(o) }); }
+    toast('Добавлено в библиотеку: ' + name); refresh();
+  });
   const mkdir = guard(async () => { const n = prompt('Имя новой папки', 'Новая папка'); if (!n || !cleanFile(n)) return; await call('mkdir', { path: join(cwd, cleanFile(n)) }, { method: 'POST' }); refresh(); });
   const rename = guard(async (name, isFolder) => {
     const ext = isFolder ? '' : (name.match(/\.(mob|skin)\.json$|\.json$/i) || [''])[0];
@@ -107,7 +127,7 @@ export function libraryFilesPanel(host) {
     h('div', { class: 'wrap' },
       b([icon('save', 14), 'Сохранить сюда'], 'Сохранить текущий скин или моба в открытую папку под новым именем', saveAs, 'primary'),
       b('Сохранить', 'Перезаписать файл, из которого открыт текущий скин или моб', save),
-      b([icon('folder', 14), 'Папка'], 'Новая папка', mkdir), b(icon('refresh', 14), 'Обновить список', refresh)),
+      b([icon('folder', 14), 'Папка'], 'Новая папка', mkdir), b([icon('up', 14), 'Загрузить'], 'Добавить в эту папку файл проекта .mob.json / .skin.json', importFile), b(icon('refresh', 14), 'Обновить список', refresh)),
     status);
   refresh();
   return el;

@@ -222,3 +222,54 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .pt-act.on { color: #fff; background: var(--accent2); border-color: var(--accent); }
 .pt-act.warn { color: #e8b04a; border-color: #6b5320; }
 .dock-tab span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ----- референс на холсте ----- */
+.view-canvas { isolation: isolate; }
+.ref-img { position: absolute; pointer-events: none; image-rendering: pixelated; user-select: none; max-width: none; }
+.ref-hit { position: absolute; z-index: 4; touch-action: none; }
+.ref-hit.moving { outline: 1px dashed var(--accent); }
+.ref-wrap { position: relative; }
+.ref-panel { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; width: 250px; padding: 8px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.ref-panel.open { display: block; }
+.ref-panel .row input[type=range] { flex: 1; }
+
+/* ----- быстрое моделирование ----- */
+.mt-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.mt-row > label { width: 64px; color: var(--dim); }
+.mt-pair { display: flex; align-items: center; gap: 2px; }
+.mt-pair .btn { width: 26px; padding: 2px 0; justify-content: center; }
+.mt-ax { width: 12px; text-align: center; color: var(--dim); font-size: 11px; }
+.hint.warn { color: #e0b84a; }
+
+/* ----- телефон: одно окно на экран, нижняя панель, горизонтальные инструменты ----- */
+.mnav { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 50px; z-index: 6; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.mnav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none; border: none; color: var(--dim); font-size: 10.5px; cursor: pointer; }
+.mnav-btn.active { color: var(--text); }
+.mnav-btn.active .ico { color: var(--accent); }
+.mobile .win { border-radius: 0; border: none; }
+.mobile .win-title, .mobile .rs { display: none; }
+.mobile .toolbar { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 6px; gap: 4px; scrollbar-width: none; }
+.mobile .toolbar .tb-group { flex-direction: row; flex: none; }
+@media (max-width: 760px) {
+  #topbar { padding: 0 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  #topbar::-webkit-scrollbar { display: none; }
+  .logo { margin-right: 2px; font-size: 0; gap: 0; }
+  #status { display: none; }
+  .tab { padding: 4px 8px; }
+  .menu > button { padding: 6px 7px; }
+  .menu-list { position: fixed; left: 6px; right: 6px; top: 40px; max-height: 70vh; overflow-y: auto; }
+  .view-bar .hint { display: none; }
+  .view-bar .btn .blbl { display: none; }
+  .ref-panel { position: fixed; left: 8px; right: 8px; top: 90px; width: auto; }
+}
+@media (pointer: coarse) {
+  .btn { min-height: 34px; }
+  .btn.small { min-height: 30px; }
+  .tb-btn { width: 42px; height: 42px; }
+  .dock-tab { padding-top: 8px; padding-bottom: 8px; }
+  .menu-item { padding: 10px 12px; }
+  .node { padding-top: 7px; padding-bottom: 7px; }
+  .mt-pair .btn { width: 34px; }
+  input[type=range] { height: 28px; }
+}
+.mobile .tb-group + .tb-group { padding-top: 0; border-top: none; padding-left: 6px; border-left: 1px solid var(--line); }

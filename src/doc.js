@@ -234,6 +234,30 @@ export class Doc {
     walkFix(copy);
     this.selected = copy.id; this.flush(); bus.emit('doc', this);
   }
+  /** Новое место на текстуре для куба (после смены размера), рисунок граней переносится туда. */
+  reallocCube(n) {
+    const old = n.faces, d0 = new Uint8ClampedArray(this.img.data), W0 = this.W, H0 = this.H;
+    n.faces = Object.fromEntries(FACES.map((f) => [f, [0, 0, 0, 0]])); this.invalidate();
+    n.uv = this.allocUV(uvSize(n)); refreshFaces(n); this.invalidate();
+    const d = this.img.data, W = this.W; // текстура могла вырасти — читаем из копии со старой шириной
+    for (const f of FACES) {
+      const a = faceRect(old[f]), b = faceRect(n.faces[f]);
+      for (let y = 0; y < Math.min(a.h, b.h); y++) for (let x = 0; x < Math.min(a.w, b.w); x++) {
+        if (a.x + x >= W0 || a.y + y >= H0) continue;
+        const i = ((a.y + y) * W0 + a.x + x) * 4, j = ((b.y + y) * W + b.x + x) * 4;
+        d[j] = d0[i]; d[j + 1] = d0[i + 1]; d[j + 2] = d0[i + 2]; d[j + 3] = d0[i + 3];
+      }
+    }
+  }
+  /** Куб в заданном месте, в списке рядом с узлом near (или в выбранной кости). Без checkpoint — его делает вызывающий. */
+  addCubeAt(o, hex, near) {
+    const list = near ? this.listOf(near.id) : (this.targetBone()?.children || this.children);
+    const cube = makeCube({ name: 'cube', ...o });
+    cube.uv = this.allocUV(uvSize(cube)); refreshFaces(cube);
+    list.push(cube); this.invalidate(); this.fillCube(cube, hex);
+    this.selected = cube.id;
+    return cube;
+  }
   /** Сдвигает узел со всем содержимым. */
   translate(node, d) {
     const mv = (n) => {

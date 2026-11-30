@@ -3,6 +3,8 @@ import { app, bus, isPaintTool } from './state.js';
 import { h } from './util.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
 
+import { referenceLayer } from './reference.js';
+
 export function createView2D() {
   const canvas = h('canvas');
   const bar = h('div', { class: 'view-bar' });
@@ -73,8 +75,16 @@ export function createView2D() {
   }
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // касания: два пальца — сдвиг и щипок (масштаб)
+  const touches = new Map();
+  const touchG = () => { const p = [...touches.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
   canvas.addEventListener('pointerdown', (ev) => {
     canvas.setPointerCapture(ev.pointerId);
+    if (ev.pointerType === 'touch') {
+      touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (touches.size === 2) { if (drag && drag.mode === 'paint') strokeEnd(); const g = touchG(); drag = { mode: 'pinch', g, z0: zoom, d0: g.d }; return; }
+      if (touches.size > 2) return;
+    }
     const doc = app.doc, p = toPix(ev);
     if (ev.button === 0 && isPaintTool() && !ev.spaceKey) {
       drag = { mode: 'paint' }; setHover(doc, null);
@@ -85,12 +95,20 @@ export function createView2D() {
   });
   canvas.addEventListener('pointermove', (ev) => {
     const doc = app.doc, p = toPix(ev);
+    if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (drag && drag.mode === 'pinch') {
+      if (touches.size < 2) return;
+      const g = touchG(), r = canvas.getBoundingClientRect(), mx = g.x - r.left, my = g.y - r.top;
+      const z2 = Math.min(64, Math.max(1, Math.round(drag.z0 * g.d / drag.d0)));
+      ox = Math.round(mx - ((drag.g.x - r.left - ox) / zoom) * z2); oy = Math.round(my - ((drag.g.y - r.top - oy) / zoom) * z2); zoom = z2; drag.g = g; redraw(); return;
+    }
     if (!drag) { if (isPaintTool()) setHover(doc, p); else redraw(); return; }
     if (drag.mode === 'paint') return strokeMove(p, { shift: ev.shiftKey });
     ox += ev.clientX - drag.x; oy += ev.clientY - drag.y; drag.moved += Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y);
     drag.x = ev.clientX; drag.y = ev.clientY; redraw();
   });
   const up = (ev) => {
+    if (touches.delete(ev.pointerId) && drag && drag.mode === 'pinch') { if (!touches.size) drag = null; return; }
     if (!drag) return;
     const d = drag; drag = null;
     if (d.mode === 'paint') return strokeEnd();
@@ -114,6 +132,7 @@ export function createView2D() {
   bus.on('doc', (doc) => { if (doc === app.doc) redraw(); });
   bus.on('tab', () => { fitted = false; redraw(); });
   bus.on('select', redraw);
+  referenceLayer(canvas.parentElement, bar, '2d', { noUnder: true });
   new ResizeObserver(() => { if (!fitted) fit(); redraw(); }).observe(canvas.parentElement);
 
   (function loop() {

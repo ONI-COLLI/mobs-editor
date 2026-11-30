@@ -10,6 +10,7 @@ import { animPanel } from './animpanel.js';
 import { scriptPanel } from './scriptpanel.js';
 import { libraryFilesPanel } from './librarypanel.js';
 import { soundPanel } from './soundpanel.js';
+import { modelToolsPanel } from './modeltools.js';
 import { dock, stack } from './dock.js';
 import { projectTreePanel, docHash } from './treepanel.js';
 import { libFile, libState } from './libapi.js';
@@ -107,13 +108,13 @@ editor.renderPNG = (opts) => { const r = editor.render(opts), c = document.creat
 editor.setTab = (tab) => setTab(tab === 'mob' ? 'mob' : 'skin');
 window.editor = editor;
 /* Шесть окон вместо пятнадцати: полоса инструментов, три вида и две панели с вкладками. */
-const propsEl = propsPanel();
+const propsEl = propsPanel(), mtools = modelToolsPanel();
 bus.on('tab', () => { propsEl.style.display = app.tab === 'mob' ? '' : 'none'; });
 const side = dock('side', [
   { id: 'projects', title: 'Проекты', icon: 'folder', tabs: BOTH, el: projectTreePanel({ open: openProjectObject, setTab: (t) => setTab(t) }) },
   { id: 'color', title: 'Цвет', icon: 'palette', tabs: BOTH, el: stack(colorPanel(), palettePanel()) },
   { id: 'brush', title: 'Кисть', icon: 'brush', tabs: BOTH, el: stack(brushPanel(), toolOptions()) },
-  { id: 'model', title: 'Модель', icon: 'layers', tabs: BOTH, el: stack(outlinerPanel(), propsEl) },
+  { id: 'model', title: 'Модель', icon: 'layers', tabs: BOTH, el: stack(outlinerPanel(), propsEl, mtools.el) },
   { id: 'adjust', title: 'Коррекция', icon: 'sliders', tabs: BOTH, el: adjustPanel() },
 ]);
 const bottom = dock('bottom', [
@@ -124,7 +125,7 @@ const bottom = dock('bottom', [
   { id: 'sounds', title: 'Звуки', icon: 'sound', tabs: ['mob'], el: soundPanel() },
   { id: 'script', title: 'Скрипт', icon: 'code', tabs: BOTH, el: scriptPanel(editor) },
 ]);
-const showIn = (d, winId, tabId) => { d.show(tabId); wm.toggle(winId, true); };
+const showIn = (d, winId, tabId) => { d.show(tabId); wm.show(winId); };
 const TB = 46;
 const RW = (W) => Math.round(Math.min(330, Math.max(250, W * 0.23)));
 const CW = (W) => Math.max(320, W - TB - RW(W));
@@ -229,6 +230,8 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'KeyX') { const c = app.color; app.color = app.color2; app.color2 = c; bus.emit('color'); return; }
   if (ev.code === 'BracketLeft' || ev.code === 'BracketRight') { app.brush.size = Math.min(16, Math.max(1, app.brush.size + (ev.code === 'BracketLeft' ? -1 : 1))); bus.emit('brush'); return; }
   if ((ev.code === 'Delete' || ev.code === 'Backspace') && app.tab === 'mob' && doc.sel) { doc.removeSelected(); return done(); }
+  const NUDGE = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [1, -1], ArrowUp: [1, 1], PageDown: [2, -1], PageUp: [2, 1] };
+  if (NUDGE[ev.code] && app.tab === 'mob' && doc.sel) { mtools.move(...NUDGE[ev.code]); return done(); }
   if (ev.code === 'Space' && app.tab === 'mob') { anim.togglePlay(); return done(); }
   if (ev.code === 'Escape') { doc.selected = null; bus.emit('select'); }
 });

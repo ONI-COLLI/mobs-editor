@@ -8,6 +8,7 @@ import { refreshFaces } from './model.js';
 import { setKey } from './anim.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
 import { ParticleFX } from './particles.js';
+import { referenceLayer } from './reference.js';
 
 const DEG = 180 / Math.PI;
 
@@ -36,7 +37,7 @@ export function createView3D() {
   const canvas = h('canvas', { tabIndex: 0 });
   const bar = h('div', { class: 'view-bar' });
   const el = h('div', { class: 'view' }, bar, h('div', { class: 'view-canvas' }, canvas));
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   renderer.setClearColor(0x070707);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 2000), orbit = new Orbit(camera);
@@ -63,7 +64,9 @@ export function createView3D() {
   const camTo = (theta, phi) => () => { orbit.theta = theta; orbit.phi = phi; redraw(); };
   bar.append(mkBtn('Вписать', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }),
     mkBtn('Перед', '', camTo(Math.PI, Math.PI / 2)), mkBtn('Зад', '', camTo(0, Math.PI / 2)), mkBtn('Право', '', camTo(Math.PI / 2, Math.PI / 2)), mkBtn('Лево', '', camTo(-Math.PI / 2, Math.PI / 2)), mkBtn('Верх', '', camTo(Math.PI, 0.05)),
-    shadeBtn, gridBtn, fxBtn, h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
+    shadeBtn, gridBtn, fxBtn);
+  referenceLayer(canvas.parentElement, bar, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
+  bar.append(h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
 
   /* ----- модель ----- */
   function rebuild(frame) {
@@ -163,7 +166,19 @@ export function createView3D() {
   const rectOf = (doc, cube, face) => doc.faceRects().find((r) => r.cube === cube && r.face === face);
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // касания: два пальца — поворот вида и щипок (масштаб); один палец рисует или крутит, как мышь
+  const touches = new Map();
+  const touchG = () => { const p = [...touches.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
   canvas.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'touch') {
+      touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (touches.size === 2) {
+        canvas.setPointerCapture(ev.pointerId);
+        if (drag && drag.mode === 'paint') strokeEnd();
+        drag = { mode: 'pinch', g: touchG() }; return;
+      }
+      if (touches.size > 2) return;
+    }
     if (tc.axis && tc.object && ev.button === 0) return; // тянем гизмо
     canvas.setPointerCapture(ev.pointerId); canvas.focus();
     const doc = app.doc;
@@ -179,8 +194,13 @@ export function createView3D() {
   });
   canvas.addEventListener('pointermove', (ev) => {
     const doc = app.doc;
+    if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (drag && drag.mode === 'pinch') {
+      if (touches.size < 2) return;
+      const g = touchG(); orbit.zoom(drag.g.d / g.d); orbit.rotate(g.x - drag.g.x, g.y - drag.g.y); drag.g = g; redraw(); return;
+    }
     if (!drag) {
-      if (isPaintTool() && !(tc.axis && tc.object)) { const hit = pick(ev); setHover(doc, hit && hit.rect ? hit : null); }
+      if (ev.pointerType !== 'touch' && isPaintTool() && !(tc.axis && tc.object)) { const hit = pick(ev); setHover(doc, hit && hit.rect ? hit : null); }
       return;
     }
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
@@ -189,7 +209,8 @@ export function createView3D() {
     if (drag.mode === 'pan') orbit.pan(dx, dy); else orbit.rotate(dx, dy);
     redraw();
   });
-  const up = () => {
+  const up = (ev) => {
+    if (ev && touches.delete(ev.pointerId) && drag && drag.mode === 'pinch') { if (!touches.size) drag = null; return; }
     if (!drag) return;
     const d = drag; drag = null;
     if (d.mode === 'paint') strokeEnd();

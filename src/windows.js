@@ -4,10 +4,16 @@ import { store, bus } from './state.js';
 import { icon } from './icons.js';
 
 const SNAP = 8, MINW = 150, MINH = 80;
+/** Уже этого — телефонный режим: одно окно на весь экран и нижняя панель переключения. */
+export const MOBILE_W = 760;
+const MOBILE_VIEWS = [['view3d', 'cube', '3D'], ['view2d', 'grid', 'Текстура'], ['preview', 'eye', 'Превью'], ['side', 'layers', 'Панели'], ['bottom', 'film', 'Файлы']];
+const NAV = 50, TOOLS = 50;
 
 export class WindowManager {
   constructor(root) {
     this.root = root; this.min = {}; this.defs = []; this.wins = new Map(); this.tab = null; this.layout = {}; this.z = 10; this.size = [0, 0];
+    this.mobile = false; this.active = store.get('mobile.active', 'view3d');
+    this.nav = h('div', { class: 'mnav' }); root.append(this.nav);
     new ResizeObserver(() => this.onResize()).observe(root);
   }
   /** def: {id, title, tabs:[...], el, rect:(W,H)=>[x,y,w,h], open:bool|{tab:bool}, nopad} */
@@ -53,9 +59,13 @@ export class WindowManager {
     this.size = W && H ? [W, H] : [0, 0];
     this.applyAll();
   }
-  save() { if (this.tab && this.size[0]) store.set('layout3.' + this.tab, { W: this.size[0], H: this.size[1], wins: this.layout }); }
+  save() { if (this.mobile) return; if (this.tab && this.size[0]) store.set('layout3.' + this.tab, { W: this.size[0], H: this.size[1], wins: this.layout }); }
   reset() { this.layout = this.defaultLayout(this.tab); this.size = [this.root.clientWidth, this.root.clientHeight]; this.applyAll(); this.save(); }
   applyAll() {
+    this.mobile = this.root.clientWidth > 0 && this.root.clientWidth < MOBILE_W;
+    this.root.classList.toggle('mobile', this.mobile);
+    if (this.mobile) return this.applyMobile();
+    this.nav.style.display = 'none';
     for (const [id, win] of this.wins) {
       const l = this.layout[id];
       if (!l || !l.open) { win.style.display = 'none'; continue; }
@@ -69,15 +79,40 @@ export class WindowManager {
     l.w = Math.round(Math.max(MW, Math.min(l.w, W))); l.h = Math.round(Math.max(MH, Math.min(l.h, H)));
     l.x = Math.round(Math.max(0, Math.min(l.x, W - l.w))); l.y = Math.round(Math.max(0, Math.min(l.y, H - l.h)));
   }
+  /** Телефон: активное окно на весь экран, под ним полоса инструментов (для холстов) и нижняя панель. */
+  applyMobile() {
+    const W = this.root.clientWidth, H = this.root.clientHeight, have = new Set(this.defsFor().map((d) => d.id));
+    const views = MOBILE_VIEWS.filter(([id]) => have.has(id));
+    if (!views.some(([id]) => id === this.active)) this.active = 'view3d';
+    const canvasView = this.active === 'view3d' || this.active === 'view2d';
+    for (const [id, win] of this.wins) {
+      let r = null;
+      if (id === this.active) r = [0, 0, W, H - NAV - (canvasView ? TOOLS : 0)];
+      else if (id === 'tools' && canvasView) r = [0, H - NAV - TOOLS, W, TOOLS];
+      if (!r) { win.style.display = 'none'; continue; }
+      Object.assign(win.style, { display: 'flex', left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px', zIndex: id === 'tools' ? 5 : 4 });
+    }
+    this.nav.style.display = 'flex';
+    this.nav.replaceChildren(...views.map(([id, ic, label]) => h('button', { class: 'mnav-btn' + (id === this.active ? ' active' : ''), onclick: () => this.show(id) }, icon(ic, 18), h('span', null, label))));
+    bus.emit('windows');
+  }
+  /** Показать окно (на телефоне — сделать его активным экраном). */
+  show(id) {
+    if (this.mobile) { this.active = id; store.set('mobile.active', id); return this.applyAll(); }
+    this.toggle(id, true);
+  }
   onResize() {
     const W = this.root.clientWidth, H = this.root.clientHeight, [W0, H0] = this.size;
     if (!this.tab || !W || !H || (W === W0 && H === H0)) return;
+    if ((W < MOBILE_W) !== this.mobile) { this.size = [W, H]; return this.applyAll(); }
+    if (this.mobile) { this.size = [W, H]; return this.applyMobile(); }
     if (!W0 || !H0) return this.setTab(this.tab); // рабочая область была скрыта при запуске — раскладываем заново
     for (const id in this.layout) { const l = this.layout[id]; l.x *= W / W0; l.w *= W / W0; l.y *= H / H0; l.h *= H / H0; }
     this.size = [W, H]; this.applyAll(); this.save();
   }
   isOpen(id) { return !!this.layout[id]?.open; }
   toggle(id, on) {
+    if (this.mobile) { if (on !== false) this.show(id); return; }
     const l = this.layout[id]; if (!l) return;
     l.open = on ?? !l.open;
     if (l.open) l.z = this.z++;
@@ -90,7 +125,7 @@ export class WindowManager {
     if (l.z !== this.z - 1) { l.z = this.z++; win.style.zIndex = l.z; }
   }
   startDrag(ev, id, dir) {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || this.mobile) return;
     ev.preventDefault();
     const l = this.layout[id], win = this.wins.get(id), s = { ...l, mx: ev.clientX, my: ev.clientY };
     const W = this.root.clientWidth, H = this.root.clientHeight, [MINW, MINH] = this.min[id] || [150, 80];

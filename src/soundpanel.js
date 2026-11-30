@@ -9,7 +9,7 @@ const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 /** Имена моделей в редакторе, которые отличаются от имён в плагине. */
 const ALIAS = { my_zombie: 'sculk_zombie', my_skeleton: 'sculk_skeleton' };
 /** Какой звук играть для анимации с таким именем. */
-const EVENT_OF = [[/death/, 'death'], [/hurt|exposed/, 'hurt'], [/attack|melee|swipe|slam|smash|fire|sonic|throw|charge|cast|spit|pulse|detonate|dash|leap|aim/, 'attack'], [/idle|spawn|emerge|warn|alert|listen|scream|rage|enrage|warcry/, 'ambient']];
+const EVENT_OF = [[/death/, 'death'], [/hurt|exposed/, 'hurt'], [/attack|melee|strike|swipe|slam|smash|fire|sonic|throw|charge|cast|spit|pulse|detonate|dash|leap|aim/, 'attack'], [/idle|spawn|emerge|warn|alert|listen|scream|rage|enrage|warcry/, 'ambient']];
 
 export function soundPanel() {
   let index = null, error = null, lastAnim = null, playing = null;

@@ -18,7 +18,7 @@ export default (editor) => editor.batch(() => {
     left_arm: { rotation: [R(0, 0, 0, 0), R(0.4, -35, 0, 15, 'smooth'), R(0.55, 30, 0, 10), R(0.8, 25, 0, 10), R(1.1, 0, 0, 0, 'smooth')] },
     right_leg: { rotation: [R(0, 0, 0, 0), R(0.4, -8, 0, 0, 'smooth'), R(0.55, 22, 0, 0), R(0.8, 20, 0, 0), R(1.1, 0, 0, 0, 'smooth')] },
     left_leg: { rotation: [R(0, 0, 0, 0), R(0.4, 8, 0, 0, 'smooth'), R(0.55, -15, 0, 0), R(0.8, -14, 0, 0), R(1.1, 0, 0, 0, 'smooth')] },
-    cape_bone: { rotation: [R(0, 0, 0, 0), R(0.4, -10, 0, 0, 'smooth'), R(0.6, -45, 0, 0), R(0.85, -15, 0, 0, 'smooth'), R(1.1, 0, 0, 0, 'smooth')] },
+    mantle: { rotation: [R(0, 0, 0, 0), R(0.4, -10, 0, 0, 'smooth'), R(0.6, -45, 0, 0), R(0.85, -15, 0, 0, 'smooth'), R(1.1, 0, 0, 0, 'smooth')] },
     plume_bone: { rotation: [R(0, 0, 0, 0), R(0.4, 15, 0, 0, 'smooth'), R(0.58, -25, 0, 0), R(0.8, 8, 0, 0, 'smooth'), R(1.1, 0, 0, 0, 'smooth')] },
     root: { position: [R(0, 0, 0, 0), R(0.4, 0, 1, 0, 'smooth'), R(0.55, 0, -1.5, -2), R(0.8, 0, -1.5, -2), R(1.1, 0, 0, 0, 'smooth')] },
   } });
@@ -36,7 +36,7 @@ export default (editor) => editor.batch(() => {
     right_leg: { rotation: [R(0, 0, 0, 0), R(0.6, -5, 0, 0, 'smooth'), R(1.0, -5, 0, 0), R(1.25, 55, 0, 0), R(1.6, 50, 0, 0), R(2.6, 0, 0, 0, 'smooth')] },
     left_leg: { rotation: [R(0, 0, 0, 0), R(0.6, 5, 0, 0, 'smooth'), R(1.0, 5, 0, 0), R(1.25, -40, 0, 0), R(1.6, -38, 0, 0), R(2.6, 0, 0, 0, 'smooth')] },
     root: { position: [R(0, 0, 0, 0), R(0.6, 0, 2, 0, 'smooth'), R(1.0, 0, 2, 0), R(1.25, 0, -4.5, -2), R(1.3, 0.6, -4.5, -2), R(1.35, -0.6, -4.5, -2), R(1.4, 0.4, -4.5, -2), R(1.45, -0.3, -4.5, -2), R(1.6, 0, -4.5, -2), R(2.6, 0, 0, 0, 'smooth')] },
-    cape_bone: { rotation: [R(0, 0, 0, 0), R(0.6, -25, 0, 0, 'smooth'), R(1.0, -20, 0, 0), R(1.3, -70, 0, 0), R(1.6, -40, 0, 0, 'smooth'), R(2.6, 0, 0, 0, 'smooth')] },
+    mantle: { rotation: [R(0, 0, 0, 0), R(0.6, -25, 0, 0, 'smooth'), R(1.0, -20, 0, 0), R(1.3, -70, 0, 0), R(1.6, -40, 0, 0, 'smooth'), R(2.6, 0, 0, 0, 'smooth')] },
     plume_bone: { rotation: [R(0, 0, 0, 0), R(0.6, -15, 0, 0, 'smooth'), R(1.0, -15, 0, 0), R(1.3, 30, 0, 0), R(1.6, -10, 0, 0, 'smooth'), R(2.6, 0, 0, 0, 'smooth')] },
     heart_bone: { scale: heartScale },
     ribs_right: { rotation: [R(0, 0, 0, 0), R(0.6, 0, -35, 0, 'smooth'), R(1.0, 0, -40, 0), R(1.25, 0, -10, 0), R(1.35, 0, -45, 0), R(2.6, 0, 0, 0, 'smooth')] },

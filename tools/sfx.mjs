@@ -87,6 +87,8 @@ export const RECIPES = {
   sculk_evoker: sculkMob({ f: 135, rate: 7, click: 4, lp: 2000, add: { ambient: [['whine', { f0: 700, f1: 760, vib: 5, gain: 0.12 }]], attack: [['whine', { f0: 400, f1: 1600, vib: 8, gain: 0.3 }], ['whine', { f0: 600, f1: 2000, vib: 10, gain: 0.2 }]] }, set: { attack: { d: 1.1 } } }),
   sculk_ravager: sculkMob({ f: 48, rate: 11, click: 4, lp: 1500, crush: 0.3, g: 0.7, add: { attack: [['thump', { f: 38, at: 0.2, gain: 1 }]], hurt: [['thump', { f: 40, gain: 0.6 }]] }, set: { death: { d: 3 }, ambient: { d: 2.2 } } }),
   sculk_vex: sculkMob({ f: 230, rate: 36, click: 10, g: 0.25, lp: 5000, add: { ambient: [['whine', { f0: 1400, f1: 1600, vib: 22, gain: 0.25 }]], hurt: [['whine', { f0: 2200, f1: 1200, vib: 25, gain: 0.3 }]], death: [['whine', { f0: 1800, f1: 400, vib: 20, gain: 0.3 }]], attack: [['whine', { f0: 900, f1: 2600, vib: 30, gain: 0.3 }]] }, set: { ambient: { d: 1.1 }, death: { d: 1.6 } } }),
+  // генерал: голос ниже и медленнее скелета, костяной треск; в покое — гул боевого рога, атака — удар древком о землю с эхом
+  sculk_skeleton_general: sculkMob({ f: 88, rate: 22, click: 12, cg: 0.5, g: 0.45, crush: 0.3, lp: 2200, add: { ambient: [['clicks', { rate: 9, gain: 0.4, decay: 110 }], ['whine', { f0: 180, f1: 175, vib: 3, gain: 0.18 }]], hurt: [['clicks', { rate: 24, gain: 0.55, decay: 120 }], ['thump', { f: 55, gain: 0.5 }]], death: [['clicks', { rate: 18, gain: 0.5, decay: 90 }], ['thump', { f: 42, at: 1.2, gain: 0.8 }]], attack: [['whine', { f0: 160, f1: 700, vib: 8, gain: 0.22 }], ['thump', { f: 40, at: 0.55, gain: 1 }], ['clicks', { rate: 30, gain: 0.45, decay: 130 }]] }, set: { attack: { d: 1.1 }, death: { d: 2 } } }),
   sculk_warden_sentinel: {
     ambient: { d: 2.7, env: [0.2, 0.8], layers: [['heart', { period: 0.9, f: 44, gain: 1 }], ['growl', { f0: 38, f1: 34, rate: 9, depth: 0.5, gain: 0.35 }], ['clicks', { rate: 4, gain: 0.2 }]], noise: { gain: 0.3, lp: 300 }, lp: 1200, echo: [180, 0.4], vol: 1.6 },
     hurt: { d: 0.9, env: [0.01, 1.2], layers: [['growl', { f0: 70, f1: 45, rate: 14, depth: 0.35, gain: 0.9 }], ['thump', { f: 40, gain: 0.7 }]], noise: { gain: 0.35, lp: 900 }, lp: 1600, crush: 0.3, echo: [160, 0.35], vol: 1.6 },
@@ -95,7 +97,7 @@ export const RECIPES = {
   },
 };
 /** Подписи для редактора. */
-export const NAMES = { sculk_zombie: 'Зомби', sculk_bombardier: 'Бомбардир', sculk_trapper: 'Ловец', sculk_resonator: 'Резонатор', sculk_alchemist: 'Алхимик', sculk_skeleton: 'Скелет', sculk_creeper_ears: 'Крипер', sculk_enderman: 'Эндермен', sculk_conduit_spider: 'Паук-проводник', sculk_piglin_brute: 'Пиглин-громила', sculk_pillager: 'Разбойник', sculk_vindicator: 'Поборник', sculk_evoker: 'Вызыватель', sculk_ravager: 'Разоритель', sculk_vex: 'Вредина', sculk_warden_sentinel: 'Страж' };
+export const NAMES = { sculk_zombie: 'Зомби', sculk_bombardier: 'Бомбардир', sculk_trapper: 'Ловец', sculk_resonator: 'Резонатор', sculk_alchemist: 'Алхимик', sculk_skeleton: 'Скелет', sculk_creeper_ears: 'Крипер', sculk_enderman: 'Эндермен', sculk_conduit_spider: 'Паук-проводник', sculk_piglin_brute: 'Пиглин-громила', sculk_pillager: 'Разбойник', sculk_vindicator: 'Поборник', sculk_evoker: 'Вызыватель', sculk_ravager: 'Разоритель', sculk_vex: 'Вредина', sculk_warden_sentinel: 'Страж', sculk_skeleton_general: 'Скелет-генерал' };
 export const EVENTS = { ambient: 'Фон', hurt: 'Получает урон', death: 'Смерть', attack: 'Атака' };
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('sfx.mjs')) {

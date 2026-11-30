@@ -141,6 +141,15 @@
     "attack": "sculk_vex/attack.ogg"
    }
   },
+  "sculk_skeleton_general": {
+   "name": "Скелет-генерал",
+   "sounds": {
+    "ambient": "sculk_skeleton_general/ambient.ogg",
+    "hurt": "sculk_skeleton_general/hurt.ogg",
+    "death": "sculk_skeleton_general/death.ogg",
+    "attack": "sculk_skeleton_general/attack.ogg"
+   }
+  },
   "sculk_warden_sentinel": {
    "name": "Страж",
    "sounds": {

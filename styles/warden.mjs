@@ -2214,7 +2214,17 @@ export function addIllagerGeneralKit(editor, o = {}) {
   if (rank === 'evoker') {
     // митра с камнем, нимб за головой, золотая епитрахиль поверх мантии
     // митра: ткань скалка, золото только по переднему и заднему краю и поясом внизу
-    const mitre = (band) => (face, x, y, f) => (face === 'up' ? pick(GOLD.slice(2, 4), f, x, y) : band && y >= f.h - U ? GOLD[2] : (face === 'north' || face === 'south') && (x < U || x >= f.w - U) ? GOLD[3] : cloth(CAPE, 0.7)(face, x, y, f));
+    // митра — металл, а не ткань: золотая рама с объёмом, внутри тёмная стальная эмаль со светящейся руной
+    // (ткань скалка сливалась с плотью головы)
+    const RUNE = ['.a.', 'aGa', '.a.', '.a.'];
+    const mitre = (band) => (face, x, y, f) => {
+      if (face === 'up' || face === 'down') return gold(face, x, y, f);
+      if (x < 1 || x >= f.w - 1 || y < 1 || (band && y >= f.h - U)) return gold(face, Math.min(x, 1), y, f);
+      const ex = x - Math.floor(f.w / 2 - 1.5), ey = y - 1, ch = face === 'north' || face === 'south' ? RUNE[ey]?.[ex] : null;
+      if (ch === 'G') return P.glow2; if (ch === 'a') return P.glow1;
+      const side = face === 'east' || face === 'west' ? 1 : 0;
+      return y === 1 ? STEEL[0] : STEEL[Math.max(0, (hash(f.x + (x >> 1), f.y + (y >> 1), seed + 3) < 0.3 ? 2 : 1) - side)];
+    };
     add(hb, 'mitre_low', [hx + 0.5, top, hz + 0.5], [hw - 1, 4, hd - 1], mitre(true));
     add(hb, 'mitre_high', [hx + 2, top + 4, hz + 2], [hw - 4, 2.5, hd - 4], mitre(false));
     add(hb, 'mitre_gem', [hx + hw / 2 - 1, top + 1, hz + 0.25], [2, 2, 0.4], (face, x, y) => (x === 1 && y === 1 ? P.glow3 : P.glow2));

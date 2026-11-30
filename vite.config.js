@@ -119,7 +119,7 @@ const staticLibraryPlugin = () => ({
   },
 });
 
-/** Звуки мобов (папка sounds/ — синтез tools/sfx.mjs): локально раздаются по /sounds/…, в сборку копируются как есть. */
+/** Звуки мобов: sounds/vanilla.json (состав звуков из Minecraft) раздаётся по /sounds/… и копируется в сборку. */
 const SOUNDS = path.resolve(process.cwd(), 'sounds');
 const TYPES = { '.ogg': 'audio/ogg', '.json': 'application/json; charset=utf-8' };
 const serveSounds = (req, res, next) => {

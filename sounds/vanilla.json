@@ -1,0 +1,2176 @@
+{
+ "about": "Звуки мобов из Minecraft: события sounds.json игры с высотой p, громкостью v и задержкой d (с). Файлы игры не публикуются.",
+ "mobs": {
+  "sculk_zombie": {
+   "name": "Зомби",
+   "sounds": {
+    "spawn": [
+     {
+      "s": "entity.warden.dig",
+      "p": 1.2,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 1.5,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "entity.zombie.step",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mine": [
+     {
+      "s": "block.deepslate.hit",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.break",
+      "p": 0.9,
+      "v": 0.5,
+      "d": 0.15
+     }
+    ],
+    "build": [
+     {
+      "s": "block.deepslate_bricks.place",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.place",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "ambient": [
+     {
+      "s": "entity.zombie.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.ambient",
+      "p": 1.1,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.zombie.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.zombie.death",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 0.8,
+      "v": 1,
+      "d": 0.2
+     }
+    ]
+   }
+  },
+  "sculk_bombardier": {
+   "name": "Бомбардир",
+   "sounds": {
+    "spawn": [
+     {
+      "s": "entity.warden.dig",
+      "p": 1.5,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 1.7,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "entity.zombie.step",
+      "p": 0.7999999999999999,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.9,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mine": [
+     {
+      "s": "block.deepslate.hit",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.break",
+      "p": 1.0,
+      "v": 0.5,
+      "d": 0.15
+     }
+    ],
+    "build": [
+     {
+      "s": "block.deepslate_bricks.place",
+      "p": 0.95,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.place",
+      "p": 1.0,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "ambient": [
+     {
+      "s": "entity.zombie.ambient",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.tnt.primed",
+      "p": 1.6,
+      "v": 0.25,
+      "d": 0.0
+     }
+    ],
+    "throw_tnt": [
+     {
+      "s": "entity.witch.throw",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.tnt.primed",
+      "p": 1.0,
+      "v": 0.6,
+      "d": 0.1
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.zombie.attack_wooden_door",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "melee": [
+     {
+      "s": "entity.player.attack.knockback",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.ambient",
+      "p": 1.3,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.zombie.hurt",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 1.1,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.zombie.death",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.generic.explode",
+      "p": 1.4,
+      "v": 0.4,
+      "d": 0.2
+     }
+    ]
+   }
+  },
+  "sculk_trapper": {
+   "name": "Ловец",
+   "sounds": {
+    "spawn": [
+     {
+      "s": "entity.warden.dig",
+      "p": 1.7999999999999998,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 1.2000000000000002,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 1.9,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "entity.zombie.step",
+      "p": 0.8999999999999999,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 1.0,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mine": [
+     {
+      "s": "block.deepslate.hit",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.break",
+      "p": 1.1,
+      "v": 0.5,
+      "d": 0.15
+     }
+    ],
+    "build": [
+     {
+      "s": "block.deepslate_bricks.place",
+      "p": 1.05,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.place",
+      "p": 1.1,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "ambient": [
+     {
+      "s": "entity.zombie.ambient",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 1.4,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "cast_rod": [
+     {
+      "s": "entity.fishing_bobber.throw",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "reel_in": [
+     {
+      "s": "entity.fishing_bobber.retrieve",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.place",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.2
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.hit",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "melee": [
+     {
+      "s": "entity.player.attack.crit",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.ambient",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.zombie.hurt",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.break",
+      "p": 0.8,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.zombie.death",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.fall",
+      "p": 0.7,
+      "v": 1,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_resonator": {
+   "name": "Резонатор",
+   "sounds": {
+    "spawn": [
+     {
+      "s": "entity.warden.dig",
+      "p": 2.0999999999999996,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 1.4000000000000001,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 2.1,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 1.1,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "entity.zombie.step",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 1.1,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mine": [
+     {
+      "s": "block.deepslate.hit",
+      "p": 1.1,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.break",
+      "p": 1.2000000000000002,
+      "v": 0.5,
+      "d": 0.15
+     }
+    ],
+    "build": [
+     {
+      "s": "block.deepslate_bricks.place",
+      "p": 1.15,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.place",
+      "p": 1.2000000000000002,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "ambient": [
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.ambient",
+      "p": 0.7,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "sonic_pulse": [
+     {
+      "s": "entity.warden.sonic_charge",
+      "p": 1.3,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.sonic_boom",
+      "p": 1.5,
+      "v": 0.5,
+      "d": 0.6
+     }
+    ],
+    "attack": [
+     {
+      "s": "block.amethyst_block.resonate",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.8,
+      "v": 0.8,
+      "d": 0.1
+     }
+    ],
+    "melee": [
+     {
+      "s": "block.amethyst_block.hit",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.knockback",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.zombie.hurt",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.amethyst_cluster.break",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.zombie.death",
+      "p": 0.65,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.amethyst_block.break",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_shrieker.shriek",
+      "p": 1.6,
+      "v": 0.3,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_alchemist": {
+   "name": "Алхимик",
+   "sounds": {
+    "spawn": [
+     {
+      "s": "entity.warden.dig",
+      "p": 2.4,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 1.6,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 2.3,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 1.2000000000000002,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "entity.zombie.step",
+      "p": 1.1,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 1.2000000000000002,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mine": [
+     {
+      "s": "block.deepslate.hit",
+      "p": 1.2000000000000002,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.break",
+      "p": 1.3,
+      "v": 0.5,
+      "d": 0.15
+     }
+    ],
+    "build": [
+     {
+      "s": "block.deepslate_bricks.place",
+      "p": 1.25,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.place",
+      "p": 1.3,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "ambient": [
+     {
+      "s": "block.brewing_stand.brew",
+      "p": 0.8,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.ambient",
+      "p": 1.1,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "throw_potion": [
+     {
+      "s": "entity.splash_potion.throw",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.witch.throw",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "mix_potion": [
+     {
+      "s": "item.bottle.fill",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.brewing_stand.brew",
+      "p": 1.0,
+      "v": 0.7,
+      "d": 0.3
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.splash_potion.break",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.witch.celebrate",
+      "p": 0.7,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "melee": [
+     {
+      "s": "entity.player.attack.weak",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.bottle.empty",
+      "p": 0.7,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.witch.hurt",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.zombie.hurt",
+      "p": 1.1,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.witch.death",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.splash_potion.break",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_skeleton": {
+   "name": "Скелет",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.skeleton.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 1.0,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "aim": [
+     {
+      "s": "entity.warden.sonic_charge",
+      "p": 1.6,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "entity.skeleton.ambient",
+      "p": 1.2,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "charge": [
+     {
+      "s": "block.sculk_shrieker.shriek",
+      "p": 1.8,
+      "v": 0.4,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.charge",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "fire": [
+     {
+      "s": "entity.skeleton.shoot",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.sonic_boom",
+      "p": 1.8,
+      "v": 0.35,
+      "d": 0.0
+     }
+    ],
+    "recover": [
+     {
+      "s": "block.sculk.charge",
+      "p": 1.2,
+      "v": 0.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.bone_block.step",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.player.attack.knockback",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.skeleton.ambient",
+      "p": 1.2,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "block.bone_block.step",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 1.0,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.skeleton.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.bone_block.break",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.skeleton.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.bone_block.fall",
+      "p": 0.7,
+      "v": 1,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_creeper_ears": {
+   "name": "Крипер",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "warning": [
+     {
+      "s": "entity.creeper.primed",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.listening_angry",
+      "p": 1.3,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "sprint": [
+     {
+      "s": "entity.warden.step",
+      "p": 1.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 1.2,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "detonate": [
+     {
+      "s": "entity.generic.explode",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_shrieker.shriek",
+      "p": 0.7,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "spawn": [
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.creeper.primed",
+      "p": 1.6,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "jump": [
+     {
+      "s": "block.sculk.step",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.creeper.hurt",
+      "p": 1.5,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "leap": [
+     {
+      "s": "entity.goat.long_jump",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 1.4,
+      "v": 0.5,
+      "d": 0.25
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.creeper.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 0.8,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.creeper.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.15
+     }
+    ]
+   }
+  },
+  "sculk_enderman": {
+   "name": "Эндермен",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.enderman.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 0.8,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "scream": [
+     {
+      "s": "entity.enderman.scream",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.roar",
+      "p": 1.6,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "alert": [
+     {
+      "s": "entity.enderman.stare",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 1.3,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "listen": [
+     {
+      "s": "entity.warden.listening",
+      "p": 1.1,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.8,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "teleport": [
+     {
+      "s": "entity.enderman.teleport",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 1.4,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "run": [
+     {
+      "s": "entity.warden.step",
+      "p": 1.3,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.ambient",
+      "p": 1.3,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "stalk_wait": [
+     {
+      "s": "entity.warden.heartbeat",
+      "p": 1.2,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.ambient",
+      "p": 0.6,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "stalk_walk": [
+     {
+      "s": "block.sculk.step",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.nearby_close",
+      "p": 1.4,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "search": [
+     {
+      "s": "entity.warden.sniff",
+      "p": 1.2,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.ambient",
+      "p": 1.1,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "rage": [
+     {
+      "s": "entity.warden.angry",
+      "p": 1.3,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.scream",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 1.5,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.hurt",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "sound_teleport": [
+     {
+      "s": "entity.enderman.teleport",
+      "p": 1.3,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 1.6,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "retreat": [
+     {
+      "s": "entity.enderman.teleport",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.agitated",
+      "p": 1.4,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "spawn": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 1.5,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.stare",
+      "p": 0.7,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.enderman.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.enderman.death",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ]
+   }
+  },
+  "sculk_conduit_spider": {
+   "name": "Паук-проводник",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.spider.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.conduit.ambient",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "warn": [
+     {
+      "s": "block.conduit.activate",
+      "p": 1.3,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.spider.ambient",
+      "p": 1.2,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "spring": [
+     {
+      "s": "entity.spider.step",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.conduit.attack.target",
+      "p": 1.0,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.spider.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.conduit.deactivate",
+      "p": 1.5,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.spider.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.conduit.deactivate",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ]
+   }
+  },
+  "sculk_piglin_brute": {
+   "name": "Пиглин-громила",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.piglin_brute.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 1.0,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.piglin_brute.angry",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "warcry": [
+     {
+      "s": "entity.piglin_brute.angry",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.roar",
+      "p": 1.4,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "spawn": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 1.4,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "entity.piglin_brute.ambient",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.piglin_brute.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_gold",
+      "p": 0.8,
+      "v": 0.6,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.piglin_brute.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_gold",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_vex": {
+   "name": "Вредина",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.vex.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 1.5,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "fly": [
+     {
+      "s": "entity.phantom.flap",
+      "p": 1.6,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "entity.vex.ambient",
+      "p": 1.2,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.vex.charge",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 1.8,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.vex.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 1.6,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.vex.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_shrieker.shriek",
+      "p": 1.9,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ]
+   }
+  },
+  "sculk_warden_sentinel": {
+   "name": "Страж",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.warden.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.heartbeat",
+      "p": 0.9,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "emerge": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 0.6,
+      "v": 0.8,
+      "d": 1.0
+     }
+    ],
+    "swipe": [
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 0.8,
+      "v": 1,
+      "d": 0.2
+     }
+    ],
+    "slam": [
+     {
+      "s": "item.mace.smash_ground_heavy",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "sonic": [
+     {
+      "s": "entity.warden.sonic_charge",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.sonic_boom",
+      "p": 0.8,
+      "v": 1,
+      "d": 1.6
+     }
+    ],
+    "exposed": [
+     {
+      "s": "entity.warden.hurt",
+      "p": 1.2,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.heartbeat",
+      "p": 1.5,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "enrage": [
+     {
+      "s": "entity.warden.roar",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.angry",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.warden.hurt",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.7,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.warden.death",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_shrieker.shriek",
+      "p": 0.6,
+      "v": 0.5,
+      "d": 0.4
+     }
+    ]
+   }
+  },
+  "sculk_skeleton_general": {
+   "name": "Скелет-генерал",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.skeleton.ambient",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.9,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "staff_strike": [
+     {
+      "s": "item.crossbow.loading_end",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.crossbow.shoot",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.55
+     },
+     {
+      "s": "entity.skeleton.shoot",
+      "p": 0.7,
+      "v": 0.7,
+      "d": 0.6
+     }
+    ],
+    "banner_slam": [
+     {
+      "s": "item.goat_horn.sound.0",
+      "p": 0.7,
+      "v": 0.5,
+      "d": 0.0
+     },
+     {
+      "s": "item.mace.smash_ground_heavy",
+      "p": 0.8,
+      "v": 1,
+      "d": 1.25
+     },
+     {
+      "s": "entity.warden.sonic_boom",
+      "p": 1.2,
+      "v": 0.5,
+      "d": 1.25
+     }
+    ],
+    "jump": [
+     {
+      "s": "item.armor.equip_iron",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.bone_block.step",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.skeleton.hurt",
+      "p": 0.6,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_chain",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.skeleton.death",
+      "p": 0.55,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_gold",
+      "p": 0.6,
+      "v": 0.8,
+      "d": 0.3
+     },
+     {
+      "s": "block.bone_block.fall",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.5
+     }
+    ]
+   }
+  },
+  "sculk_pillager": {
+   "name": "Разбойник",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.pillager.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 1.1,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "aim": [
+     {
+      "s": "item.crossbow.loading_start",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.crossbow.loading_middle",
+      "p": 0.8,
+      "v": 1,
+      "d": 0.3
+     },
+     {
+      "s": "item.crossbow.loading_end",
+      "p": 0.8,
+      "v": 1,
+      "d": 0.65
+     }
+    ],
+    "fire": [
+     {
+      "s": "item.crossbow.shoot",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.arrow.shoot",
+      "p": 0.6,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.pillager.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_chain",
+      "p": 0.9,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.pillager.death",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_gold",
+      "p": 0.7,
+      "v": 0.7,
+      "d": 0.3
+     }
+    ]
+   }
+  },
+  "sculk_vindicator": {
+   "name": "Поборник",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.vindicator.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_iron",
+      "p": 1.0,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "charge": [
+     {
+      "s": "entity.vindicator.celebrate",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_iron",
+      "p": 0.7,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "dash": [
+     {
+      "s": "entity.warden.step",
+      "p": 1.5,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_chain",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.15
+     }
+    ],
+    "attack": [
+     {
+      "s": "item.axe.strip",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.7,
+      "v": 1,
+      "d": 0.28
+     },
+     {
+      "s": "item.shield.block",
+      "p": 0.9,
+      "v": 0.5,
+      "d": 0.3
+     }
+    ],
+    "recover": [
+     {
+      "s": "entity.vindicator.ambient",
+      "p": 1.1,
+      "v": 0.6,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_iron",
+      "p": 1.2,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.vindicator.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.iron_golem.hurt",
+      "p": 1.6,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.vindicator.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.iron_golem.death",
+      "p": 1.5,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ]
+   }
+  },
+  "sculk_evoker": {
+   "name": "Вызыватель",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.evoker.ambient",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_catalyst.bloom",
+      "p": 1.4,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "cast": [
+     {
+      "s": "entity.evoker.prepare_attack",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.evoker.cast_spell",
+      "p": 0.7,
+      "v": 1,
+      "d": 1.1
+     },
+     {
+      "s": "entity.evoker_fangs.attack",
+      "p": 0.8,
+      "v": 0.8,
+      "d": 1.2
+     }
+    ],
+    "summon": [
+     {
+      "s": "entity.evoker.prepare_summon",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.vex.charge",
+      "p": 0.9,
+      "v": 0.6,
+      "d": 0.3
+     }
+    ],
+    "blink": [
+     {
+      "s": "entity.illusioner.mirror_move",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.enderman.teleport",
+      "p": 1.4,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.evoker.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.amethyst_block.hit",
+      "p": 1.2,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.evoker.death",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.bell.resonate",
+      "p": 0.6,
+      "v": 0.5,
+      "d": 0.0
+     }
+    ]
+   }
+  },
+  "sculk_ravager": {
+   "name": "Разоритель",
+   "sounds": {
+    "ambient": [
+     {
+      "s": "entity.ravager.ambient",
+      "p": 0.85,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.heartbeat",
+      "p": 0.8,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "charge": [
+     {
+      "s": "entity.ravager.roar",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.roar",
+      "p": 1.4,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "dash": [
+     {
+      "s": "entity.ravager.step",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.fall",
+      "p": 0.8,
+      "v": 0.8,
+      "d": 0.2
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.ravager.attack",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.strong",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.42
+     }
+    ],
+    "smash": [
+     {
+      "s": "block.stone.break",
+      "p": 0.7,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "entity.generic.explode",
+      "p": 1.6,
+      "v": 0.3,
+      "d": 0.0
+     }
+    ],
+    "recover": [
+     {
+      "s": "entity.ravager.stunned",
+      "p": 0.9,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.chain.place",
+      "p": 0.9,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "hurt": [
+     {
+      "s": "entity.ravager.hurt",
+      "p": 0.8,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "item.armor.equip_iron",
+      "p": 0.7,
+      "v": 0.4,
+      "d": 0.0
+     }
+    ],
+    "death": [
+     {
+      "s": "entity.ravager.death",
+      "p": 0.75,
+      "v": 1.0,
+      "d": 0.0
+     },
+     {
+      "s": "block.anvil.land",
+      "p": 0.6,
+      "v": 0.4,
+      "d": 0.5
+     }
+    ]
+   }
+  }
+ }
+}

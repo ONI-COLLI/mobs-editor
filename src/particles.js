@@ -22,6 +22,8 @@ const textures = () => TEX || (TEX = {
   soul: tex(['...a....', '..ab....', '..abb.a.', '.abcb.ab', '.abccbab', 'abcccbb.', '.bcccb..', '..bbb...'], { a: '#0b5b66', b: '#1fb7c7', c: '#b6fbff' }),
   ring: tex(['..WWWW..', '.W....W.', 'W......W', 'W......W', 'W......W', 'W......W', '.W....W.', '..WWWW..'], { W }),
   sweep: tex(['........', '.WWWW...', 'W....WW.', '.......W', '.......W', '......W.', '........', '........'], { W }),
+  fang: tex(['a......a', 'ab....ba', 'ab.bb.ba', 'abbaabba', 'aabbbbaa', '.abbbba.', '.aabbaa.', '..aaaa..'], { a: '#8f8a73', b: '#d8d3b6' }),
+  soul: tex(['...a....', '..aba...', '..abba..', '.abccba.', '.abccba.', 'abccccba', '.abccba.', '..aaaa..'], { a: '#0d4f6b', b: '#2aa7d6', c: '#bff3ff' }),
   gust: tex(['..WWW...', '.W...W..', 'W..WW.W.', 'W.W..W.W', 'W.W.W..W', '.W..W..W', '..WW..W.', '.....W..'], { W }),
 });
 
@@ -38,6 +40,8 @@ const KIND = {
   sweep_attack: { tex: 'sweep', color: '#ffffff', life: [0.25, 0.3], size: 1.6, fade: true },
   gust: { tex: 'gust', color: '#e6f3ff', life: [0.45, 0.6], size: 1.3, grow: 1.5, fade: true, alpha: 0.85 },
   block: { tex: 'square', color: '#0f4d55', life: [0.6, 1.2], size: 0.13, grav: 16, drag: 0.98, floor: true },
+  soul: { tex: 'soul', color: '#ffffff', life: [0.6, 1.0], size: 0.3, grav: -0.6, drag: 0.95 },
+  fang: { tex: 'fang', color: '#ffffff', life: [0.9, 0.9], size: 1.1, fang: true },
 };
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 const rnd = ([a, b]) => a + Math.random() * (b - a);
@@ -82,6 +86,24 @@ export const EFFECTS = {
       }
     },
   },
+};
+// MoggersAbyss, SculkRaiders.java + EvokerSpell.java: залп разбойника, клыки вызывателя, рёв и крушение разорителя.
+// Моб смотрит на −Z, поэтому «вперёд» у клыков — угол −90°.
+const fangPattern = () => { const out = [], a0 = -Math.PI / 2; for (let step = 0; step < 8; step++) for (let lane = -1; lane <= 1; lane++) { const a = a0 + lane * Math.PI / 12, r = 2 + step * 1.8; out.push([Math.cos(a) * r, Math.sin(a) * r, step * 2]); } return out; };
+EFFECTS.sculk_pillager = {
+  aim(k, fx) { if (k === 16) for (let i = -1; i <= 1; i++) { const y = i * 5 * Math.PI / 180; fx.arrow([0, 1.62, 0], [-Math.sin(y), 0.02, -Math.cos(y)], 2.6, '#23beb9'); } }, // три болта веером ±5°
+};
+EFFECTS.sculk_evoker = {
+  cast(k, fx) {
+    const fangs = fangPattern();
+    if (k < 22 && k % 4 === 0) for (const [x, z] of fangs) fx.emit('sculk_soul', [x, 0.12, z], 2, 0.12, 0.04, 0.12, 0);   // души там, где встанут клыки
+    if (k === 22) for (const [x, z] of fangs) fx.emit('soul', [x, 0.2, z], 3, 0.15, 0.1, 0.15, 0);                      // выброс заклинания
+    for (const [x, z, d] of fangs) if (k === 22 + d) fx.emit('fang', [x, 0, z], 0);                                          // клыки встают волной
+  },
+};
+EFFECTS.sculk_ravager = {
+  charge(k, fx) { if (k === 0) fx.emit('sonic_boom', [0, 1.2, 0], 1, 0, 0, 0, 0); },                                         // рёв в начале разгона
+  smash(k, fx) { if (k % 8 === 4) for (const c of ['#6d6d6d', '#4a4a4a', '#0f4d55']) fx.emit('block', [0, 0.9, -2.2], 3, 0.3, 0.3, 0.3, 0.05, { color: c }); }, // осколки ломаемого блока
 };
 /** Есть ли у модели эффекты (для подсказки в интерфейсе). */
 export const hasEffects = (model) => !!EFFECTS[model];
@@ -142,6 +164,7 @@ export class ParticleFX {
       if (k.jitter) { p.vel.x += (Math.random() - 0.5) * k.jitter * B * dt * 20; p.vel.z += (Math.random() - 0.5) * k.jitter * B * dt * 20; p.vel.x *= 0.9; p.vel.z *= 0.9; }
       o.position.addScaledVector(p.vel, dt);
       if ((k.floor || p.arrow) && o.position.y < 0) { o.position.y = 0; p.vel.set(p.vel.x * 0.5, 0, p.vel.z * 0.5); if (p.arrow) p.vel.set(0, 0, 0); }
+      if (k.fang) { const t = p.age; o.position.y = B * (t < 0.15 ? -0.5 + (t / 0.15) * 0.95 : t < 0.6 ? 0.45 : 0.45 - ((t - 0.6) / 0.3) * 0.95); }
       if (p.arrow) { if (p.vel.lengthSq() > 1) o.lookAt(o.position.clone().add(p.vel)); }
       else {
         const x = p.age / p.life;

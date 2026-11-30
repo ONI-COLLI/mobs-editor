@@ -161,6 +161,7 @@ editor.setKey('walk', 'head', 'rotation', 0.5, [4, 0, 0], 'smooth');   // точ
 | `src/api.js` | API агента — добавляй новые возможности сюда, они появятся и в браузере, и в CLI |
 | `src/bbmodel.js` | экспорт/импорт `.bbmodel`, YAML MythicMobs |
 | `src/modelview.js`, `view3d.js`, `view2d.js`, `preview.js` | three.js-сцена и виды |
+| `src/particles.js` | частицы, которые моб создаёт в игре во время анимации (кнопка «Частицы» в 3D и предпросмотре): `EFFECTS[модель][анимация](тик, fx)` повторяет код плагина, `fx.emit` — как `spawnParticle` в Bukkit, координаты в блоках |
 | `src/panels.js`, `animpanel.js`, `scriptpanel.js`, `librarypanel.js` | содержимое панелей |
 | `src/windows.js`, `dock.js`, `main.js` | окна (их шесть: инструменты, 3D, текстура, предпросмотр и две панели с вкладками — `side` и `bottom`), меню |
 | `src/icons.js`, `style.css` | SVG-иконки (`icon(name, size)`) и чёрная тема. В интерфейсе не использовать эмодзи — только иконки из набора; новый раздел добавляй вкладкой в `dock`, а не отдельным окном |

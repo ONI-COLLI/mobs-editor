@@ -1,12 +1,13 @@
 // 3D-вид: вращение камеры, рисование по модели, выбор и гизмо для моделирования.
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { app, bus, isPaintTool } from './state.js';
+import { app, bus, isPaintTool, store } from './state.js';
 import { ModelView } from './modelview.js';
 import { h, round, toast } from './util.js';
 import { refreshFaces } from './model.js';
 import { setKey } from './anim.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
+import { ParticleFX } from './particles.js';
 
 const DEG = 180 / Math.PI;
 
@@ -43,6 +44,7 @@ export function createView3D() {
   const north = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -22), 8, 0x4f9dff, 3, 2);
   scene.add(grid, north);
   const view = new ModelView(); scene.add(view.group);
+  const fx = new ParticleFX(scene); fx.enabled = store.get('fx.on', true);
   const outline = new THREE.Group(); scene.add(outline);
   const tc = new TransformControls(camera, canvas);
   const tcHelper = tc.getHelper ? tc.getHelper() : tc; scene.add(tcHelper);
@@ -56,10 +58,12 @@ export function createView3D() {
   shadeBtn.classList.add('active');
   const gridBtn = mkBtn('Сетка', 'Сетка пола', () => { grid.visible = north.visible = !grid.visible; gridBtn.classList.toggle('active', grid.visible); redraw(); });
   gridBtn.classList.add('active');
+  const fxBtn = mkBtn('Частицы', 'Частицы, которые моб создаёт в игре во время анимации (если они описаны для этой модели)', () => { fx.enabled = !fx.enabled; store.set('fx.on', fx.enabled); fxBtn.classList.toggle('active', fx.enabled); redraw(); });
+  fxBtn.classList.toggle('active', fx.enabled);
   const camTo = (theta, phi) => () => { orbit.theta = theta; orbit.phi = phi; redraw(); };
   bar.append(mkBtn('Вписать', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }),
     mkBtn('Перед', '', camTo(Math.PI, Math.PI / 2)), mkBtn('Зад', '', camTo(0, Math.PI / 2)), mkBtn('Право', '', camTo(Math.PI / 2, Math.PI / 2)), mkBtn('Лево', '', camTo(-Math.PI / 2, Math.PI / 2)), mkBtn('Верх', '', camTo(Math.PI, 0.05)),
-    shadeBtn, gridBtn, h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
+    shadeBtn, gridBtn, fxBtn, h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
 
   /* ----- модель ----- */
   function rebuild(frame) {
@@ -214,8 +218,13 @@ export function createView3D() {
     renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); redraw();
   }).observe(canvas.parentElement);
 
-  (function loop() {
+  let last = performance.now();
+  (function loop(now = performance.now()) {
     requestAnimationFrame(loop);
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const doc = app.doc;
+    fx.update(doc.name, animOn() ? doc.anim : null, app.anim.time, dt);
+    if (fx.alive) dirty = true;
     if (!dirty || !canvas.clientWidth) return;
     dirty = false; orbit.apply(); camera.updateMatrixWorld();
     renderer.render(scene, camera);

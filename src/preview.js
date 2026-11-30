@@ -4,6 +4,7 @@ import { app, bus } from './state.js';
 import { ModelView } from './modelview.js';
 import { Orbit } from './view3d.js';
 import { h } from './util.js';
+import { ParticleFX } from './particles.js';
 
 export function createPreview() {
   const canvas = h('canvas');
@@ -14,12 +15,13 @@ export function createPreview() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.5, 2000), orbit = new Orbit(camera);
   orbit.phi = 1.35;
   const view = new ModelView(); scene.add(view.group);
+  const fx = new ParticleFX(scene); fx.wrap = true; // здесь любая анимация идёт по кругу
   const BG = { 'Чёрный': 0x070707, 'Светлый': 0xd9dde5, 'Небо': 0x86b9f0, 'Трава': 0x5a8f3c, 'Ночь': 0x0b1026 };
   let spin = true, walk = true, drag = null, bones = [];
   const setBg = (name) => renderer.setClearColor(BG[name]);
   setBg('Чёрный');
   const tgl = (txt, get, set) => { const b = h('button', { class: 'btn' + (get() ? ' active' : ''), onclick: () => { set(!get()); b.classList.toggle('active', get()); } }, txt); return b; };
-  bar.append(tgl('Вращение', () => spin, (v) => (spin = v)), tgl('Анимация', () => walk, (v) => (walk = v)),
+  bar.append(tgl('Вращение', () => spin, (v) => (spin = v)), tgl('Анимация', () => walk, (v) => (walk = v)), tgl('Частицы', () => fx.enabled, (v) => (fx.enabled = v)),
     h('select', { onchange: (e) => setBg(e.target.value) }, Object.keys(BG).map((k) => h('option', { selected: k === 'Чёрный' }, k))));
 
   function rebuild(frame) {
@@ -61,11 +63,13 @@ export function createPreview() {
     if (anim) { // выбранная анимация моба проигрывается по кругу
       if (walk) clock = (clock + dt) % Math.max(0.05, anim.length);
       view.applyPose(anim, clock);
+      fx.update(view.doc.name, anim, clock, dt);
     } else {
       if (walk) t += dt * 5;
       const a = walk ? Math.sin(t) * 0.6 : 0;
       view.applyPose(null, 0);
       for (const b of bones) if (b.g) b.g.rotation.x = b.g.userData.base.x + a * b.sign;
+      fx.update(null, null, 0, dt);
     }
     orbit.apply(); renderer.render(scene, camera);
   })();

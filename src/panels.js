@@ -11,7 +11,7 @@ const hex6 = (c) => toHex({ r: c.r, g: c.g, b: c.b });
 
 /* ================= Инструменты ================= */
 const PAINT_TOOLS = [['brush', 'brush', 'Кисть', 'B'], ['eraser', 'eraser', 'Ластик', 'E'], ['fill', 'fill', 'Заливка', 'G'], ['pick', 'pick', 'Пипетка', 'I'], ['line', 'line', 'Линия', 'L'], ['rect', 'rect', 'Рамка', 'R']];
-const MODEL_TOOLS = [['move', 'move', 'Сдвиг', 'V'], ['rotate', 'rotate', 'Поворот', 'T'], ['scale', 'scale', 'Размер', 'S']];
+const MODEL_TOOLS = [['move', 'move', 'Сдвиг', 'V'], ['rotate', 'rotate', 'Поворот', 'T'], ['scale', 'scale', 'Размер: потяните за грань выделенного куба — растягивается по пикселю', 'S']];
 /** Узкая вертикальная полоса инструментов: только иконки, названия — во всплывающих подсказках. */
 export function toolBar(actions) {
   const btns = {};
@@ -236,6 +236,27 @@ export function outlinerPanel() {
       head.replaceChildren(h('div', { class: 'wrap' },
         b([icon('cube', 14), 'Куб'], '3D-элемент', () => { const r = doc.addCube([4, 4, 4], hex6(app.color), 'cube'); if (r.grown) toast(`Текстура увеличена до ${doc.W}×${doc.H}`); setTool('move'); }),
         b([icon('plane', 14), 'Плоскость'], '2D-элемент (плоскость нулевой толщины)', () => { const r = doc.addCube([8, 8, 0], hex6(app.color), 'plane'); if (r.grown) toast(`Текстура увеличена до ${doc.W}×${doc.H}`); setTool('move'); }),
+        b([icon('image', 14), '2D из картинки'], 'Плоскость с рисунком из PNG (предмет, перо, руна): прозрачные места остаются прозрачными', async () => {
+          const f = await pickFile('image/*'); if (!f) return;
+          try {
+            const img = await loadImage(await readDataURL(f));
+            let w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
+            const k = Math.min(1, 64 / Math.max(w, hh)); w = Math.max(1, Math.round(w * k)); hh = Math.max(1, Math.round(hh * k));
+            const c = document.createElement('canvas'); c.width = w; c.height = hh;
+            const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, hh);
+            const px = g.getImageData(0, 0, w, hh).data;
+            const r = doc.addCube([w, hh, 0], hex6(app.color), safeName(f.name.replace(/\.[^.]+$/, '')) || 'item'), cube = r.cube, d = doc.img.data, W = doc.W;
+            for (const face of ['north', 'south']) {               // спереди как на картинке, сзади — отражённо
+              const fr = faceRect(cube.faces[face]);
+              for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+                const sx = face === 'north' ? x : w - 1 - x, i = (y * w + sx) * 4, j = ((fr.y + y) * W + fr.x + x) * 4;
+                d[j] = px[i]; d[j + 1] = px[i + 1]; d[j + 2] = px[i + 2]; d[j + 3] = px[i + 3];
+              }
+            }
+            doc.flush(); bus.emit('doc', doc); bus.emit('texdone', doc); setTool('move');
+            toast(`2D-элемент ${w}×${hh}` + (k < 1 ? ' (картинка уменьшена до 64 px)' : '') + (r.grown ? `, текстура увеличена до ${doc.W}×${doc.H}` : ''));
+          } catch (e) { toast('Не удалось прочитать картинку: ' + e.message); }
+        }),
         b([icon('bone', 14), 'Кость'], 'Группа элементов (кость BetterModel)', () => doc.addBone()),
         b([icon('copy', 14), 'Копия'], 'Дублировать (Ctrl+D)', () => doc.duplicateSelected()),
         b([icon('trash', 14), 'Удалить'], 'Delete', () => doc.removeSelected(), 'danger')));

@@ -66,7 +66,8 @@ export function createView3D() {
     mkBtn('Перед', '', camTo(Math.PI, Math.PI / 2)), mkBtn('Зад', '', camTo(0, Math.PI / 2)), mkBtn('Право', '', camTo(Math.PI / 2, Math.PI / 2)), mkBtn('Лево', '', camTo(-Math.PI / 2, Math.PI / 2)), mkBtn('Верх', '', camTo(Math.PI, 0.05)),
     shadeBtn, gridBtn, fxBtn);
   referenceLayer(canvas.parentElement, bar, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
-  bar.append(h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
+  const status3d = h('span', { class: 'hint', style: { color: 'var(--accent)', marginLeft: '6px' } });
+  bar.append(status3d, h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
 
   /* ----- модель ----- */
   function rebuild(frame) {
@@ -165,6 +166,50 @@ export function createView3D() {
   }
   const rectOf = (doc, cube, face) => doc.faceRects().find((r) => r.cube === cube && r.face === face);
 
+  /* ----- растягивание граней по пикселю (инструмент «Размер»): тянем грань выделенного куба вдоль её нормали ----- */
+  const FACE_AXIS = { east: [0, 1], west: [0, -1], up: [1, 1], down: [1, -1], south: [2, 1], north: [2, -1] };
+  function pickFace(ev) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(view.pickables(), false)[0];
+    if (!hit) return null;
+    return { cube: hit.object.userData.cube, face: hit.object.geometry.userData.faces[Math.floor(hit.faceIndex / 2)], point: hit.point.clone(), n: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+  }
+  const toScreen = (p) => { const v = p.clone().project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight }; };
+  function stretchBegin(ev) {
+    const doc = app.doc, sel = doc.sel;
+    if (app.tool !== 'scale' || app.tab !== 'mob' || animOn() || !sel || sel.type !== 'cube' || ev.button !== 0) return false;
+    const f = pickFace(ev); if (!f || f.cube !== sel) return false;
+    const [axis, sign] = FACE_AXIS[f.face];
+    if (sel.size[axis] === 0) return false;                          // у плоскости нет толщины — тянуть нечего
+    camera.updateMatrixWorld();
+    const a = toScreen(f.point), b = toScreen(f.point.clone().add(f.n)); // сколько экранных пикселей в одной единице вдоль нормали
+    let v = { x: b.x - a.x, y: b.y - a.y };
+    if (Math.hypot(v.x, v.y) < 0.5) v = { x: 0, y: -8 };              // грань смотрит прямо на нас — тянем вверх-вниз
+    doc.checkpoint({ model: true, tex: true });
+    drag = { mode: 'stretch', cube: sel, axis, sign, size0: sel.size[axis], from0: sel.from[axis], v, x0: ev.clientX, y0: ev.clientY, last: 0, x: ev.clientX, y: ev.clientY, moved: 0 };
+    return true;
+  }
+  function stretchMove(ev) {
+    const d = drag, s = app.snap || 1, len2 = d.v.x * d.v.x + d.v.y * d.v.y;
+    let k = Math.round((((ev.clientX - d.x0) * d.v.x + (ev.clientY - d.y0) * d.v.y) / len2) / s) * s;
+    k = Math.max(k, s - d.size0);                                     // не меньше одного шага
+    if (k === d.last) return;
+    d.last = k;
+    const c = d.cube; c.size[d.axis] = round(d.size0 + k);
+    if (d.sign < 0) c.from[d.axis] = round(d.from0 - k);
+    refreshFaces(c); app.doc.invalidate(); rebuild(false);
+    status3d.textContent = `${'XYZ'[d.axis]}: ${c.size[d.axis]} (${k > 0 ? '+' : ''}${round(k)})`;
+  }
+  function stretchEnd() {
+    const d = drag, doc = app.doc; status3d.textContent = '';
+    if (!d.last) { doc.undoStack.pop(); return; }
+    doc.reallocCube(d.cube);                                          // новая развёртка — рисунок не наедет на соседей
+    if (d.last > 0) doc.fillCube(d.cube, hexOf(app.color), 'empty');
+    doc.invalidate(); doc.flush(); bus.emit('doc', doc); bus.emit('texdone', doc);
+  }
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // касания: два пальца — поворот вида и щипок (масштаб); один палец рисует или крутит, как мышь
   const touches = new Map();
@@ -181,6 +226,7 @@ export function createView3D() {
     }
     if (tc.axis && tc.object && ev.button === 0) return; // тянем гизмо
     canvas.setPointerCapture(ev.pointerId); canvas.focus();
+    if (stretchBegin(ev)) return;
     const doc = app.doc;
     drag = { mode: 'orbit', x: ev.clientX, y: ev.clientY, moved: 0, hit: null };
     if (ev.button === 1 || (ev.button === 2 && ev.shiftKey)) drag.mode = 'pan';
@@ -203,6 +249,7 @@ export function createView3D() {
       if (ev.pointerType !== 'touch' && isPaintTool() && !(tc.axis && tc.object)) { const hit = pick(ev); setHover(doc, hit && hit.rect ? hit : null); }
       return;
     }
+    if (drag.mode === 'stretch') return stretchMove(ev);
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     drag.x = ev.clientX; drag.y = ev.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.mode === 'paint') { const hit = pick(ev); if (hit && hit.rect) strokeMove(hit, { shift: ev.shiftKey }); return; }
@@ -212,7 +259,9 @@ export function createView3D() {
   const up = (ev) => {
     if (ev && touches.delete(ev.pointerId) && drag && drag.mode === 'pinch') { if (!touches.size) drag = null; return; }
     if (!drag) return;
-    const d = drag; drag = null;
+    const d = drag;
+    if (d.mode === 'stretch') { stretchEnd(); drag = null; return; }
+    drag = null;
     if (d.mode === 'paint') strokeEnd();
     else if (d.mode === 'click' && d.moved < 4 && app.tab === 'mob') {
       app.doc.selected = d.hit ? d.hit.cube.id : null; bus.emit('select');

@@ -173,10 +173,11 @@ export default (editor) => editor.batch(() => {
   const BLADE = ['#2b3236', '#323d42', '#3d4a4f', '#4a585d'], GLOVE = ['#1a1517', '#211b1d', '#2a2224', '#33292b'];
   const W = (bone, name, from, size, fn, rot, origin) => add(bone, name, [from[0], from[1] - Y0, from[2]], size, fn, rot, origin && [origin[0], origin[1] - Y0, origin[2]]);   // y — мировой
   const blade = (face, x, y, f) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[3] : x === f.w - 1 ? BLADE[1] : BLADE[2]) : face === 'up' || face === 'down' ? BLADE[2] : BLADE[0]);
-  // клинок длиннее и острее: остриё сужается 3 → 2 → 1 пиксель
+  // клинок 4 пикселя, как на фото (ровно под видимым низом рикассо); остриё сужается 4 → 3 → 2 → 1
   W('sword', 'blade_tip', [9, 0, -3], [1, 2, 1], blade);
   W('sword', 'blade_tip2', [8.5, 2, -3], [2, 2, 1], blade);
-  W('sword', 'blade', [7.5, 4, -3], [3, 10, 1], blade);
+  W('sword', 'blade_tip3', [8, 4, -3], [3, 2, 1], blade);
+  W('sword', 'blade', [7.5, 6, -3], [4, 8, 1], blade);
   // основание клинка — бежевый короб 5×9 с тёмной канавкой-ступенькой и крючком (по сетке референса, спереди;
   // лево картинки — правая сторона моба). 'k' — канавка, '.' — прозрачно (из короба выходит клинок)
   // узор снят с фото по сетке перспективы (вкладка «Пиксели с фото» / work/sword_grid.png): пиксель ≈ 16×17.7 px фото

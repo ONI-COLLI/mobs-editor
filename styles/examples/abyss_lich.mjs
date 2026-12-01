@@ -20,8 +20,22 @@ const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(
 const pick = (list, x, y, s = 0) => list[Math.floor(hash(x, y, s) * list.length)];
 const art = (rows) => (x, y) => C[rows[y]?.[x]];
 
-// голова спереди 8×8 (лево картинки — правая сторона моба)
-const FACE = ['TgTkkTgT', 'tgTkkTgt', 'TgtkktgT', 'GGGGGGGG', 'BcWBBWcB', 'gkkkkkkg', 'tkBBBBkt', 'TtuTTutT'];
+// маска — отдельная 2D-плоскость перед лицом, вторым слоем; 10×11, шире головы, зубцы сверху и есть корона.
+// Цвета клеток сняты с картинки пользователя (крупный план лица). '.' — прозрачно (видна голова или фон)
+const MC = { T: '#74624c', t: '#635240', G: '#4c4e43', g: '#424841', k: '#2c3630', B: '#0f1414', c: '#65ebfa', C: '#a8fbf8' };
+const MASK = [
+  '..G...G...',
+  'T.G.T.G.tT',
+  'TTGBTkGtTT',
+  'TTGBTkGtTT',
+  'TtGGTGGttT',
+  'ttTGTGGTtT',
+  'gggggggggg',
+  'gcCcggcCcg',
+  'kkkkkkkkkk',
+  '.TBGGGGBG.',
+  'tTBkGGGGBT',
+];
 // грудь спереди 8×7: лоскуты у ворота, доски и заплатки, ромб-камень справа от центра (у моба)
 const CHEST = ['vbVbbVbv', 'TgTr.TtG', 'tTrcrTgt', 'TrcWcrTt', 'gTrcrtTg', 'tTGrTtgT', 'TtTgtTtT'];
 // резьба на бедре (передняя грань 4×6) и на посохе (плоскость 6×10)
@@ -56,7 +70,7 @@ export default (editor) => editor.batch(() => {
 
   /* ----- голова-маска 8×8 ----- */
   add('hi_head', 'head', [-4, 24, -4], [8, 8, 8], (face, x, y, f) => {
-    if (face === 'north') return art(FACE)(x, y);
+    if (face === 'north') return y === 4 && (x === 1 || x === 2 || x === 5 || x === 6) ? C.e : ramp([C.b, C.B, C.k], 1 + (hash(x, y, 2) < 0.2 ? 1 : 0));   // лицо под маской тёмное, глаза светят сквозь щели
     if (face === 'up') return x === 3 || x === 4 ? C.k : planks(face, x, y, f);
     if (y === 3) return C.G;                                                    // козырёк вокруг головы
     if (y === 4) return (face === 'east' || face === 'west') && (x === 5 || x === 6) ? C.b : C.g;   // впадина сбоку
@@ -66,9 +80,16 @@ export default (editor) => editor.batch(() => {
   });
   // корона: планки разной высоты, по центру — высокая тёмная
   const slat = (dark) => (face, x, y, f) => (dark ? ramp([C.B, C.k, C.g], 1 + sh(face) + (y === 0 ? 1 : 0)) : y === 0 ? (face === 'up' ? C.L : C.T) : planks(face, x, y, f, 7));
-  for (const [n, x, z, w, hgt, dark] of [['slat_c', -1, -4, 2, 6, true], ['slat_r1', 1, -4, 1, 4, false], ['slat_r2', 3, -4, 1, 3, false], ['slat_l1', -2, -4, 1, 4, false], ['slat_l2', -4, -4, 1, 3, false],
+  for (const [n, x, z, w, hgt, dark] of [['slat_c', -1, -2, 2, 6, true],
     ['slat_e', 3, -1, 1, 3, false], ['slat_w', -4, -1, 1, 4, false], ['slat_b1', 0, 3, 2, 5, true], ['slat_b2', -3, 3, 1, 3, false], ['slat_b3', 2, 3, 1, 3, false]])
     add('crown', n, [x, 32, z], [w, hgt, 1], slat(dark));
+  // маска вторым слоем: плоскость перед лицом, низ на уровне низа головы, зубцы на 3 ряда выше макушки
+  editor.addCube({ name: 'mask', bone: 'hi_head', from: [-5, 24 + Y0, -4.4], size: [10, 11, 0] });
+  paint('mask', (face, x, y) => {
+    if (face !== 'north' && face !== 'south') return null;
+    const ch = MASK[y]?.[face === 'north' ? x : 9 - x];
+    return ch && ch !== '.' ? MC[ch] : null;
+  });
   // дым: волнистые тёмно-синие языки за головой, загибаются к левой стороне моба
   const TONGUE = [{ x: 9, w: 11, top: 0.0, lean: 9 }, { x: 4, w: 8, top: 0.3, lean: 6 }, { x: 15, w: 9, top: 0.18, lean: 6 }];
   add('smoke', 'smoke', [-12, 28, 4.5], [22, 26, 0], (face, x, y, f) => {

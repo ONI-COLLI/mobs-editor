@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { app, bus, isPaintTool, store } from './state.js';
-import { ModelView } from './modelview.js';
+import { ModelView, cubeGeometry } from './modelview.js';
 import { h, round, toast } from './util.js';
 import { icon } from './icons.js';
 import { refreshFaces } from './model.js';
@@ -133,9 +133,29 @@ export function createView3D() {
     redraw();
   }
   tc.addEventListener('change', redraw);
+  /** Текстуру, грани и размер куба — к снимку начала перетаскивания. */
+  function restoreSnap(c, st) {
+    const doc = app.doc, s = st.snap;
+    if (doc.W === s.W && doc.H === s.H) doc.img.data.set(s.img);
+    else { const W = doc.W, dd = doc.img.data; dd.fill(0); for (let y = 0; y < s.H; y++) dd.set(s.img.subarray(y * s.W * 4, (y + 1) * s.W * 4), y * W * 4); }
+    c.faces = JSON.parse(JSON.stringify(st.faces0)); c.uv = [...s.uv]; c.uvFree = s.uvFree; c.size = [...st.size0];
+  }
   tc.addEventListener('objectChange', () => {
     if (tc.mode !== 'scale' || !start) return;
     const m = tc.object; if (!m.geometry) return;
+    if (start.live) { // ручки гизмо у куба: размер меняется строго по пикселю, сразу с настоящей развёрткой и рисунком
+      const doc = app.doc, c = doc.sel, L = start.live, px = 1 / (c.uvScale > 0 ? c.uvScale : 1);
+      const target = L.size0.map((v, i) => (v === 0 ? 0 : round(Math.max(px, Math.round((v * Math.abs(m.scale.getComponent(i))) / px) * px))));
+      m.scale.set(1, 1, 1); m.position.set(0, 0, 0);                 // никакого плавного растяжения — только готовая геометрия
+      const key = target.join(','); if (key === L.last) return;
+      L.last = key;
+      restoreSnap(c, L);
+      if (key !== L.size0.join(',')) { c.size = target; doc.reallocCube(c, L.faces0); if (target.some((v, i) => v > L.size0[i])) doc.fillCube(c, hexOf(app.color), 'empty'); }
+      doc.invalidate(); doc.flush();
+      m.geometry.dispose(); m.geometry = cubeGeometry(c, doc.W, doc.H); view.touch(); bus.emit('display', doc);
+      status3d.textContent = `${c.size.join(' × ')}`;
+      return;
+    }
     const min = m.geometry.userData.min;
     m.position.set(min[0] * (1 - m.scale.x), min[1] * (1 - m.scale.y), min[2] * (1 - m.scale.z));
   });
@@ -146,9 +166,17 @@ export function createView3D() {
       app.anim.playing = false;
       doc.checkpoint({ model: true, tex: true });
       start = { pos: obj.position.clone(), size: [...(sel.size || [0, 0, 0])] };
+      if (tc.mode === 'scale' && sel.type === 'cube' && !animOn())
+        start.live = { snap: { img: new Uint8ClampedArray(doc.img.data), W: doc.W, H: doc.H, uv: [...sel.uv], uvFree: sel.uvFree }, faces0: JSON.parse(JSON.stringify(sel.faces)), size0: [...sel.size], last: sel.size.join(',') };
       return;
     }
     if (!start) return;
+    if (start.live) {
+      const L = start.live; start = null; status3d.textContent = '';
+      if (L.last === L.size0.join(',')) { restoreSnap(sel, L); doc.undoStack.pop(); }
+      doc.invalidate(); doc.flush(); bus.emit('doc', doc); if (L.last !== L.size0.join(',')) bus.emit('texdone', doc);
+      return;
+    }
     if (animOn()) { // режим анимации: гизмо записывает ключ кости вместо правки модели
       start = null;
       if (sel.type !== 'bone') { doc.undoStack.pop(); toast('В режиме анимации двигаются, вращаются и масштабируются только кости'); bus.emit('doc', doc); return; }

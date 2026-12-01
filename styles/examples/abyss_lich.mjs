@@ -118,17 +118,17 @@ export default (editor) => editor.batch(() => {
   // коса по наброску пользователя (вид сбоку): 2D-плоскость вдоль головы. Поднимается с середины макушки, аркой
   // уходит назад и спадает за затылком ниже головы, кончик отогнут назад. Контур — в единицах: z (0 — перед
   // головы −4, назад +), y от низа головы. Пряди идут вдоль изгиба, у внешнего края — светлая кромка.
-  const OUTER = [[3.3, 8], [3.7, 13], [6.5, 14.5], [12.5, 14.5], [15, 12], [15.5, 4.5], [15.7, -0.5], [19, -4]];
-  const INNER = [[6, 8.7], [9, 8], [10, 4.5], [10.5, 1.5], [13.5, -2], [19, -4]];
+  const OUTER = [[2.5, 8], [2.8, 14], [6, 16.5], [13, 16.5], [17, 13], [17.6, 5], [17.8, -3], [18.6, -9], [23, -13]];   // толще и длиннее: до середины спины
+  const INNER = [[7, 8.7], [9.5, 8.5], [10.3, 5], [10.6, 0], [11, -5], [13.5, -10], [23, -13]];
   const POLY = [...OUTER, ...INNER.slice(0, -1).reverse()];
   const inside = (z, y) => { let c = false; for (let a = 0, b = POLY.length - 1; a < POLY.length; b = a++) { const [za, ya] = POLY[a], [zb, yb] = POLY[b]; if ((ya > y) !== (yb > y) && z < ((zb - za) * (y - ya)) / (yb - ya) + za) c = !c; } return c; };
   const segDist = (z, y, [z1, y1], [z2, y2]) => { const dz = z2 - z1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((z - z1) * dz + (y - y1) * dy) / (dz * dz + dy * dy || 1))); return Math.hypot(z - z1 - t * dz, y - y1 - t * dy); };
   const toOuter = (z, y) => Math.min(...OUTER.slice(1).map((q, k) => segDist(z, y, OUTER[k], q)));
-  const BZ0 = -4, BY0 = 24 + Y0 - 5, BW = 20, BH = 20;                       // плоскость: z от −4 на 20, y от 5 ниже головы на 20
+  const BZ0 = -4, BY0 = 24 + Y0 - 14, BW = 28, BH = 31;                      // плоскость: z от −4 на 28, y от 14 ниже головы на 31
   editor.addCube({ name: 'plume_braid', bone: 'plume', from: [0, BY0, BZ0], size: [0, BH, BW] });
   paint('plume_braid', (face, x, y) => {
     if (face !== 'east' && face !== 'west') return null;
-    const z = (face === 'west' ? x : BW - 1 - x) + 0.5, yy = BH - y - 0.5 - 5;  // у west слева перёд, у east — зад
+    const z = (face === 'west' ? x : BW - 1 - x) + 0.5, yy = BH - y - 0.5 - 14;  // у west слева перёд, у east — зад
     if (!inside(z, yy)) return null;
     const d = toOuter(z, yy);
     if (d < 0.8) return SMOKE[4];                                              // светлая кромка по внешнему краю

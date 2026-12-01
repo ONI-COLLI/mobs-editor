@@ -72,7 +72,7 @@ export default (editor) => editor.batch(() => {
   bone('body', 'root', [0, 12, 0]);
   bone('hi_head', 'body', [0, 24, 0]);
   bone('crown', 'hi_head', [0, 32, 0]);
-  bone('smoke', 'hi_head', [0, 30, 3]);
+  bone('plume', 'hi_head', [0, 34, 3]);
   bone('right_arm', 'body', [6, 22, 0]);
   bone('staff', 'right_arm', [9, 12, -2]);
   bone('left_arm', 'body', [-6, 22, 0]);
@@ -112,17 +112,23 @@ export default (editor) => editor.batch(() => {
       return ch && ch !== '.' ? MC[ch] : null;
     });
   }
-  // дым: волнистые тёмно-синие языки за головой, загибаются к левой стороне моба
-  const TONGUE = [{ x: 9, w: 11, top: 0.0, lean: 9 }, { x: 4, w: 8, top: 0.3, lean: 6 }, { x: 15, w: 9, top: 0.18, lean: 6 }];
-  add('smoke', 'smoke', [-12, 28, 4.5], [22, 26, 0], (face, x, y, f) => {
+  // гребень из конского волоса, как у шлемов древних воинов: аркой по макушке спереди назад и длинным хвостом
+  // по затылку вниз до середины спины. Тёмно-синий с референса, пряди вдоль: тёмные и светлые волоски.
+  const hair = (along) => (face, x, y, f) => { const i = along ? y : x, v = hash(i, 7, 41); return v < 0.18 ? SMOKE[0] : v < 0.32 ? SMOKE[4] : v < 0.5 ? SMOKE[3] : ramp(SMOKE, 1 + (hash(x, y, 42) < 0.2 ? 1 : 0)); };
+  const ARCH = [2, 3, 4, 4, 5, 5, 4, 3];                                         // высота гребня по длине, спереди назад
+  editor.addCube({ name: 'plume_crest', bone: 'plume', from: [-0.5, 32 + Y0, -3], size: [1, 5, 8] });
+  paint('plume_crest', (face, x, y, f) => {
+    if (face === 'up' || face === 'down') return hair(false)(face, x, y, f);
+    if (face !== 'east' && face !== 'west') return SMOKE[3];
+    const z = face === 'west' ? x : 7 - x;                                     // 0 — перёд
+    return f.h - y > ARCH[z] ? null : f.h - y === ARCH[z] ? SMOKE[4] : hair(true)(face, x, y, f);
+  });
+  editor.addCube({ name: 'plume_tail', bone: 'plume', from: [-2.5, 14 + Y0, 4.4], size: [5, 23, 0], rotation: [-22.5, 0, 0], origin: [0, 37 + Y0, 4.4] });
+  paint('plume_tail', (face, x, y, f) => {
     if (face !== 'north' && face !== 'south') return null;
-    const xx = face === 'south' ? x : f.w - 1 - x, t = 1 - y / f.h;
-    for (const g of TONGUE) {
-      if (t > 1 - g.top) continue;
-      const cx = g.x + g.lean * t * t + 1.2 * Math.sin(y * 0.36 + g.x), half = (g.w / 2) * (1 - t * t * 0.85) * (0.7 + 0.3 * Math.sin(y * 0.9 + g.x * 2)), d = Math.abs(xx - cx);
-      if (d <= half) return d > half - 0.8 ? SMOKE[4] : d > half - 1.6 ? SMOKE[3] : pick(SMOKE.slice(0, 3), x, y, g.x);
-    }
-    return null;
+    const half = 1.5 + (y / f.h) * 1.2, cut = [2, 4, 1, 3, 2][x];             // к низу чуть шире, низ рваный
+    if (Math.abs(x - 2) > half || y >= f.h - cut) return null;
+    return x === 0 || x === 4 ? SMOKE[3] : hair(false)(face, x, y, f);
   });
 
   /* ----- тело: грудь, верёвка, мантия ----- */

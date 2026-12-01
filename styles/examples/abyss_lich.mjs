@@ -115,26 +115,25 @@ export default (editor) => editor.batch(() => {
   // гребень из конского волоса, как у шлемов древних воинов: аркой по макушке спереди назад и длинным хвостом
   // по затылку вниз до середины спины. Тёмно-синий с референса, пряди вдоль: тёмные и светлые волоски.
   const hair = (along) => (face, x, y, f) => { const i = along ? y : x, v = hash(i, 7, 41); return v < 0.18 ? SMOKE[0] : v < 0.32 ? SMOKE[4] : v < 0.5 ? SMOKE[3] : ramp(SMOKE, 1 + (hash(x, y, 42) < 0.2 ? 1 : 0)); };
-  // пучок над шлемом — 2D-плоскость лицом вперёд (как на референсе): поднимается от макушки и загибается
-  // к левой стороне моба. '#' — волосы, края светлее. Лево картинки — правая сторона моба
-  const TUFT = [
-    '..........##....', '.........####...', '........#####...', '.......######.#.', '......######.##.', '.....#######.##.', '....########.###',
-    '....#######..###', '...########...##', '...#######.....#', '..########......', '..#######.......', '..########......', '...#######......',
-    '...########.....', '....#######.....', '...#########....', '..###########...', '.#############..', '################',
-  ];
-  editor.addCube({ name: 'plume_crest', bone: 'plume', from: [-8, 31 + Y0, 1], size: [16, 20, 0] });
-  paint('plume_crest', (face, x, y, f) => {
-    if (face !== 'north' && face !== 'south') return null;
-    const xx = face === 'north' ? x : 15 - x, row = TUFT[y]; if (!row || row[xx] !== '#') return null;
-    const edge = row[xx - 1] !== '#' || row[xx + 1] !== '#' || TUFT[y - 1]?.[xx] !== '#';
-    return edge ? SMOKE[4] : hair(false)(face, xx, y, f);                      // пряди вертикальные, кромка светлая
-  });
-  editor.addCube({ name: 'plume_tail', bone: 'plume', from: [-2.5, 14 + Y0, 4.4], size: [5, 23, 0], rotation: [-22.5, 0, 0], origin: [0, 37 + Y0, 4.4] });
-  paint('plume_tail', (face, x, y, f) => {
-    if (face !== 'north' && face !== 'south') return null;
-    const half = 1.5 + (y / f.h) * 1.2, cut = [2, 4, 1, 3, 2][x];             // к низу чуть шире, низ рваный
-    if (Math.abs(x - 2) > half || y >= f.h - cut) return null;
-    return x === 0 || x === 4 ? SMOKE[3] : hair(false)(face, x, y, f);
+  // коса по наброску пользователя (вид сбоку): 2D-плоскость вдоль головы. Поднимается с середины макушки, аркой
+  // уходит назад и спадает за затылком ниже головы, кончик отогнут назад. Контур — в единицах: z (0 — перед
+  // головы −4, назад +), y от низа головы. Пряди идут вдоль изгиба, у внешнего края — светлая кромка.
+  const OUTER = [[3.3, 8], [3.7, 13], [6.5, 14.5], [12.5, 14.5], [15, 12], [15.5, 4.5], [15.7, -0.5], [19, -4]];
+  const INNER = [[6, 8.7], [9, 8], [10, 4.5], [10.5, 1.5], [13.5, -2], [19, -4]];
+  const POLY = [...OUTER, ...INNER.slice(0, -1).reverse()];
+  const inside = (z, y) => { let c = false; for (let a = 0, b = POLY.length - 1; a < POLY.length; b = a++) { const [za, ya] = POLY[a], [zb, yb] = POLY[b]; if ((ya > y) !== (yb > y) && z < ((zb - za) * (y - ya)) / (yb - ya) + za) c = !c; } return c; };
+  const segDist = (z, y, [z1, y1], [z2, y2]) => { const dz = z2 - z1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((z - z1) * dz + (y - y1) * dy) / (dz * dz + dy * dy || 1))); return Math.hypot(z - z1 - t * dz, y - y1 - t * dy); };
+  const toOuter = (z, y) => Math.min(...OUTER.slice(1).map((q, k) => segDist(z, y, OUTER[k], q)));
+  const BZ0 = -4, BY0 = 24 + Y0 - 5, BW = 20, BH = 20;                       // плоскость: z от −4 на 20, y от 5 ниже головы на 20
+  editor.addCube({ name: 'plume_braid', bone: 'plume', from: [0, BY0, BZ0], size: [0, BH, BW] });
+  paint('plume_braid', (face, x, y) => {
+    if (face !== 'east' && face !== 'west') return null;
+    const z = (face === 'west' ? x : BW - 1 - x) + 0.5, yy = BH - y - 0.5 - 5;  // у west слева перёд, у east — зад
+    if (!inside(z, yy)) return null;
+    const d = toOuter(z, yy);
+    if (d < 0.8) return SMOKE[4];                                              // светлая кромка по внешнему краю
+    const band = Math.floor(d * 1.4);                                          // пряди вдоль изгиба
+    return [SMOKE[3], SMOKE[1], SMOKE[2], SMOKE[0], SMOKE[2], SMOKE[1]][band % 6];
   });
 
   /* ----- тело: грудь, верёвка, мантия ----- */

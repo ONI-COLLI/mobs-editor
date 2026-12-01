@@ -1,28 +1,50 @@
-// Лич Бездны (abyss_lich) по референсу пользователя: тело из кости и дерева, корона из шипов, бирюзовые глаза,
-// тёмный дым за головой, светящийся камень на груди, верёвочный пояс, обмотки, посох с камнем и крюком,
-// огромная призрачная ладонь у левой руки, два призрачных огонька внизу, тёмный круг с рунами под ногами.
-// Плотность текстуры 2 (16 пикселей на грань 8 ед.), всё рисуется попиксельно в размер грани.
-// Запуск: node tools/agent.mjs "library/Мобы/Лич.mob.json" --run styles/examples/abyss_lich.mjs
-const U = 2;
-const TAN = ['#4a3726', '#5f4730', '#7a5d3f', '#977652', '#b39268', '#cdb084', '#e0c89c'];   // кость/дерево: тень → блик
-const DARK = ['#080c12', '#0e151e', '#151f2b', '#1e2b3a', '#2a3a4d'];                       // тёмная ткань
-const WOOD = ['#2e2014', '#432f1c', '#5a3f25', '#735232', '#8c6842'];                       // посох, сапоги
-const GLOW = ['#0f5f8a', '#1f8fd0', '#46c4f2', '#8fe6ff', '#dcfbff'];                       // свечение
-const GHOST = ['#2d9fd6aa', '#46c4f2c4', '#7fdcffd8', '#c4f4ffe6'];                         // призрак: полупрозрачный
-const STONE = ['#11161d', '#171e27', '#1f2833', '#2b3542', '#3a4656'];                       // круг под ногами
+// Лич Бездны (abyss_lich) по референсу пользователя, вторая версия — по замерам картинки:
+// палитра снята с каждой части (k-средних по пикселям), расположение и пропорции — по увеличенным фрагментам.
+// Голова-маска из досок с короной, глаза-щели под серым козырьком; почти чёрная мантия, костяная грудь с ромбом-камнем,
+// верёвка через пояс; ноги в мантии с завитками, серо-зелёные обмотки, светлые сапоги; моб парит над рваным тёмным
+// пятном с квадратной руной. Посох: чёрное древко с резьбой, короб со светящимся окном, чёрная рукоять, рамка и крюк.
+// Призраки: ладонь у левого плеча, пламя-ладонь у посоха, призрак с поднятой ручкой. Плотность текстуры 2.
+// Запуск: node tools/agent.mjs "library/Мобы/Лич.mob.json" --new zombie --run styles/examples/abyss_lich.mjs
+const U = 2, Y0 = 2;   // плотность текстуры; моб висит на 2 единицы над пятном
+const C = {
+  T: '#8b7658', t: '#6e5e49', u: '#5f513f', w: '#4c4133', L: '#a08a68',            // дерево и кость
+  G: '#5a5a50', g: '#46453c', k: '#31322e',                                         // серый камень
+  B: '#131a1d', b: '#0a0c10', K: '#19181a', m: '#1f2023', M: '#2e3534',              // чёрная мантия
+  v: '#2e5a66', V: '#335057',                                                         // бирюзовые лоскуты
+  r: '#3c8e9d', e: '#41b8e0', c: '#71eef4', W: '#c8fbff',                             // свечение
+  s: '#5d6b68', S: '#6f7d7a', q: '#4a5856',                                           // обмотки
+};
+const GHOST = ['#194257d0', '#266684d8', '#2b7998e0', '#3797bfe6', '#39afdcea', '#45c4eaee', '#61f8fcf2'];   // снизу вверх
+const SMOKE = ['#0f202c', '#132632', '#162b36', '#192f3a', '#334f58'];
+const SIGIL = ['#131013', '#171417', '#1a181b', '#1f1c1d', '#2a2220'], RUNE = ['#25272d', '#2f323a'];
 
 const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const pick = (list, x, y, s = 0) => list[Math.floor(hash(x, y, s) * list.length)];
+const art = (rows) => (x, y) => C[rows[y]?.[x]];
+
+// голова спереди 16×16: доски, щель, козырёк, глаза, рот, челюсть (лево картинки — правая сторона моба)
+const FACE = [
+  'TtGTtTkkkkTtTGtT', 'TtGTtTkkkkTtTGtT', 'tTGtTtkBBktTtGTt', 'tTgtTukBBkuTtgTt', 'TtgTtukBBkutTgtT', 'TugTtTkBBkTtTguT', 'uTgtTtkkkktTtgTu',
+  'GGGGGGGGGGGGGGGG', 'gBBBBBBggBBBBBBg', 'gBecWceBBecWceBg', 'gBreeerBBreeerBg', 'gkkkkkkkkkkkkkkg',
+  'tkkBBBBBBBBBBkkt', 'TtukkkkkkkkkkutT', 'TtTuTtuTTutTuTtT', 'uTtwTtwTTwtTwtTu',
+];
+// ромб-камень на груди 7×9
+const GEM = ['...r...', '..rer..', '.recer.', 'recWcer', 'rcWWWcr', 'recWcer', '.recer.', '..rer..', '...r...'];
+// резной завиток на посохе (плоскость 6×10)
+const LEGCURL = ['........', '.TTT....', 'T...T...', 'T.TT.T..', '.T..T.T.', '....T..T', '..TT...T', '.T....T.', 'T...TT..', 'T..T....', '.TT.....', '........'];
+const CURL = ['..TTT.', '.T...T', 'T..TT.', 'T.T...', '.T.TTT', '..T..T', '.TT..T', 'T...T.', 'T..T..', '.TT...'];
 
 export default (editor) => editor.batch(() => {
   editor.newModel({ texture: [256, 256], name: 'abyss_lich' });
   const cube = (n) => { let r = null; (function w(l) { l.forEach((b) => { const c = b.cubes.find((x) => x.name === n); if (c) r = c; w(b.bones); }); })(editor.info().bones); return r; };
   const paint = (name, fn) => { const k = cube(name); for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const v = fn(face, x, y, f); if (v !== undefined) editor.setPixel(f.x + x, f.y + y, v); } };
-  const add = (bone, name, from, size, fn, rot, origin) => { editor.addCube({ name, bone, from, size, uvScale: U, ...(rot ? { rotation: rot, origin } : {}) }); if (fn) paint(name, fn); };
-  const bone = (name, parent, origin) => editor.addBone({ name, ...(parent ? { parent } : {}), origin });
-  const pick = (list, f, x, y, s = 0) => list[Math.floor(hash(f.x + (x >> 1), f.y + (y >> 1), s) * list.length)];
-  const shade = (face) => (face === 'up' ? 1 : face === 'down' ? -2 : face === 'east' || face === 'west' ? -1 : 0);
-  const tan = (face, x, y, f, base = 3) => { const grain = hash(f.x + x, 7, 3) < 0.18 ? -1 : 0; return TAN[Math.max(0, Math.min(6, base + shade(face) + grain + (hash(f.x + x, f.y + (y >> 1), 5) < 0.12 ? -1 : 0)))]; };
-  const dark = (face, x, y, f, base = 2) => DARK[Math.max(0, Math.min(4, base + shade(face) + (hash(f.x + (x >> 1), f.y + (y >> 1), 9) < 0.2 ? 1 : 0)))];
+  const add = (bone, name, from, size, fn, rot, origin) => { editor.addCube({ name, bone, from: [from[0], from[1] + Y0, from[2]], size, uvScale: U, ...(rot ? { rotation: rot, origin: [origin[0], origin[1] + Y0, origin[2]] } : {}) }); if (fn) paint(name, fn); };
+  const bone = (name, parent, o) => editor.addBone({ name, ...(parent ? { parent } : {}), origin: [o[0], o[1] + Y0, o[2]] });
+  const sh = (face) => (face === 'up' ? 1 : face === 'down' ? -2 : face === 'east' || face === 'west' ? -1 : 0);
+  const ramp = (list, i) => list[Math.max(0, Math.min(list.length - 1, i))];
+  const planks = (face, x, y, f, s = 0) => { const col = (x >> 1) + s, v = hash(col, f.x, 3); return v < 0.18 ? C.G : v < 0.3 ? C.g : ramp([C.w, C.u, C.t, C.T, C.L], 2 + (v < 0.6 ? 0 : 1) + sh(face) + (hash(x, y >> 2, 5) < 0.1 ? -1 : 0)); };
+  const robe = (face, x, y, f) => ramp([C.b, C.B, C.K, C.m, C.M], 2 + sh(face) + (hash(x >> 1, y >> 1, f.x) < 0.25 ? 1 : hash(x >> 1, y >> 1, f.y) < 0.2 ? -1 : 0));
+  const ghost = (face, x, y, f) => { const t = 1 - y / f.h; let i = Math.round(1 + t * 5) + (face === 'up' ? 1 : 0) - (face === 'east' || face === 'west' ? 1 : 0); if (hash(x, y, f.x) < 0.12) i++; return GHOST[Math.max(0, Math.min(6, i))]; };
 
   /* ----- кости ----- */
   bone('root', null, [0, 0, 0]);
@@ -31,142 +53,133 @@ export default (editor) => editor.batch(() => {
   bone('crown', 'hi_head', [0, 32, 0]);
   bone('smoke', 'hi_head', [0, 30, 3]);
   bone('right_arm', 'body', [6, 22, 0]);
-  bone('staff', 'right_arm', [6, 11, -3]);
+  bone('staff', 'right_arm', [8.5, 12, -2]);
   bone('left_arm', 'body', [-6, 22, 0]);
-  bone('spirit_hand', 'left_arm', [-9.5, 11, -1]);
+  bone('spirit_hand', 'left_arm', [-11, 14, -2]);
   bone('mantle', 'body', [0, 24, 2.4]);
   bone('right_leg', 'root', [2, 12, 0]);
   bone('left_leg', 'root', [-2, 12, 0]);
-  bone('wisp_right', 'root', [12, 5, -2]);
-  bone('wisp_left', 'root', [-12, 5, -2]);
-  bone('sigil', 'root', [0, 0, 0]);
+  bone('wisp_right', 'root', [13, 10, -2]);
+  bone('wisp_left', 'root', [-17, 5, -2]);
+  editor.addBone({ name: 'sigil', parent: 'root', origin: [0, 0, 0] });
 
-  /* ----- голова: лицо из светлого дерева, тёмные глазницы, глаза-щели ----- */
+  /* ----- голова-маска ----- */
   add('hi_head', 'head', [-4, 24, -4], [8, 8, 8], (face, x, y, f) => {
-    if (face === 'north') {
-      if ((y === 6 || y === 7) && ((x >= 2 && x <= 6) || (x >= 9 && x <= 13))) {                 // глаза
-        const inner = (x >= 3 && x <= 5) || (x >= 10 && x <= 12);
-        return y === 7 && inner ? GLOW[4] : inner ? GLOW[3] : GLOW[2];
-      }
-      if ((y === 5 || y === 8) && ((x >= 2 && x <= 6) || (x >= 9 && x <= 13))) return DARK[1];    // глазницы
-      if (y <= 1) return TAN[2];
-      if (y >= 11 && y <= 12 && x >= 4 && x <= 11) return y === 11 ? DARK[2] : DARK[0];           // рот
-      if (y >= 13) return x % 3 === 0 ? TAN[1] : TAN[2];                                          // челюсть
-      if (x === 7 || x === 8) return y >= 8 && y <= 10 ? TAN[5] : TAN[4];                          // переносица
-      if (y === 3 && (x === 4 || x === 11)) return TAN[1];                                         // трещины на лбу
-      return tan(face, x, y, f, 4);
-    }
-    if (face === 'south' || face === 'east' || face === 'west') return y >= 12 && (face === 'south' || x > 8 === (face === 'west')) ? DARK[2] : tan(face, x, y, f, 3);
-    return tan(face, x, y, f, 3);
+    if (face === 'north') return art(FACE)(x, y);
+    if (face === 'up') return Math.abs(x - 7.5) < 2 ? C.k : planks(face, x, y, f);
+    if (y === 7) return C.G; if (y === 8 || y === 9 || y === 10) return (face === 'east' || face === 'west') && x > 9 && x < 13 && y > 8 ? C.b : C.g;   // козырёк и тёмная впадина сбоку
+    if (y === 11) return C.k;
+    if (face === 'south' && Math.abs(x - 7.5) < 2 && y < 7) return C.k;
+    return planks(face, x, y, f);
   });
-  // корона: обруч и шипы, боковые отклонены наружу
-  add('crown', 'crown_band', [-4.4, 31.2, -4.4], [8.8, 1.4, 8.8], (face, x, y, f) => (y === 0 ? TAN[5] : tan(face, x, y, f, 2)));
-  const prong = (face, x, y, f) => (y < 2 ? TAN[1] : y < 4 ? TAN[3] : tan(face, x, y, f, face === 'east' || face === 'west' ? 3 : 4));
-  for (const [n, x, z, h, rz] of [['spike_c', -0.6, -4.6, 7, 0], ['spike_fr', 2.2, -4.5, 5, 0], ['spike_fl', -3.4, -4.5, 5, 0], ['spike_r', 3.9, -1, 5.5, -22.5], ['spike_l', -5.1, -1, 5.5, 22.5],
-    ['spike_br', 2.4, 3.4, 4, 0], ['spike_bl', -3.6, 3.4, 4, 0], ['spike_b', -0.6, 3.6, 6, 0]]) add('crown', n, [x, 32.4, z], [1.2, h, 1.2], prong, rz ? [0, 0, rz] : null, [x + 0.6, 32.4, z + 0.6]);
-  // тёмный дым за головой: столбы разной высоты с рваными краями
-  // три языка тёмного пламени: каждый — извилистая полоса, сужается кверху и уходит вбок
-  const TONGUES = [{ x: 6, w: 7, top: 0.02, lean: 9 }, { x: 16, w: 8, top: 0.0, lean: 6 }, { x: 25, w: 6, top: 0.25, lean: 4 }];
-  add('smoke', 'smoke', [-9, 27, 4.4], [18, 28, 0], (face, x, y, f) => {
+  // корона: вертикальные планки разной высоты, по центру — высокая тёмная
+  const slat = (dark) => (face, x, y, f) => (dark ? ramp([C.B, C.k, C.g], 1 + sh(face) + (y < 2 ? 1 : 0)) : y < 2 ? (face === 'up' ? C.L : C.T) : planks(face, x, y, f, 7));
+  for (const [n, x, z, w, hgt, dark] of [['slat_c', -1, -4.2, 2, 7, true], ['slat_r1', 1.2, -4.2, 1.2, 5, false], ['slat_r2', 2.7, -4.2, 1.3, 3.5, false], ['slat_l1', -2.4, -4.2, 1.2, 5, false], ['slat_l2', -4, -4.2, 1.3, 3.5, false],
+    ['slat_e', 3.2, -1, 1, 4, false], ['slat_w', -4.2, -1, 1, 4.5, false], ['slat_b1', 0.5, 3.2, 1.5, 5.5, true], ['slat_b2', -2.2, 3.2, 1.4, 4, false], ['slat_b3', 2.3, 3.2, 1.4, 3, false]])
+    add('crown', n, [x, 31.4, z], [w, hgt, 1], slat(dark));
+  // дым: высокие тёмно-синие языки, загибаются к левой стороне моба
+  const TONGUE = [{ x: 9, w: 11, top: 0.0, lean: 9 }, { x: 4, w: 8, top: 0.3, lean: 6 }, { x: 15, w: 9, top: 0.18, lean: 6 }];
+  add('smoke', 'smoke', [-12, 28, 4.3], [22, 26, 0], (face, x, y, f) => {
     if (face !== 'north' && face !== 'south') return null;
-    const xx = face === 'north' ? x : f.w - 1 - x, t = 1 - y / f.h;           // t: 0 внизу, 1 вверху
-    for (const g of TONGUES) {
+    const xx = face === 'south' ? x : f.w - 1 - x, t = 1 - y / f.h;
+    for (const g of TONGUE) {
       if (t > 1 - g.top) continue;
-      const c = g.x + g.lean * t * t + 2 * Math.sin(y * 0.3 + g.x), half = (g.w / 2) * (1 - t * 0.75);
-      const d = Math.abs(xx - c);
-      if (d <= half) return d > half - 1.2 ? DARK[3] : hash(x >> 1, y >> 1, g.x) < 0.25 ? DARK[2] : pick(DARK.slice(0, 2), f, x, y, 6);
+      const cx = g.x * U + g.lean * U * t * t + 2.5 * Math.sin(y * 0.18 + g.x), half = (g.w * U / 2) * (1 - t * t * 0.85) * (0.7 + 0.3 * Math.sin(y * 0.45 + g.x * 2)), d = Math.abs(xx - cx);
+      if (d <= half && hash(xx >> 1, y >> 2, g.x) < 0.07 && d > half * 0.5) continue;   // рваные просветы у края
+      if (d <= half) return d > half - 1.5 ? SMOKE[4] : d > half - 3 ? SMOKE[3] : pick(SMOKE.slice(0, 3), x >> 1, y >> 1, g.x);
     }
     return null;
   });
 
-  /* ----- тело: костяная грудь, тёмные ремни, камень, пояс из верёвки ----- */
+  /* ----- тело: лоскуты у ворота, костяная грудь с ромбом, верёвка, чёрная мантия ----- */
   add('body', 'body', [-4, 12, -2], [8, 12, 4], (face, x, y, f) => {
     if (face === 'north') {
-      if (x >= 6 && x <= 9 && y >= 6 && y <= 11) return x === 6 || x === 9 || y === 6 || y === 11 ? DARK[0] : (x === 7 || x === 8) && (y === 8 || y === 9) ? GLOW[4] : GLOW[2]; // камень
-      if (Math.abs(x - y * 0.55 - 1) < 1.2 && y < 14) return DARK[1];                               // перевязь через грудь
-      if (y >= 15 && y <= 17) return (x + y) % 3 === 0 ? TAN[2] : TAN[4];                            // верёвочный пояс
-      if (y > 17) return dark(face, x, y, f, 2);
-      if (y < 2) return DARK[2];                                                                     // ворот
-      return (y === 4 || y === 8 || y === 12) && (x < 5 || x > 10) ? TAN[1] : tan(face, x, y, f, 4); // рёбра
+      if (y < 3) return hash(x >> 1, y, 1) < 0.5 ? (hash(x, y, 2) < 0.5 ? C.v : C.V) : C.b;                    // лоскуты у ворота
+      const gx = x - 2, gy = y - 3, ch = GEM[gy]?.[gx];
+      if (ch && ch !== '.') return C[ch];
+      if (y < 12) return hash(x >> 1, y >> 1, 9) < 0.22 ? (hash(x, y, 4) < 0.5 ? C.G : C.g) : planks(face, x, y, f, 3);
+      if (Math.abs(y - (12 + x * 0.2)) < 1.1) return y % 2 ? C.T : C.L;                                     // верёвка наискосок
+      return robe(face, x, y, f);
     }
-    if (y >= 15 && y <= 17) return (x + y) % 3 === 0 ? TAN[2] : TAN[4];
-    if (face === 'south') return y > 17 ? dark(face, x, y, f, 2) : x > 3 && x < 12 ? dark(face, x, y, f, 1) : tan(face, x, y, f, 3);
-    return y > 17 ? dark(face, x, y, f) : tan(face, x, y, f, 3);
+    if (face === 'up') return hash(x >> 1, y >> 1, 3) < 0.5 ? C.v : C.b;
+    if (y < 11 && face !== 'south') return planks(face, x, y, f, 5);
+    return robe(face, x, y, f);
   });
-  add('body', 'chest_gem', [-1, 15.8, -2.45], [2, 2.4, 0.5], (face, x, y) => (face === 'north' ? (x >= 1 && x <= 2 && y >= 1 && y <= 3 ? GLOW[4] : GLOW[3]) : GLOW[1]));
-  add('body', 'tabard', [-2.5, 4, -2.25], [5, 8, 0], (face, x, y, f) => {
+  add('body', 'gem_glow', [-2.6, 15.5, -2.35], [1.4, 2, 0.4], (face, x, y) => (face === 'north' ? (y === 1 ? C.W : C.c) : C.e));
+  add('mantle', 'mantle_cloth', [-4.8, 4, 2.4], [9.6, 20, 0.5], (face, x, y, f) => {
+    if (face !== 'north' && face !== 'south') return C.b;
+    const cut = [3, 7, 2, 5, 8, 3, 6, 2, 7, 4][(x >> 1) % 10]; if (y >= f.h - cut) return null;
+    return (x >> 1) % 5 === 0 ? C.b : y < 6 && hash(x >> 1, y, 6) < 0.3 ? C.V : robe(face, x, y, f);
+  });
+  add('body', 'skirt_r', [2.2, 3, -2.3], [2.4, 9, 0], (face, x, y, f) => (face === 'north' || face === 'south' ? (y >= f.h - 3 && (x >> 1) % 2 ? null : robe(face, x, y, f)) : null));
+  add('body', 'skirt_l', [-4.6, 3, -2.3], [2.4, 9, 0], (face, x, y, f) => (face === 'north' || face === 'south' ? (y >= f.h - 3 && (x >> 1) % 2 === 0 ? null : robe(face, x, y, f)) : null));
+
+  /* ----- руки: правая держит посох (дерево и обмотки), левая — тёмный рукав под призрачной ладонью ----- */
+  add('right_arm', 'right_arm', [4, 12, -2], [4, 12, 4], (face, x, y, f) => {
+    if (y >= 20) return planks(face, x, y, f, 1);
+    if (y === 9 || y === 15) return C.k;
+    if (y >= 16) return ramp([C.u, C.t, C.T], 1 + sh(face) + (hash(x, y, 7) < 0.2 ? 1 : 0));
+    return y < 5 ? planks(face, x, y, f, 2) : robe(face, x, y, f);
+  });
+  add('left_arm', 'left_arm', [-8, 12, -2], [4, 12, 4], (face, x, y, f) => (y >= 21 ? planks(face, x, y, f, 4) : robe(face, x, y, f)));
+  add('right_arm', 'shoulder_r', [3.8, 21.6, -2.4], [4.4, 2.6, 4.8], (face, x, y, f) => (y === 0 ? C.L : planks(face, x, y, f, 8)));
+  add('left_arm', 'shoulder_l', [-9.2, 20.6, -2.8], [5.6, 4, 5.6], (face, x, y, f) => (y === 0 ? C.g : y === f.h - 1 ? C.u : ramp([C.b, C.B, C.k, C.M], 2 + sh(face) + (hash(x >> 1, y >> 1, 8) < 0.25 ? 1 : 0))));
+
+  /* ----- посох снизу вверх: древко с резьбой, короб с окном, воротник, чёрная рукоять, рамка, крюк ----- */
+  const shaft = (face, x, y, f) => ramp([C.b, C.B, C.m, C.M], 1 + sh(face) + (hash(x >> 1, y >> 1, 12) < 0.25 ? 1 : 0));
+  add('staff', 'staff_pole', [7.75, -Y0 + 0.2, -2.75], [1.5, 34, 1.5], shaft);
+  for (const [n, x, flip] of [['carve_r', 9.3, false], ['carve_l', 2.2, true]]) add('staff', n, [x, 0, -2], [6, 10, 0], (face, xx, y) => {
     if (face !== 'north' && face !== 'south') return null;
-    if (y >= f.h - 2 && (x >> 1) % 2 === 0) return null;                                            // рваный край
-    return x < 1 || x >= f.w - 1 ? DARK[0] : (y === 3 || y === 9) ? TAN[2] : dark(face, x, y, f, 2);
+    const ch = CURL[Math.floor(y / U)]?.[flip !== (face === 'south') ? 5 - Math.floor(xx / U) : Math.floor(xx / U)];
+    return ch === 'T' ? (y % 4 < 2 ? C.T : C.t) : null;
   });
-  add('mantle', 'mantle_cloth', [-4.6, 7, 2.4], [9.2, 17, 0.5], (face, x, y, f) => {
-    if (face !== 'north' && face !== 'south') return DARK[1];
-    const cut = [3, 6, 2, 5, 7, 3, 5, 2, 6][(x >> 1) % 9]; if (y >= f.h - cut) return null;
-    return (x >> 1) % 4 === 0 ? DARK[0] : (x >> 1) % 4 === 1 ? DARK[3] : dark(face, x, y, f, 1);
+  add('staff', 'staff_box', [6.6, 10, -3.9], [3.8, 5.4, 3.8], (face, x, y, f) => {
+    if ((face === 'north' || face === 'south') && x >= 2 && x <= 5 && y >= 3 && y <= 6) return (x === 3 || x === 4) && (y === 4 || y === 5) ? C.W : C.c;
+    if ((face === 'north' || face === 'south') && x >= 1 && x <= 6 && y >= 2 && y <= 7) return C.r;
+    return x === 0 || y === 0 ? C.L : planks(face, x, y, f, 11);
   });
+  add('staff', 'staff_collar', [6.1, 15.4, -4.4], [4.8, 1, 4.8], (face, x, y) => (face === 'up' ? C.L : y === 0 ? C.T : C.u));
+  add('staff', 'staff_grip', [6.9, 18.5, -3.6], [3.2, 8, 3.2], (face, x, y, f) => ramp([C.b, C.B, C.k, C.M], 1 + sh(face) + (hash(x >> 1, y >> 1, 14) < 0.3 ? 1 : 0)));
+  for (const [n, from, size] of [['frame_t', [6.4, 33, -3], [4.2, 1, 1]], ['frame_b', [6.4, 29.2, -3], [4.2, 1, 1]], ['frame_l', [6.4, 30.2, -3], [1, 2.8, 1]], ['frame_r', [9.6, 30.2, -3], [1, 2.8, 1]]])
+    add('staff', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : y === 0 ? C.T : planks(face, x, y, f, 13)));
+  add('staff', 'staff_hook', [10.2, 33.2, -2.9], [9, 0.9, 0.9], (face) => (face === 'up' ? C.M : C.b), [0, 0, 22.5], [10.2, 33.6, -2.5]);
+  add('staff', 'staff_hook_tip', [17.6, 34.4, -2.9], [0.9, 2.4, 0.9], () => C.b, [0, 0, 22.5], [18, 36.8, -2.5]);
 
-  /* ----- руки: обмотки, наручи; правая держит посох ----- */
-  const arm = (dk) => (face, x, y, f) => {
-    if (y >= 20) return tan(face, x, y, f, 2);                                                       // кисть
-    if (y === 9 || y === 10 || y === 15 || y === 16) return (x + y) % 3 === 0 ? DARK[0] : DARK[2];  // обмотки
-    if (y >= 11 && y < 20) return tan(face, x, y, f, 4);                                             // наруч
-    return dk ? dark(face, x, y, f, 2) : tan(face, x, y, f, 3);                                      // рукав
-  };
-  add('right_arm', 'right_arm', [4, 12, -2], [4, 12, 4], arm(true));
-  add('left_arm', 'left_arm', [-8, 12, -2], [4, 12, 4], arm(false));
-  add('right_arm', 'shoulder_r', [3.6, 21.5, -2.6], [5, 3, 5.2], (face, x, y, f) => (y === 0 ? TAN[5] : y === f.h - 1 ? TAN[1] : tan(face, x, y, f, 3)));
-  add('left_arm', 'shoulder_l', [-8.4, 22, -2.4], [4.8, 2.2, 4.8], (face, x, y, f) => (y === 0 ? DARK[4] : y === f.h - 1 ? TAN[2] : dark(face, x, y, f, 2)));
+  /* ----- призрачная ладонь у левого плеча: ладонь к нам, пальцы вверх ----- */
+  add('spirit_hand', 'spirit_palm', [-15, 11, -3.4], [6.5, 6, 3], ghost);
+  for (const [i, x, h] of [[1, -15, 4.5], [2, -13.4, 5.5], [3, -11.8, 5.2], [4, -10.2, 4.2]]) add('spirit_hand', `spirit_finger_${i}`, [x, 17, -2.8], [1.4, h, 1.8], ghost);
+  add('spirit_hand', 'spirit_thumb', [-8.8, 12.5, -2.8], [3, 1.6, 1.8], ghost, [0, 0, -22.5], [-8.6, 13, -2]);
+  add('spirit_hand', 'spirit_tail', [-14.2, 7, -2.8], [5, 4, 2], (face, x, y, f) => (hash(x >> 1, y >> 1, 3) < 0.35 ? null : GHOST[Math.max(0, 2 - (y >> 2))]));
 
-  // посох: витое древко, навершие-куб с камнем, завитки, тёмный крюк сверху
-  const shaft = (face, x, y, f) => ((y + (x >> 1) * 2) % 7 < 2 ? WOOD[1] : pick(WOOD.slice(2), f, x, y, 12));
-  add('staff', 'staff_pole', [5.25, 0, -3.75], [1.5, 38, 1.5], shaft);
-  add('staff', 'staff_head', [4.25, 34, -4.75], [3.5, 4.5, 3.5], (face, x, y, f) => {
-    if ((face === 'north' || face === 'south') && x >= 2 && x <= 4 && y >= 3 && y <= 5) return x === 3 && y === 4 ? GLOW[4] : GLOW[2];
-    return x === 0 || x === f.w - 1 || y === 0 || y === f.h - 1 ? WOOD[0] : pick([TAN[2], TAN[3], WOOD[3]], f, x, y, 13);
-  });
-  add('staff', 'staff_gem', [5.2, 35.4, -4.95], [1.6, 1.6, 0.4], (face) => (face === 'north' ? GLOW[4] : GLOW[2]));
-  const SCROLL = ['..aaa.', '.a...a', 'a..aa.', 'a.a...', '.a.a..', '..a...', '..a...', '.aa...'];
-  for (const [n, x, flip] of [['staff_scroll_r', 6.8, false], ['staff_scroll_l', 0.2, true]]) add('staff', n, [x, 27, -3], [6, 8, 0], (face, xx, y, f) => {
-    if (face !== 'north' && face !== 'south') return null;
-    const cx = Math.floor(xx / U), cy = Math.floor(y / U), ch = SCROLL[cy]?.[flip !== (face === 'south') ? 5 - cx : cx];
-    return ch === 'a' ? WOOD[2] : null;
-  });
-  add('staff', 'staff_band', [4.9, 22, -4.1], [2.2, 2.5, 2.2], (face, x, y) => (y === 0 ? TAN[5] : DARK[1]));
-  // тёмный крюк: длинная палка от навершия вверх и наружу (к правой стороне моба), на конце загиб вниз
-  add('staff', 'staff_hook', [6, 38.4, -3.4], [10, 0.9, 0.9], (face) => DARK[face === 'up' ? 3 : 1], [0, 0, 22.5], [6, 38.8, -3]);
-  add('staff', 'staff_hook_tip', [14.6, 40.6, -3.4], [0.9, 2.6, 0.9], (face) => DARK[1], [0, 0, 22.5], [15, 43, -3]);
+  /* ----- пламя-ладонь у посоха (правая сторона моба) ----- */
+  add('wisp_right', 'wisp_r_palm', [11.5, 9, -3.5], [4.5, 4.5, 3], ghost);
+  for (const [i, dx, h, rz] of [[1, 0, 3.5, 22.5], [2, 1.2, 4.5, 0], [3, 2.4, 4, 0], [4, 3.5, 3, -22.5]]) add('wisp_right', `wisp_r_f${i}`, [11.5 + dx, 13.5, -3], [1.1, h, 1.6], ghost, rz ? [0, 0, rz] : null, [12 + dx, 13.5, -2.2]);
+  add('wisp_right', 'wisp_r_tail', [12, 4, -3], [3, 5, 2], (face, x, y, f) => (hash(x >> 1, y >> 1, 5) < 0.3 + y / f.h * 0.4 ? null : GHOST[Math.max(0, 3 - (y >> 2))]));
 
-  /* ----- призрачная ладонь у левой руки ----- */
-  const ghost = (face, x, y, f) => (y === 0 || face === 'up' ? GHOST[3] : hash(f.x + (x >> 1), f.y + (y >> 1), 21) < 0.25 ? GHOST[2] : GHOST[1]);
-  add('spirit_hand', 'spirit_palm', [-14, 8, -3.2], [6, 6, 3.4], ghost);
-  for (const [i, x, h] of [[1, -14, 4.5], [2, -12.5, 5.5], [3, -11, 5], [4, -9.5, 4]]) add('spirit_hand', `spirit_finger_${i}`, [x, 14, -2.5], [1.2, h, 1.6], ghost);
-  add('spirit_hand', 'spirit_thumb', [-8.2, 10, -2.6], [3, 1.4, 1.6], ghost, [0, 0, -22.5], [-8, 10.5, -2]);
-  add('spirit_hand', 'spirit_wrist', [-13.4, 4, -2.6], [4.8, 4, 2.4], (face, x, y, f) => (y > f.h - 3 ? GHOST[0] : null));
+  /* ----- призрак с поднятой ручкой (левая сторона моба, внизу) ----- */
+  add('wisp_left', 'wisp_l_body', [-20, 2, -4], [5.5, 7.5, 3.5], ghost);
+  add('wisp_left', 'wisp_l_head', [-19.4, 9.5, -3.6], [4, 2.5, 2.8], ghost);
+  add('wisp_left', 'wisp_l_tip', [-17.6, 11.6, -3.2], [1.8, 1.6, 1.8], ghost);
+  add('wisp_left', 'wisp_l_arm', [-14.8, 7, -3.4], [1.6, 4.2, 1.8], ghost, [0, 0, -45], [-14.5, 7, -2.5]);
+  add('wisp_left', 'wisp_l_tail', [-19.4, -1.6, -3.4], [4.2, 3.6, 2.4], (face, x, y, f) => (hash(x >> 1, y >> 1, 7) < 0.25 + y / f.h * 0.45 ? null : GHOST[Math.max(0, 2 - (y >> 2))]));
 
-  /* ----- призрачные огоньки внизу по бокам ----- */
-  for (const [b, x0] of [['wisp_right', 10.5], ['wisp_left', -14.5]]) {
-    add(b, b + '_core', [x0, 1, -3.5], [4, 5, 3], ghost);
-    for (const [i, dx, h] of [[1, 0, 3], [2, 1.5, 4], [3, 3, 2.5]]) add(b, `${b}_flame_${i}`, [x0 + dx, 6, -2.6], [1, h, 1.2], ghost);
-    add(b, b + '_tail', [x0 + 1, -0.6, -2.8], [2, 1.6, 1.6], (face, x, y, f) => GHOST[0]);
-  }
-
-  /* ----- ноги: тёмные штаны, обмотки, сапоги ----- */
+  /* ----- ноги: мантия с завитками, серо-зелёные обмотки, светлые сапоги ----- */
   const leg = (face, x, y, f) => {
-    if (y >= 18) return y === 18 ? WOOD[4] : pick(WOOD.slice(1, 4), f, x, y, 14);                  // сапог
-    if (y >= 10) return (y === 11 || y === 15) ? DARK[1] : tan(face, x, y, f, 3);                   // обмотки
-    return dark(face, x, y, f, 2);
+    if (y >= 17) return y === 17 ? C.L : y === 23 ? C.u : ramp([C.u, C.t, C.T], 1 + sh(face) + (hash(x, y, 15) < 0.15 ? 1 : 0));   // сапог
+    if (y >= 12) return ramp([C.q, C.s, C.S], 1 + sh(face) + ((x + y) % 5 === 0 ? 1 : 0));                                           // обмотки
+    const ch = face === 'south' ? null : LEGCURL[y]?.[face === 'west' ? 7 - x : x];   // резная линия на бедре
+    return ch === 'T' ? (y < 6 ? C.T : C.t) : robe(face, x, y, f);
   };
   add('right_leg', 'right_leg', [0, 0, -2], [4, 12, 4], leg);
   add('left_leg', 'left_leg', [-4, 0, -2], [4, 12, 4], leg);
 
-  /* ----- тёмный круг с рунами под ногами ----- */
-  add('sigil', 'sigil', [-12, 0.05, -12], [24, 0, 24], (face, x, y, f) => {
-    const cx = (x + 0.5) / U - 12, cy = (y + 0.5) / U - 12, d = Math.hypot(cx, cy), a = Math.atan2(cy, cx);
-    if (d > 11.5) return null;
-    if (Math.abs(d - 10.5) < 0.5 || Math.abs(d - 7.5) < 0.4) return STONE[4];
-    if (d > 7.9 && d < 10.1 && Math.abs(Math.sin(a * 8)) > 0.9) return STONE[3];                   // руны по кольцу
-    if (Math.abs(Math.abs(cx) - Math.abs(cy)) < 0.5 && d < 7) return STONE[3];                       // крест
-    return pick(STONE.slice(0, 3), f, x, y, 30);
+  /* ----- рваное тёмное пятно с квадратной руной ----- */
+  editor.addCube({ name: 'sigil', bone: 'sigil', from: [-12, 0.05, -12], size: [24, 0, 24], uvScale: U });
+  paint('sigil', (face, x, y, f) => {
+    const cx = (x + 0.5) / U - 12, cy = (y + 0.5) / U - 12, d = Math.max(Math.abs(cx), Math.abs(cy)), r = Math.hypot(cx, cy);
+    if (r > 9 + 3 * hash(x >> 2, y >> 2, 31) || (r > 7.5 && hash(x >> 1, y >> 1, 33) < 0.2)) return null;   // рваный край
+    if (Math.abs(d - 2) < 0.35 || Math.abs(d - 4.5) < 0.35 || (Math.abs(d - 7) < 0.35 && Math.abs(cx) < 6.6)) return RUNE[hash(x >> 1, y >> 1, 34) < 0.3 ? 1 : 0];
+    return pick(SIGIL, x >> 1, y >> 1, 35);
   });
   return editor.info().warnings;
 });

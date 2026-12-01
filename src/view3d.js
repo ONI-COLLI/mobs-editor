@@ -227,26 +227,39 @@ export function createView3D() {
     let v = { x: b.x - a.x, y: b.y - a.y };
     if (Math.hypot(v.x, v.y) < 0.5) v = { x: 0, y: -8 };              // грань смотрит прямо на нас — тянем вверх-вниз
     doc.checkpoint({ model: true, tex: true });
-    drag = { mode: 'stretch', cube: sel, axis, sign, size0: sel.size[axis], from0: sel.from[axis], faces0: JSON.parse(JSON.stringify(sel.faces)), v, x0: ev.clientX, y0: ev.clientY, last: 0, x: ev.clientX, y: ev.clientY, moved: 0 };
+    drag = { mode: 'stretch', cube: sel, axis, sign, size0: sel.size[axis], from0: sel.from[axis], faces0: JSON.parse(JSON.stringify(sel.faces)), snap: { img: new Uint8ClampedArray(doc.img.data), W: doc.W, H: doc.H, uv: [...sel.uv], uvFree: sel.uvFree }, v, x0: ev.clientX, y0: ev.clientY, last: 0, x: ev.clientX, y: ev.clientY, moved: 0 };
     return true;
   }
+  // Шаг — ровно один пиксель текстуры (у кубов с плотностью 2 это 0.5 единицы). На каждом шаге куб сразу получает
+  // настоящую развёртку и рисунок: текстура возвращается к снимку начала, затем развёртка строится из исходных граней.
+  function stretchRestore(d) {
+    const doc = app.doc, c = d.cube, s = d.snap;
+    if (doc.W === s.W && doc.H === s.H) doc.img.data.set(s.img);
+    else { const W = doc.W, dd = doc.img.data; dd.fill(0); for (let y = 0; y < s.H; y++) dd.set(s.img.subarray(y * s.W * 4, (y + 1) * s.W * 4), y * W * 4); }
+    c.faces = JSON.parse(JSON.stringify(d.faces0)); c.uv = [...s.uv]; c.uvFree = s.uvFree;
+    c.size[d.axis] = d.size0; c.from[d.axis] = d.from0;
+  }
   function stretchMove(ev) {
-    const d = drag, s = app.snap || 1, len2 = d.v.x * d.v.x + d.v.y * d.v.y;
+    const d = drag, s = 1 / (d.cube.uvScale > 0 ? d.cube.uvScale : 1), len2 = d.v.x * d.v.x + d.v.y * d.v.y;
     let k = Math.round((((ev.clientX - d.x0) * d.v.x + (ev.clientY - d.y0) * d.v.y) / len2) / s) * s;
-    k = Math.max(k, s - d.size0);                                     // не меньше одного шага
+    k = round(Math.max(k, s - d.size0));                              // не меньше одного пикселя
     if (k === d.last) return;
     d.last = k;
-    const c = d.cube; c.size[d.axis] = round(d.size0 + k);
-    if (d.sign < 0) c.from[d.axis] = round(d.from0 - k);
-    app.doc.invalidate(); rebuild(false);                           // текстура пока растягивается следом, развёртка — в конце
-    status3d.textContent = `${'XYZ'[d.axis]}: ${c.size[d.axis]} (${k > 0 ? '+' : ''}${round(k)})`;
+    const doc = app.doc, c = d.cube;
+    stretchRestore(d);
+    if (k) {
+      c.size[d.axis] = round(d.size0 + k);
+      if (d.sign < 0) c.from[d.axis] = round(d.from0 - k);
+      doc.reallocCube(c, d.faces0);                                    // развёртка под новый размер, рисунок из исходных граней
+      if (k > 0) doc.fillCube(c, hexOf(app.color), 'empty');
+    }
+    doc.invalidate(); doc.flush(); rebuild(false); bus.emit('display', doc);
+    status3d.textContent = `${'XYZ'[d.axis]}: ${c.size[d.axis]} (${k > 0 ? '+' : ''}${k})`;
   }
   function stretchEnd() {
     const d = drag, doc = app.doc; status3d.textContent = '';
-    if (!d.last) { doc.undoStack.pop(); return; }
-    doc.reallocCube(d.cube, d.faces0);                                // новая развёртка из исходных граней — рисунок не наедет на соседей
-    if (d.last > 0) doc.fillCube(d.cube, hexOf(app.color), 'empty');
-    doc.invalidate(); doc.flush(); bus.emit('doc', doc); bus.emit('texdone', doc);
+    if (!d.last) { stretchRestore(d); doc.invalidate(); doc.flush(); rebuild(false); doc.undoStack.pop(); return; }
+    bus.emit('doc', doc); bus.emit('texdone', doc);                    // куб уже готов — осталось сохранить
   }
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());

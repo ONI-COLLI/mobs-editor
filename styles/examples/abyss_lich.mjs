@@ -72,12 +72,12 @@ export default (editor) => editor.batch(() => {
   bone('crown', 'hi_head', [0, 32, 0]);
   bone('plume', 'hi_head', [0, 34, 3]);
   bone('right_arm', 'body', [6, 22, 0]);
-  bone('sword', 'right_arm', [9, 14, -2]);
+  bone('sword', 'root', [9.5, 18, -2.5]);   // меч парит сам по себе (магия лича): пивот в центре меча, мир y 20
   bone('left_arm', 'body', [-6, 22, 0]);
   bone('mantle', 'body', [0, 24, 2.5]);
   bone('right_leg', 'root', [2, 12, 0]);
   bone('left_leg', 'root', [-2, 12, 0]);
-  editor.addBone({ name: 'sigil', parent: 'root', origin: [0, 0, 0] });
+  editor.addBone({ name: 'sigil', origin: [0, 0, 0] });   // знак на земле: не качается вместе с парящим личем
 
   /* ----- голова — не ровный куб (по референсу): сверху вниз
      рваный верх из досок разной высоты с провалами → лоб с нависающей бровью → глаза в углублении на 1 px,

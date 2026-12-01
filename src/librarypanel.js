@@ -24,6 +24,23 @@ async function call(op, params = {}, opts = {}) {
   return data;
 }
 
+/**
+ * Перед «Файл → Новый»: текущую модель — в библиотеку, чтобы не пропала. Открыта из библиотеки — перезаписывается
+ * её файл (если есть несохранённые правки), иначе — новый файл в «Черновики» с датой. Возвращает путь или null.
+ */
+export async function keepInLibrary(doc, thumb) {
+  let n = 0; doc.walk((x) => { if (x.type === 'cube') n++; }); if (!n) return null;   // пустую модель хранить незачем
+  const kind = doc.kind, open = store.get('lib.open.' + kind, null), o = doc.toJSON(); o.thumb = thumb;
+  if (open) {
+    if (store.get('lib.hash.' + kind, null) !== docHash(doc)) await call('file', { path: open, overwrite: 1 }, { method: 'PUT', body: JSON.stringify(o) });
+    return open;
+  }
+  const d = new Date(), p2 = (v) => String(v).padStart(2, '0');
+  const path = `Черновики/${cleanFile(doc.name) || 'model'} ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}.${kind}.json`;
+  await call('file', { path }, { method: 'PUT', body: JSON.stringify(o) });
+  return path;
+}
+
 /** host: { open(obj): Promise, thumb(): dataURL } */
 export function libraryFilesPanel(host) {
   let cwd = store.get('lib.cwd', ''), data = null;
@@ -120,7 +137,7 @@ export function libraryFilesPanel(host) {
     refresh();
   });
 
-  bus.on('tab', refresh);
+  bus.on('tab', refresh); bus.on('library', refresh);
   const b = (txt, title, fn, cls = '') => h('button', { class: 'btn ' + cls, title, onclick: fn }, txt);
   const el = h('div', { class: 'pad' },
     crumbs, grid,

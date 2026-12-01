@@ -8,7 +8,7 @@ import { createPreview } from './preview.js';
 import { toolBar, toolOptions, brushPanel, colorPanel, palettePanel, outlinerPanel, propsPanel, libraryPanel, exportPanel, adjustPanel } from './panels.js';
 import { animPanel } from './animpanel.js';
 import { scriptPanel } from './scriptpanel.js';
-import { libraryFilesPanel } from './librarypanel.js';
+import { libraryFilesPanel, keepInLibrary } from './librarypanel.js';
 import { soundPanel } from './soundpanel.js';
 import { modelToolsPanel } from './modeltools.js';
 import { dock, stack } from './dock.js';
@@ -28,12 +28,17 @@ app.docs.mob = new Doc('mob');
 
 /* ---------- действия с файлами ---------- */
 const actions = {
-  newDoc() {
-    const doc = app.doc;
-    if (!confirm(app.tab === 'skin' ? 'Создать новый скин-заготовку? (можно отменить через Ctrl+Z)' : 'Очистить модель моба? (можно отменить через Ctrl+Z)')) return;
+  async newDoc() {
+    const doc = app.doc, kind = doc.kind;
+    if (!confirm(kind === 'skin' ? 'Начать новый скин? Текущий сохранится в библиотеку.' : 'Начать новую модель? Текущая сохранится в библиотеку.')) return;
+    let kept = null;
+    try { kept = await keepInLibrary(doc, editor.renderPNG({ view: 'iso', size: 96 })); }
+    catch (e) { if (!confirm('Не удалось сохранить текущую работу в библиотеку (' + e.message + '). Всё равно начать новую? Вернуть прежнюю можно через Ctrl+Z.')) return; }
     doc.checkpoint({ model: true, tex: true });
-    if (app.tab === 'skin') newSkin(doc, doc.slim); else loadMob(doc, null);
-    bus.emit('tab'); bus.emit('texdone', doc);
+    if (kind === 'skin') newSkin(doc, doc.slim); else loadMob(doc, null);
+    store.set('lib.open.' + kind, null); store.set('lib.hash.' + kind, null);   // новая работа не привязана к старому файлу
+    bus.emit('tab'); bus.emit('texdone', doc); bus.emit('library');
+    toast(kept ? 'Прежняя работа сохранена в библиотеку: ' + kept : 'Новая модель');
   },
   async openPNG() {
     const file = await pickFile('image/png,image/*'); if (!file) return;

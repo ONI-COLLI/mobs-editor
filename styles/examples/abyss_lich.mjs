@@ -179,11 +179,14 @@ export default (editor) => editor.batch(() => {
   W('sword', 'blade', [7.5, 4, -3], [3, 10, 1], blade);
   // основание клинка — бежевый короб 5×9 с тёмной канавкой-ступенькой и крючком (по сетке референса, спереди;
   // лево картинки — правая сторона моба). 'k' — канавка, '.' — прозрачно (из короба выходит клинок)
-  const RIC = ['TTTTT', 'TkTTT', 'TkkkT', 'TkTTT', 'TTkkk', 'TTkkT', '.kTkT', '.kTkT', '.kTTT'];
+  // узор снят с фото по сетке перспективы (вкладка «Пиксели с фото» / work/sword_grid.png): пиксель ≈ 16×17.7 px фото
+  const RIC = ['kTTTT', 'TTTTT', 'kkkTT', 'kTTTT', 'TTkkT', 'kkkTT', 'kTTT.', 'kTkk.', 'kTTk.'];
   W('sword', 'ricasso', [6.5, 14, -3.5], [5, 9, 2], (face, x, y, f) => {
-    if (face === 'north' || face === 'south') { const ch = RIC[y]?.[face === 'north' ? x : 4 - x]; return ch === '.' ? null : ch === 'k' ? BLADE[0] : (x + y) % 4 === 0 ? C.t : C.T; }
+    if (face === 'north' || face === 'south') { const ch = RIC[y]?.[face === 'north' ? x : 4 - x]; return ch === '.' ? null : ch === 'k' ? (y % 3 === 1 ? C.b : C.K) : (x + y) % 4 === 0 ? C.t : C.T; }
     return face === 'up' ? C.L : planks(face, x, y, f, 21);
   });
+  // крючок: 2 пикселя наружу (+X) на уровне ряда 'TTkkT'
+  W('sword', 'ricasso_hook', [11.5, 18, -3], [2, 1, 1], (face, x) => (face === 'up' ? C.L : face === 'down' ? C.u : x === 1 ? C.t : C.T));
   W('sword', 'guard_box', [7, 23, -4], [4, 4, 3], (face, x, y, f) => {
     if (face === 'north' && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
     return y === 0 ? C.L : planks(face, x, y, f, 11);

@@ -119,7 +119,7 @@ export default (editor) => editor.batch(() => {
   // уходит назад и спадает за затылком ниже головы, кончик отогнут назад. Контур — в единицах: z (0 — перед
   // головы −4, назад +), y от низа головы. Пряди идут вдоль изгиба, у внешнего края — светлая кромка.
   const OUTER = [[2.5, 8], [2.8, 14], [6, 16.5], [13, 16.5], [17, 13], [17.6, 5], [17.8, -3], [18.6, -9], [23, -13]];   // толще и длиннее: до середины спины
-  const INNER = [[7, 8.7], [9.5, 8.5], [10.3, 5], [10.6, 0], [11, -5], [13.5, -10], [23, -13]];
+  const INNER = [[7, 8.7], [9.5, 8.5], [10.3, 5], [11, 0], [13.8, -5], [16.2, -9.5], [23, -13]];   // книзу сужается к кончику
   const POLY = [...OUTER, ...INNER.slice(0, -1).reverse()];
   const inside = (z, y) => { let c = false; for (let a = 0, b = POLY.length - 1; a < POLY.length; b = a++) { const [za, ya] = POLY[a], [zb, yb] = POLY[b]; if ((ya > y) !== (yb > y) && z < ((zb - za) * (y - ya)) / (yb - ya) + za) c = !c; } return c; };
   const segDist = (z, y, [z1, y1], [z2, y2]) => { const dz = z2 - z1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((z - z1) * dz + (y - y1) * dy) / (dz * dz + dy * dy || 1))); return Math.hypot(z - z1 - t * dz, y - y1 - t * dy); };

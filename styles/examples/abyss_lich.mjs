@@ -173,26 +173,28 @@ export default (editor) => editor.batch(() => {
   const BLADE = ['#2b3236', '#323d42', '#3d4a4f', '#4a585d'], GLOVE = ['#1a1517', '#211b1d', '#2a2224', '#33292b'];
   const W = (bone, name, from, size, fn, rot, origin) => add(bone, name, [from[0], from[1] - Y0, from[2]], size, fn, rot, origin && [origin[0], origin[1] - Y0, origin[2]]);   // y — мировой
   const blade = (face, x, y, f) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[3] : x === f.w - 1 ? BLADE[1] : BLADE[2]) : face === 'up' || face === 'down' ? BLADE[2] : BLADE[0]);
-  W('sword', 'blade_tip', [8.5, 0, -3], [1, 2, 1], blade);
-  W('sword', 'blade', [7.5, 2, -3], [3, 7, 1], blade);
-  W('sword', 'ricasso', [8, 9, -3], [2, 7, 1], (face, x, y) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[2] : BLADE[1]) : BLADE[0]));
-  const MEANDER = ['.TTkkT.', 'TT.kTTT', 'T..kk.T', '.TTk.TT', '..TkTT.', '.TTk.T.', 'T..kTT.'];   // k — клинок (прозрачно, виден сам клинок)
-  for (const [n, z, back] of [['meander_f', -3.1, false], ['meander_b', -1.9, true]]) W('sword', n, [5.5, 9, z], [7, 7, 0], (face, x, y) => {
-    if (face !== 'north' && face !== 'south') return null;
-    const ch = MEANDER[y]?.[(face === 'south') !== back ? 6 - x : x];
-    return ch === 'T' ? ((x + y) % 3 === 0 ? C.t : C.T) : null;
+  // клинок длиннее и острее: остриё сужается 3 → 2 → 1 пиксель
+  W('sword', 'blade_tip', [9, 0, -3], [1, 2, 1], blade);
+  W('sword', 'blade_tip2', [8.5, 2, -3], [2, 2, 1], blade);
+  W('sword', 'blade', [7.5, 4, -3], [3, 10, 1], blade);
+  // основание клинка — бежевый короб 5×9 с тёмной канавкой-ступенькой и крючком (по сетке референса, спереди;
+  // лево картинки — правая сторона моба). 'k' — канавка, '.' — прозрачно (из короба выходит клинок)
+  const RIC = ['TTTTT', 'TkTTT', 'TkkkT', 'TkTTT', 'TTkkk', 'TTkkT', '.kTkT', '.kTkT', '.kTTT'];
+  W('sword', 'ricasso', [6.5, 14, -3.5], [5, 9, 2], (face, x, y, f) => {
+    if (face === 'north' || face === 'south') { const ch = RIC[y]?.[face === 'north' ? x : 4 - x]; return ch === '.' ? null : ch === 'k' ? BLADE[0] : (x + y) % 4 === 0 ? C.t : C.T; }
+    return face === 'up' ? C.L : planks(face, x, y, f, 21);
   });
-  W('sword', 'guard_box', [7, 16, -4], [4, 4, 3], (face, x, y, f) => {
+  W('sword', 'guard_box', [7, 23, -4], [4, 4, 3], (face, x, y, f) => {
     if (face === 'north' && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
     return y === 0 ? C.L : planks(face, x, y, f, 11);
   });
-  W('sword', 'crossguard', [5.5, 20, -3.5], [7, 1, 2], (face, x) => (face === 'up' ? C.L : x === 0 || x === 6 ? C.u : C.T));
-  W('right_arm', 'fist', [7, 21, -4], [4, 4, 3], (face, x, y) => ramp(GLOVE, 1 + sh(face) + (hash(x, y, 61) < 0.3 ? 1 : 0)));   // кулак в тёмной перчатке на рукояти
-  W('sword', 'grip', [8, 25, -3], [2, 3, 1], (face, x, y) => (y === 1 ? C.k : C.b));
-  for (const [n, from, size] of [['ring_t', [6.5, 32, -3], [5, 1, 1]], ['ring_b', [6.5, 28, -3], [5, 1, 1]], ['ring_l', [6.5, 29, -3], [1, 3, 1]], ['ring_r', [10.5, 29, -3], [1, 3, 1]]])
+  W('sword', 'crossguard', [5.5, 27, -3.5], [7, 1, 2], (face, x) => (face === 'up' ? C.L : x === 0 || x === 6 ? C.u : C.T));
+  W('sword', 'grip_wrap', [7, 28, -4], [4, 4, 3], (face, x, y) => ramp(GLOVE, 1 + sh(face) + (hash(x, y, 61) < 0.3 ? 1 : 0)));   // тёмная обмотка рукояти
+  W('sword', 'grip', [8, 32, -3], [2, 3, 1], (face, x, y) => (y === 1 ? C.k : C.b));
+  for (const [n, from, size] of [['ring_t', [6.5, 39, -3], [5, 1, 1]], ['ring_b', [6.5, 35, -3], [5, 1, 1]], ['ring_l', [6.5, 36, -3], [1, 3, 1]], ['ring_r', [10.5, 36, -3], [1, 3, 1]]])
     W('sword', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : planks(face, x, y, f, 13)));
-  W('sword', 'spike', [11.5, 30, -3], [7, 1, 1], (face) => (face === 'up' ? C.M : C.b));
-  W('sword', 'spike_tip', [17.5, 31, -3], [1, 2, 1], () => C.b);
+  W('sword', 'spike', [11.5, 37, -3], [7, 1, 1], (face) => (face === 'up' ? C.M : C.b));
+  W('sword', 'spike_tip', [17.5, 38, -3], [1, 2, 1], () => C.b);
 
   /* ----- ноги: мантия с резьбой, обмотки, сапоги ----- */
   const leg = (face, x, y, f) => {

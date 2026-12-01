@@ -8,6 +8,7 @@ import { createPreview } from './preview.js';
 import { toolBar, toolOptions, brushPanel, colorPanel, palettePanel, outlinerPanel, propsPanel, libraryPanel, exportPanel, adjustPanel } from './panels.js';
 import { animPanel } from './animpanel.js';
 import { scriptPanel } from './scriptpanel.js';
+import { pixGrabPanel } from './pixgrab.js';
 import { libraryFilesPanel, keepInLibrary } from './librarypanel.js';
 import { soundPanel } from './soundpanel.js';
 import { modelToolsPanel } from './modeltools.js';
@@ -129,6 +130,7 @@ const bottom = dock('bottom', [
   { id: 'export', title: 'Экспорт', icon: 'export', tabs: ['mob'], el: exportPanel() },
   { id: 'sounds', title: 'Звуки', icon: 'sound', tabs: ['mob'], el: soundPanel() },
   { id: 'script', title: 'Скрипт', icon: 'code', tabs: BOTH, el: scriptPanel(editor) },
+  { id: 'pixgrab', title: 'Пиксели с фото', icon: 'grid', tabs: BOTH, nopad: true, el: pixGrabPanel() },
 ]);
 const showIn = (d, winId, tabId) => { d.show(tabId); wm.show(winId); };
 const TB = 46;

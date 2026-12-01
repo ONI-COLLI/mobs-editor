@@ -8,6 +8,10 @@ import { icon } from './icons.js';
 const MAX = 1400;   // больше не храним: localStorage не резиновый
 let shared = null;  // { src, img, data, w, h } — общая картинка активной вкладки
 const listeners = new Set();
+/** Текущая картинка-референс { src, w, h, data } или null — для вкладки «Пиксели с фото». */
+export const refImage = () => shared;
+/** Подписка на смену картинки референса. */
+export const onRefImage = (fn) => listeners.add(fn);
 const key = () => 'ref.img.' + app.tab;
 
 async function loadShared() {

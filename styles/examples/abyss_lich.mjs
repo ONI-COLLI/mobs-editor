@@ -74,7 +74,7 @@ export default (editor) => editor.batch(() => {
   bone('crown', 'hi_head', [0, 32, 0]);
   bone('plume', 'hi_head', [0, 34, 3]);
   bone('right_arm', 'body', [6, 22, 0]);
-  bone('staff', 'right_arm', [9, 12, -2]);
+  bone('sword', 'right_arm', [9, 14, -2]);
   bone('left_arm', 'body', [-6, 22, 0]);
   bone('mantle', 'body', [0, 24, 2.5]);
   bone('right_leg', 'root', [2, 12, 0]);
@@ -167,25 +167,30 @@ export default (editor) => editor.batch(() => {
   add('right_arm', 'shoulder_r', [4, 21, -2.5], [4, 3, 5], (face, x, y, f) => (y === 0 ? C.L : planks(face, x, y, f, 8)));
   add('left_arm', 'shoulder_l', [-9, 20, -3], [5, 4, 6], (face, x, y, f) => (y === 0 ? C.g : y === f.h - 1 ? C.u : ramp([C.b, C.B, C.k, C.M], 2 + sh(face) + (hash(x, y, 8) < 0.25 ? 1 : 0))));
 
-  /* ----- посох снизу вверх: древко с резьбой, короб с окном, воротник, рукоять, рамка, крюк ----- */
-  const shaft = (face, x, y, f) => ramp([C.b, C.B, C.m, C.M], 1 + sh(face) + (hash(x, y, 12) < 0.25 ? 1 : 0));
-  add('staff', 'staff_pole', [8, -Y0, -3], [2, 34, 2], shaft);
-  for (const [n, x, flip] of [['carve_r', 10, false], ['carve_l', 2, true]]) add('staff', n, [x, 0, -2], [6, 10, 0], (face, xx, y) => {
+  /* ----- меч, воткнутый в землю (снизу вверх): клинок с остриём, резьба у основания, гарда с камнем и
+     перекладиной, длинная рукоять с обмоткой, кольцо-навершие и шип сквозь него ----- */
+  const STEEL = ['#14191d', '#1b252c', '#24323b', '#32505a', '#3f5e69'];   // тёмная сине-серая сталь, как на референсе
+  add('sword', 'blade_tip', [8.5, -Y0, -2.5], [1, 2, 1], (face) => (face === 'north' || face === 'south' ? STEEL[3] : STEEL[1]));
+  add('sword', 'blade', [7.5, -Y0 + 2, -2.5], [3, 10, 1], (face, x, y, f) => {
+    if (face === 'north' || face === 'south') return x === 1 ? (y % 3 === 0 ? STEEL[1] : STEEL[0]) : y === 0 ? STEEL[3] : hash(x, y, 51) < 0.25 ? STEEL[4] : STEEL[3];   // кромки светлые, дол тёмный
+    return face === 'up' || face === 'down' ? STEEL[2] : STEEL[1];
+  });
+  for (const [n, x, flip] of [['carve_r', 10, false], ['carve_l', 2, true]]) add('sword', n, [x, 0, -2], [6, 10, 0], (face, xx, y) => {
     if (face !== 'north' && face !== 'south') return null;
     const ch = CURL[y]?.[flip !== (face === 'south') ? 5 - xx : xx];
     return ch === 'T' ? (y % 2 ? C.t : C.T) : null;
   });
-  add('staff', 'staff_box', [7, 10, -4], [4, 5, 4], (face, x, y, f) => {
-    if ((face === 'north' || face === 'south') && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // окно 2×2
+  add('sword', 'guard_box', [7, 10, -4], [4, 5, 4], (face, x, y, f) => {
+    if ((face === 'north' || face === 'south') && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
     if ((face === 'north' || face === 'south') && x <= 3 && y <= 3 && (x === 0 || x === 3 || y === 0 || y === 3)) return y === 0 ? C.L : C.r;
     return y === 0 ? C.L : planks(face, x, y, f, 11);
   });
-  add('staff', 'staff_collar', [6.5, 15, -4.5], [5, 1, 5], (face) => (face === 'up' ? C.L : C.T));
-  add('staff', 'staff_grip', [7.5, 17, -3.5], [3, 8, 3], (face, x, y, f) => ramp([C.b, C.B, C.k, C.M], 1 + sh(face) + (hash(x, y, 14) < 0.3 ? 1 : 0)));
-  for (const [n, from, size] of [['frame_t', [7, 31, -3.6], [4, 1, 1]], ['frame_b', [7, 28, -3.6], [4, 1, 1]], ['frame_l', [7, 29, -3.6], [1, 2, 1]], ['frame_r', [10, 29, -3.6], [1, 2, 1]]])
-    add('staff', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : planks(face, x, y, f, 13)));
-  add('staff', 'staff_hook', [11, 31, -2.5], [8, 1, 1], (face) => (face === 'up' ? C.M : C.b), [0, 0, 22.5], [11, 31.5, -2]);
-  add('staff', 'staff_hook_tip', [17.5, 32, -2.5], [1, 2, 1], () => C.b, [0, 0, 22.5], [18, 34.5, -2]);
+  add('sword', 'guard_bar', [4.5, 15, -3.5], [9, 1, 2], (face, x) => (face === 'up' ? C.L : x === 0 || x === 8 ? C.u : C.T));   // перекладина
+  add('sword', 'grip', [8, 16, -3], [2, 12, 2], (face, x, y) => ((x + y + (face === 'east' || face === 'south' ? 1 : 0)) % 4 === 0 ? C.t : ramp([C.b, C.B, C.k], 1 + (hash(x, y, 14) < 0.25 ? 1 : 0))));   // кожа с обмоткой по спирали
+  for (const [n, from, size] of [['ring_t', [7, 31, -3.6], [4, 1, 1]], ['ring_b', [7, 28, -3.6], [4, 1, 1]], ['ring_l', [7, 29, -3.6], [1, 2, 1]], ['ring_r', [10, 29, -3.6], [1, 2, 1]]])
+    add('sword', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : planks(face, x, y, f, 13)));
+  add('sword', 'spike', [11, 31, -2.5], [8, 1, 1], (face) => (face === 'up' ? C.M : C.b), [0, 0, 22.5], [11, 31.5, -2]);
+  add('sword', 'spike_tip', [17.5, 32, -2.5], [1, 2, 1], () => C.b, [0, 0, 22.5], [18, 34.5, -2]);
 
   /* ----- ноги: мантия с резьбой, обмотки, сапоги ----- */
   const leg = (face, x, y, f) => {

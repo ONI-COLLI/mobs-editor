@@ -33,8 +33,8 @@ const MASK = [
   'gggggggggg',
   'g...gg...g',   // прорези для глаз: сами глаза — на голове, слоем ниже
   'kkkkkkkkkk',
-  '.TBGGGGBG.',
-  'tTBkGGGGBT',
+  '..BGGGGB..',   // челюсть уже головы — как у головы под маской
+  '..BkGGGG..',
 ];
 // бока маски 8×10 (вдоль головы; индекс 7 — передний край): доски, зубцы сверху, бровь, тёмная полоса, челюсть
 const MASK_SIDE = [
@@ -44,10 +44,8 @@ const MASK_SIDE = [
   'tTtgTtTt',
   'TtTgtTtT',
   'gggggggg',
-  'tTBBtkkk',
+  'tTBBt...',   // ряд глаз: у переднего края прорезь — виден свет глаза на боку головы
   'kkkkkkkk',
-  'TtTktTtT',
-  'tT.tT.Tt',
 ];
 // грудь спереди 8×7: лоскуты у ворота, доски и заплатки, ромб-камень справа от центра (у моба)
 const CHEST = ['vbVbbVbv', 'TgTr.TtG', 'tTrcrTgt', 'TrcWcrTt', 'gTrcrtTg', 'tTGrTtgT', 'TtTgtTtT'];
@@ -81,21 +79,44 @@ export default (editor) => editor.batch(() => {
   bone('left_leg', 'root', [-2, 12, 0]);
   editor.addBone({ name: 'sigil', parent: 'root', origin: [0, 0, 0] });
 
-  /* ----- голова-маска 8×8 ----- */
-  add('hi_head', 'head', [-4, 24, -4], [8, 8, 8], (face, x, y, f) => {
-    if (face === 'north') { if (y === 4 && x !== 3 && x !== 4) return x === 1 || x === 6 ? C.W : C.c; return ramp([C.b, C.B, C.k], 1 + (hash(x, y, 2) < 0.2 ? 1 : 0)); }   // лицо под маской тёмное; глаза — на голове, светят сквозь прорези маски
-    if (face === 'up') return x === 3 || x === 4 ? C.k : planks(face, x, y, f);
-    if (y === 3) return C.G;                                                    // козырёк вокруг головы
-    if (y === 4) return (face === 'east' || face === 'west') && (x === 5 || x === 6) ? C.b : C.g;   // впадина сбоку
-    if (y === 5) return C.k;
-    if (face === 'south' && (x === 3 || x === 4) && y < 3) return C.k;
-    return planks(face, x, y, f);
+  /* ----- голова — не ровный куб (по референсу): сверху вниз
+     рваный верх из досок разной высоты с провалами → лоб с нависающей бровью → глаза в углублении на 1 px,
+     свет заходит на бока → выступающая серая полоса → челюсть уже на 1 px с каждой стороны и утоплена назад ----- */
+  const headSide = (face, x, y, f) => (face === 'south' && (x === 3 || x === 4) ? C.k : planks(face, x, y, f));
+  add('hi_head', 'head', [-4, 28, -4], [8, 3, 8], (face, x, y, f) => {
+    if (face === 'up') return ramp([C.b, C.B, C.k], 1 + (hash(x, y, 5) < 0.3 ? 1 : 0));   // внутри, между досками — темно
+    if (face === 'down') return C.b;
+    if (face === 'north') return y === 2 ? C.G : ramp([C.b, C.B, C.k], 1 + (hash(x, y, 2) < 0.2 ? 1 : 0));   // нижний ряд — бровь
+    return y === 2 ? C.G : headSide(face, x, y, f);
   });
-  // корона: планки разной высоты, по центру — высокая тёмная
+  // ряд глаз: углубление даёт маска перед ним (бровь и полоса маски нависают над прорезью); на боках светится передний пиксель
+  add('hi_head', 'head_eyes', [-4, 27, -4], [8, 1, 8], (face, x, y, f) => {
+    if (face === 'north') return x === 3 || x === 4 ? C.b : x === 1 || x === 6 ? C.W : C.c;
+    if (face === 'east') return x === f.w - 1 ? C.c : x === f.w - 2 ? C.v : x === 1 || x === 2 ? C.b : C.g;   // у east перёд справа
+    if (face === 'west') return x === 0 ? C.c : x === 1 ? C.v : x === f.w - 2 || x === f.w - 3 ? C.b : C.g;
+    return C.b;
+  });
+  add('hi_head', 'head_band', [-4, 26, -4], [8, 1, 8], (face, x) => (face === 'up' ? C.G : face === 'north' ? (x % 3 === 1 ? C.g : C.G) : face === 'down' ? C.k : C.g));
+  add('hi_head', 'head_jaw', [-3, 24, -3], [6, 2, 7], (face, x, y, f) => (face === 'north' ? ramp([C.B, C.k, C.g], 1 + (hash(x, y, 9) < 0.3 ? 1 : 0)) : face === 'up' || face === 'down' ? C.b : planks(face, x, y, f, 17)));
+  // рваный верх: по краю макушки доски 1×1 разной высоты (0 — провал, видно тёмное нутро)
+  const RIM = [[2, 1, 0, 3, 2, 0, 1, 2], [1, 2, 0, 2, 1, 3, 0, 2], [2, 0, 1, 2, 0, 2, 1, 1], [1, 3, 2, 0, 1, 2, 0, 3]];   // перёд, право (+X), зад, лево; по 8
+  const rim = [];
+  for (let i = 0; i < 8; i++) {
+    rim.push([-4 + i, -4, RIM[0][7 - i]]);           // перёд: слева направо картинки (+X → −X) — по x от −4
+    rim.push([3, -4 + i, RIM[1][i]]);                // правый бок (+X), спереди назад
+    rim.push([3 - i, 3, RIM[2][i]]);                 // зад
+    rim.push([-4, 3 - i, RIM[3][i]]);                // левый бок (−X), сзади вперёд
+  }
+  const seen = new Set();
+  rim.forEach(([x, z, hgt], k) => {
+    const key = x + ',' + z; if (!hgt || seen.has(key)) return; seen.add(key);
+    add('hi_head', 'head_rim' + k, [x, 31, z], [1, hgt, 1], (face, xx, y, f) => (face === 'up' ? C.L : face === 'down' ? C.b : y === 0 ? C.T : planks(face, k, y, f, 29)));
+  });
+  // корона: планки разной высоты, по центру — высокая тёмная (стоят на макушке, она теперь на y 31)
   const slat = (dark) => (face, x, y, f) => (dark ? ramp([C.B, C.k, C.g], 1 + sh(face) + (y === 0 ? 1 : 0)) : y === 0 ? (face === 'up' ? C.L : C.T) : planks(face, x, y, f, 7));
   for (const [n, x, z, w, hgt, dark] of [['slat_c', -1, -2, 2, 6, true],
-    ['slat_e', 3, -1, 1, 3, false], ['slat_w', -4, -1, 1, 4, false], ['slat_b1', 0, 3, 2, 5, true], ['slat_b2', -3, 3, 1, 3, false], ['slat_b3', 2, 3, 1, 3, false]])
-    add('crown', n, [x, 32, z], [w, hgt, 1], slat(dark));
+    ['slat_e', 2, -1, 1, 3, false], ['slat_w', -3, -1, 1, 4, false], ['slat_b1', 0, 2, 2, 5, true], ['slat_b2', -3, 2, 1, 3, false], ['slat_b3', 1, 2, 1, 3, false]])
+    add('crown', n, [x, 31, z], [w, hgt + 1, 1], slat(dark));
   // маска вторым слоем: плоскость перед лицом, низ на уровне низа головы, зубцы на 3 ряда выше макушки
   editor.addCube({ name: 'mask', bone: 'hi_head', from: [-5, 24 + Y0, -4.4], size: [10, 11, 0] });
   paint('mask', (face, x, y) => {
@@ -105,7 +126,7 @@ export default (editor) => editor.batch(() => {
   });
   // бока маски: плоскости вдоль боков головы, чуть снаружи
   for (const [n, x, outer] of [['mask_right', 4.4, 'east'], ['mask_left', -4.4, 'west']]) {
-    editor.addCube({ name: n, bone: 'hi_head', from: [x, 24 + Y0, -4.4], size: [0, 10, 8] });
+    editor.addCube({ name: n, bone: 'hi_head', from: [x, 26 + Y0, -4.4], size: [0, 8, 8] });   // до полосы: ниже — узкая челюсть
     paint(n, (face, xx, y) => {
       if (face !== 'east' && face !== 'west') return null;
       const ch = MASK_SIDE[y]?.[face === 'east' ? xx : 7 - xx];               // у east слева зад, у west слева перёд

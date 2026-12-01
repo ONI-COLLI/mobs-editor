@@ -173,21 +173,20 @@ export default (editor) => editor.batch(() => {
   const BLADE = ['#2b3236', '#323d42', '#3d4a4f', '#4a585d'], GLOVE = ['#1a1517', '#211b1d', '#2a2224', '#33292b'];
   const W = (bone, name, from, size, fn, rot, origin) => add(bone, name, [from[0], from[1] - Y0, from[2]], size, fn, rot, origin && [origin[0], origin[1] - Y0, origin[2]]);   // y — мировой
   const blade = (face, x, y, f) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[3] : x === f.w - 1 ? BLADE[1] : BLADE[2]) : face === 'up' || face === 'down' ? BLADE[2] : BLADE[0]);
-  // клинок 4 пикселя, как на фото (ровно под видимым низом рикассо); остриё сужается 4 → 3 → 2 → 1
+  // клинок — цельный, 4 пикселя, от острия до короба гарды; остриё сужается 4 → 3 → 2 → 1
   W('sword', 'blade_tip', [9, 0, -3], [1, 2, 1], blade);
   W('sword', 'blade_tip2', [8.5, 2, -3], [2, 2, 1], blade);
   W('sword', 'blade_tip3', [8, 4, -3], [3, 2, 1], blade);
-  W('sword', 'blade', [7.5, 6, -3], [4, 8, 1], blade);
-  // основание клинка — бежевый короб 5×9 с тёмной канавкой-ступенькой и крючком (по сетке референса, спереди;
-  // лево картинки — правая сторона моба). 'k' — канавка, '.' — прозрачно (из короба выходит клинок)
-  // узор снят с фото по сетке перспективы (вкладка «Пиксели с фото» / work/sword_grid.png): пиксель ≈ 16×17.7 px фото
-  const RIC = ['kTTTT', 'TTTTT', 'kkkTT', 'kTTTT', 'TTkkT', 'kkkTT', 'kTTT.', 'kTkk.', 'kTTk.'];
-  W('sword', 'ricasso', [6.5, 14, -3.5], [5, 9, 2], (face, x, y, f) => {
-    if (face === 'north' || face === 'south') { const ch = RIC[y]?.[face === 'north' ? x : 4 - x]; return ch === '.' ? null : ch === 'k' ? (y % 3 === 1 ? C.b : C.K) : (x + y) % 4 === 0 ? C.t : C.T; }
-    return face === 'up' ? C.L : planks(face, x, y, f, 21);
+  W('sword', 'blade', [7.5, 6, -3], [4, 17, 1], blade);
+  // бежевый узор у основания клинка — 2D-накладка (плоскость) поверх клинка, не короб. Снят с фото по сетке перспективы
+  // (вкладка «Пиксели с фото» / work/sword_grid.png, пиксель ≈ 16×17.7 px фото). Лево картинки — правая сторона моба (+X):
+  // 2 столбца крючка, затем 5 столбцов узора. 'T' — бежевый, '.' — прозрачно (там виден клинок)
+  const RIC = ['kTTTT', 'TTTTT', 'kkkTT', 'kTTTT', 'TTkkT', 'kkkTT', 'kTTT.', 'kTkk.', 'kTTk.']
+    .map((r, i) => (i === 4 ? 'TT' : '..') + r.replace(/k/g, '.'));
+  W('sword', 'ricasso', [6.5, 14, -3.1], [7, 9, 0], (face, x, y) => {
+    const ch = RIC[y]?.[face === 'north' ? x : 6 - x];
+    return ch === 'T' ? ((x + y) % 4 === 0 ? C.t : C.T) : null;
   });
-  // крючок: 2 пикселя наружу (+X) на уровне ряда 'TTkkT'
-  W('sword', 'ricasso_hook', [11.5, 18, -3], [2, 1, 1], (face, x) => (face === 'up' ? C.L : face === 'down' ? C.u : x === 1 ? C.t : C.T));
   W('sword', 'guard_box', [7, 23, -4], [4, 4, 3], (face, x, y, f) => {
     if (face === 'north' && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
     return y === 0 ? C.L : planks(face, x, y, f, 11);

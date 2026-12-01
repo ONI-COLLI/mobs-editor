@@ -31,10 +31,23 @@ const MASK = [
   'TtGGTGGttT',
   'ttTGTGGTtT',
   'gggggggggg',
-  'gcCcggcCcg',
+  'g...gg...g',   // прорези для глаз: сами глаза — на голове, слоем ниже
   'kkkkkkkkkk',
   '.TBGGGGBG.',
   'tTBkGGGGBT',
+];
+// бока маски 8×10 (вдоль головы; индекс 7 — передний край): доски, зубцы сверху, бровь, тёмная полоса, челюсть
+const MASK_SIDE = [
+  '..T..t.T',
+  '.tT.Tt.T',
+  'TtTGtTtT',
+  'tTtgTtTt',
+  'TtTgtTtT',
+  'gggggggg',
+  'tTBBtkkk',
+  'kkkkkkkk',
+  'TtTktTtT',
+  'tT.tT.Tt',
 ];
 // грудь спереди 8×7: лоскуты у ворота, доски и заплатки, ромб-камень справа от центра (у моба)
 const CHEST = ['vbVbbVbv', 'TgTr.TtG', 'tTrcrTgt', 'TrcWcrTt', 'gTrcrtTg', 'tTGrTtgT', 'TtTgtTtT'];
@@ -70,7 +83,7 @@ export default (editor) => editor.batch(() => {
 
   /* ----- голова-маска 8×8 ----- */
   add('hi_head', 'head', [-4, 24, -4], [8, 8, 8], (face, x, y, f) => {
-    if (face === 'north') return y === 4 && (x === 1 || x === 2 || x === 5 || x === 6) ? C.e : ramp([C.b, C.B, C.k], 1 + (hash(x, y, 2) < 0.2 ? 1 : 0));   // лицо под маской тёмное, глаза светят сквозь щели
+    if (face === 'north') { if (y === 4 && x !== 3 && x !== 4) return x === 1 || x === 6 ? C.W : C.c; return ramp([C.b, C.B, C.k], 1 + (hash(x, y, 2) < 0.2 ? 1 : 0)); }   // лицо под маской тёмное; глаза — на голове, светят сквозь прорези маски
     if (face === 'up') return x === 3 || x === 4 ? C.k : planks(face, x, y, f);
     if (y === 3) return C.G;                                                    // козырёк вокруг головы
     if (y === 4) return (face === 'east' || face === 'west') && (x === 5 || x === 6) ? C.b : C.g;   // впадина сбоку
@@ -90,6 +103,15 @@ export default (editor) => editor.batch(() => {
     const ch = MASK[y]?.[face === 'north' ? x : 9 - x];
     return ch && ch !== '.' ? MC[ch] : null;
   });
+  // бока маски: плоскости вдоль боков головы, чуть снаружи
+  for (const [n, x, outer] of [['mask_right', 4.4, 'east'], ['mask_left', -4.4, 'west']]) {
+    editor.addCube({ name: n, bone: 'hi_head', from: [x, 24 + Y0, -4.4], size: [0, 10, 8] });
+    paint(n, (face, xx, y) => {
+      if (face !== 'east' && face !== 'west') return null;
+      const ch = MASK_SIDE[y]?.[face === 'east' ? xx : 7 - xx];               // у east слева зад, у west слева перёд
+      return ch && ch !== '.' ? MC[ch] : null;
+    });
+  }
   // дым: волнистые тёмно-синие языки за головой, загибаются к левой стороне моба
   const TONGUE = [{ x: 9, w: 11, top: 0.0, lean: 9 }, { x: 4, w: 8, top: 0.3, lean: 6 }, { x: 15, w: 9, top: 0.18, lean: 6 }];
   add('smoke', 'smoke', [-12, 28, 4.5], [22, 26, 0], (face, x, y, f) => {

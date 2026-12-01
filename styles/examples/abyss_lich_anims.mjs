@@ -14,10 +14,104 @@
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
 
 const R0 = [9.5, -2.5];                      // где стоит меч (x, z), центр орбиты — ось лича
-const orbit = (deg, r, h = 0) => { const a = (deg * Math.PI) / 180; return [r * Math.cos(a) - R0[0], h, r * Math.sin(a) - R0[1]]; };
 const A0 = (Math.atan2(R0[1], R0[0]) * 180) / Math.PI;   // угол меча в покое (≈ −15°)
 const round = (v) => Math.round(v * 100) / 100;
 const K = (t, v, ease) => (ease ? [t, ...v.map(round), ease] : [t, ...v.map(round)]);
+
+/* ----- движение меча по всем осям: траектория задаётся формулой времени, ключи — каждые 0.05 с ----- */
+const PI = Math.PI, TAU = 2 * PI;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp01((t - a) / (b - a));                       // доля пути на отрезке [a, b]
+const sm = (p) => p * p * (3 - 2 * p);                                        // плавно с обоих концов
+const eIn = (p) => p * p, eOut = (p) => 1 - (1 - p) * (1 - p);
+const mix = (a, b, p) => a + (b - a) * p;
+const damp = (tau, freq, k) => (tau <= 0 ? 0 : Math.exp(-k * tau) * Math.sin(freq * tau));   // затухающая дрожь
+/** f(t) → [px, py, pz, rx, ry, rz] (добавка к позе покоя) → ключи position и rotation */
+const swordKeys = (len, f, step = 0.05) => {
+  const position = [], rotation = [];
+  for (let i = 0; i <= Math.round(len / step); i++) {
+    const t = Math.round(i * step * 100) / 100, v = f(t).map(round);
+    position.push([t, v[0], v[1], v[2]]); rotation.push([t, v[3], v[4], v[5]]);
+  }
+  return { position, rotation };
+};
+
+const SW = {
+  // парит рядом: медленная «восьмёрка», наклоны по всем осям; в 1.6–2.8 с — флориш: взлёт, кувырок через остриё и оборот вокруг клинка
+  idle: swordKeys(4, (t) => {
+    const w = TAU / 4, lift = Math.sin(PI * sm(seg(t, 1.5, 2.9)));
+    return [
+      0.8 * Math.sin(w * t) + lift, 1 + 1.2 * Math.sin(2 * w * t + 0.6) + 6 * lift, 0.6 * Math.sin(w * t + 1.2) - 2 * lift,
+      5 * Math.sin(w * t + 0.5) + 360 * sm(seg(t, 1.7, 2.7)),
+      12 * Math.sin(w * t) + 360 * sm(seg(t, 1.6, 2.8)),
+      -4 + 4 * Math.sin(w * t + 2) - 12 * lift,
+    ];
+  }),
+  // летит следом, с запаздыванием: остриё назад, покачивается и «рыщет»
+  walk: swordKeys(1.2, (t) => {
+    const w = TAU / 1.2;
+    return [1 + 0.4 * Math.sin(w * t), 2.5 + 0.8 * Math.sin(w * t - 0.8), 3 + 0.6 * Math.sin(w * t + 0.5),
+      -18 + 4 * Math.sin(w * t - 1), 6 * Math.sin(w * t), -7 + 3 * Math.sin(2 * w * t)];
+  }),
+  // падает с неба, кувыркаясь и вращаясь, втыкается, подпрыгивает и дрожит
+  spawn: swordKeys(2.6, (t) => {
+    const p = seg(t, 1.2, 1.8), q = seg(t, 1.0, 1.8), tau = t - 1.8;
+    const y = t < 1.8 ? 90 * (1 - eIn(p)) - 3 * eIn(p) : mix(-3, 0, sm(seg(t, 1.8, 2.6))) + 2.5 * Math.sin(PI * seg(t, 1.8, 2.15));
+    return [3 * (1 - p) * Math.sin(5 * p), y, -2 * (1 - p) * Math.cos(4 * p),
+      360 * eOut(q) + 6 * damp(tau, 22, 5), 1080 * eOut(q), 14 * damp(tau, 18, 4)];
+  }),
+  // качается всё сильнее, заваливается набок, отскакивает от земли и замирает
+  death: swordKeys(3, (t) => {
+    const g = seg(t, 0, 0.6), q = eIn(seg(t, 0.6, 1.1)), tau = t - 1.1;
+    return [17 * q, Math.sin(PI * g) * 1.5 - 19 * q + 1.5 * Math.max(0, damp(tau, 14, 6)), 2 * q,
+      8 * q + 3 * Math.sin(20 * t) * g * (1 - q), 20 * q, 6 * Math.sin(25 * t) * g * (1 - q) + 88 * q + 8 * damp(tau, 20, 6)];
+  }),
+  // замах назад-вверх → летит бумерангом вперёд и обратно, кувыркаясь через остриё и закладывая вираж → ловится
+  sword_throw: swordKeys(1.8, (t) => {
+    if (t <= 0.45) { const p = sm(seg(t, 0, 0.45)); return [-2 * p, 8 * p, 5 * p, 100 * p, -25 * p, 10 * p]; }
+    if (t <= 1.55) {
+      const s = seg(t, 0.45, 1.55);
+      return [-2 + 9 * Math.sin(TAU * s), 8 + 3 * Math.sin(PI * s), 5 - 51 * Math.sin(PI * s),
+        100 + 1080 * s, -25 + 40 * Math.sin(PI * s), 10 * (1 - s) + 20 * Math.sin(TAU * s)];
+    }
+    const p = sm(seg(t, 1.55, 1.8)), tau = t - 1.55;
+    return [mix(-2, 0, p), mix(8, 0, p), mix(5, 0, p), mix(1180, 1440, p), mix(-25, 0, p), 8 * damp(tau, 30, 8)];
+  }),
+  // взлетает по спирали над головой, раскручиваясь с прецессией (как волчок) → целится → обрушивается → дрожит в земле → флориш назад
+  blade_fall: swordKeys(2.2, (t) => {
+    const pr = sm(seg(t, 0, 0.7)), r = 3 * Math.sin(PI * pr), sp = seg(t, 0, 1.3), ph = 6 * PI * sp, A = 14 * Math.sin(PI * sp);
+    const aim = sm(seg(t, 1.15, 1.3)), drop = eIn(seg(t, 1.3, 1.45)), tau = t - 1.45, back = sm(seg(t, 1.9, 2.2));
+    let x = -9.5 * pr + r * Math.cos(4 * PI * pr), y = 38 * pr + (t > 0.7 && t < 1.3 ? Math.sin(TAU * (t - 0.7) / 0.6) : 0), z = 2.5 * pr + r * Math.sin(4 * PI * pr);
+    x = mix(x, -9.5, drop); y = mix(y, -6, drop); z = mix(z, -18, drop);
+    x = mix(x, 0, back); z = mix(z, 0, back); y = mix(y, 0, back) + 6 * Math.sin(PI * back);
+    const rx = A * Math.sin(ph) + 20 * aim * (1 - back) + 3 * damp(tau, 35, 8), ry = 1080 * eIn(sp) + 360 * back, rz = A * Math.cos(ph) + 6 * damp(tau, 40, 8);
+    return [x, y, z, rx, ry, rz];
+  }),
+  // плашмя кружит вокруг лича двумя кругами: радиус «дышит», меч то ныряет, то взмывает, клинок по касательной
+  blade_orbit: swordKeys(2.4, (t) => {
+    const env = sm(seg(t, 0, 0.35)) * (1 - sm(seg(t, 2.05, 2.4))), s = sm(seg(t, 0.2, 2.2));
+    const th = A0 + 720 * s, a = (th * PI) / 180, R = mix(Math.hypot(R0[0], R0[1]), 16 + 2 * Math.sin(4 * PI * s), env);
+    return [R * Math.cos(a) - R0[0], (-2 + 3 * Math.sin(2 * a)) * env, R * Math.sin(a) - R0[1],
+      15 * Math.sin(2 * a) * env, -(th - A0), 90 * env + 10 * Math.sin(3 * a) * env];
+  }),
+  // встаёт перед личем, гаснущим вращением → вонзается → гудит (дрожь) и медленно проворачивается → выдёргивается и возвращается дугой
+  soul_summon: swordKeys(2.6, (t) => {
+    const p = eOut(seg(t, 0, 0.6)), d = eIn(seg(t, 0.6, 0.8)), ch = seg(t, 0.8, 2.2), back = sm(seg(t, 2.2, 2.6)), tau = t - 0.8;
+    const hum = Math.sin(PI * ch) * (t < 2.2 ? 1 : 0);
+    let x = -9.5 * p, y = 10 * p + 4 * Math.sin(PI * p), z = -10 * p;
+    y = mix(y, -5, d);
+    x = mix(x, 0, back); z = mix(z, 0, back); y = mix(y, 0, back) + 8 * Math.sin(PI * back);
+    return [x, y, z,
+      10 * Math.sin(PI * p) * (1 - d) + 1.5 * Math.sin(47 * t) * hum + 4 * damp(tau, 30, 7),
+      720 * eOut(seg(t, 0, 0.9)) + 30 * ch + mix(0, 330, back),
+      20 * Math.sin(PI * p) * (1 - d) + 2 * Math.sin(60 * t) * hum + 7 * damp(tau, 36, 7)];
+  }),
+  // вздрагивает в сторону проклятия: отшатывается, поворачивается к цели и успокаивается с затухающей дрожью
+  curse: swordKeys(1, (t) => {
+    const e = sm(seg(t, 0.25, 0.45)) * (1 - sm(seg(t, 0.55, 1))), tau = t - 0.45, wob = damp(tau, 25, 6);
+    return [2 * e, 2 * e + wob, -2 * e, -10 * e + 6 * wob, 25 * e + 8 * wob, -18 * e + 10 * wob];
+  }),
+};
 
 export default (editor) => editor.batch(() => {
   /* ----- idle: парение 4 с ----- */
@@ -32,11 +126,7 @@ export default (editor) => editor.batch(() => {
     left_leg: { rotation: [K(0, [10, 0, -2]), K(1, [5, 0, -2], 'smooth'), K(2, [10, 0, -2], 'smooth'), K(3, [5, 0, -2], 'smooth'), K(4, [10, 0, -2], 'smooth')] },
     mantle: { rotation: [K(0, [-4, 0, 0]), K(1, [-8, 0, 1], 'smooth'), K(2, [-4, 0, 0], 'smooth'), K(3, [-8, 0, -1], 'smooth'), K(4, [-4, 0, 0], 'smooth')] },
     plume: { rotation: [K(0, [0, 0, 0]), K(1, [-4, 0, 3], 'smooth'), K(2, [2, 0, 0], 'smooth'), K(3, [-4, 0, -3], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
-    // меч: покачивается в противофазе к личу; в 1.6–2.6 c взлетает, делает оборот вокруг клинка с наклоном и опускается
-    sword: {
-      position: [K(0, [0, 1, 0]), K(1, [0, 0, 0], 'smooth'), K(1.6, [1, 5, -1], 'smooth'), K(2.6, [1, 5, -1]), K(3.1, [0, 2, 0], 'smooth'), K(4, [0, 1, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(1.6, [0, 0, -8], 'smooth'), K(1.85, [0, 90, -14]), K(2.1, [0, 180, -14]), K(2.35, [0, 270, -14]), K(2.6, [0, 360, -8], 'smooth'), K(3.1, [0, 360, 0], 'smooth'), K(4, [0, 360, 0])],
-    },
+    sword: SW.idle,
   } });
 
   /* ----- walk: полёт вперёд 1.2 с ----- */
@@ -50,11 +140,7 @@ export default (editor) => editor.batch(() => {
     left_leg: { rotation: [K(0, [-32, 0, -2]), K(0.6, [-25, 0, -2], 'smooth'), K(1.2, [-32, 0, -2], 'smooth')] },
     mantle: { rotation: [K(0, [-22, 0, 0]), K(0.3, [-28, 0, 2], 'smooth'), K(0.6, [-22, 0, 0], 'smooth'), K(0.9, [-28, 0, -2], 'smooth'), K(1.2, [-22, 0, 0], 'smooth')] },
     plume: { rotation: [K(0, [-4, 0, 0]), K(0.3, [-7, 0, 3], 'smooth'), K(0.6, [-4, 0, 0], 'smooth'), K(0.9, [-7, 0, -3], 'smooth'), K(1.2, [-4, 0, 0], 'smooth')] },
-    // меч летит рядом, остриём чуть назад
-    sword: {
-      position: [K(0, [1, 2, 2]), K(0.6, [1, 3, 2], 'smooth'), K(1.2, [1, 2, 2], 'smooth')],
-      rotation: [K(0, [-15, 0, -6]), K(0.6, [-18, 0, -8], 'smooth'), K(1.2, [-15, 0, -6], 'smooth')],
-    },
+    sword: SW.walk,
   } });
 
   /* ----- spawn: поднимается из бездны, меч падает с неба 2.6 с ----- */
@@ -64,18 +150,12 @@ export default (editor) => editor.batch(() => {
     hi_head: { rotation: [K(0, [-30, 0, 0]), K(1.4, [-30, 0, 0]), K(1.9, [15, 0, 0], 'smooth'), K(2.6, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(1.5, [0, 0, 10]), K(1.8, [60, 0, 40], 'smooth'), K(2.6, [0, 0, 0], 'smooth')] },
     left_arm: { rotation: [K(0, [0, 0, 0]), K(1.5, [0, 0, -10]), K(1.8, [60, 0, -40], 'smooth'), K(2.6, [0, 0, 0], 'smooth')] },
-    sword: {
-      position: [K(0, [0, 90, 0]), K(1.4, [0, 90, 0]), K(1.8, [0, -3, 0]), K(2.0, [0, 1, 0], 'smooth'), K(2.6, [0, 0, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(1.4, [0, 0, 0]), K(1.8, [0, 360, 0]), K(2.6, [0, 360, 0])],
-    },
+    sword: SW.spawn,
   } });
 
   /* ----- death: меч падает, лич оседает и уходит в бездну 3 с (замирает) ----- */
   editor.addAnimation({ name: 'death', length: 3, loop: 'hold', bones: {
-    sword: {
-      position: [K(0, [0, 0, 0]), K(0.6, [3, 0, 0], 'smooth'), K(1.1, [10, -18, 0])],
-      rotation: [K(0, [0, 0, 0]), K(0.6, [0, 0, 20], 'smooth'), K(1.1, [0, 0, 88])],
-    },
+    sword: SW.death,
     root: { position: [K(0, [0, 0, 0]), K(0.4, [0, 2, 0], 'smooth'), K(1.0, [0, -2, 0]), K(1.8, [0, -2, 0]), K(3, [0, -38, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.4, [12, 0, 0], 'smooth'), K(1.0, [-28, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [25, 0, 0], 'smooth'), K(1.0, [-35, 0, 0], 'smooth')] },
@@ -86,17 +166,12 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- sword_throw: метание меча 1.8 с ----- */
-  const spin = [];   // кувырок остриём вперёд: по 180° на ключ
-  for (let i = 0; i <= 6; i++) spin.push(K(0.6 + i * 0.15, [90 + i * 180, 0, 0]));
   editor.addAnimation({ name: 'sword_throw', length: 1.8, loop: 'once', bones: {
     body: { rotation: [K(0, [0, 0, 0]), K(0.4, [6, -15, 0], 'smooth'), K(0.6, [-10, 12, 0]), K(1.4, [-4, 6, 0], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [5, 10, 0], 'smooth'), K(0.6, [-5, -8, 0]), K(1.8, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [-50, 0, 25], 'smooth'), K(0.6, [80, 0, 10]), K(1.3, [70, 0, 10]), K(1.55, [40, 0, 20], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [20, 0, -20], 'smooth'), K(0.6, [-30, 0, -15]), K(1.8, [0, 0, 0], 'smooth')] },
-    sword: {
-      position: [K(0, [0, 0, 0]), K(0.4, [-2, 8, 4], 'smooth'), K(0.6, [-4, 6, -6]), K(1.05, [-6, 6, -46], 'smooth'), K(1.5, [-2, 6, -6], 'smooth'), K(1.8, [0, 0, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(0.4, [90, 0, 0], 'smooth'), ...spin.slice(1), K(1.8, [1080, 0, 0], 'smooth')],
-    },
+    sword: SW.sword_throw,
   } });
 
   /* ----- blade_fall: падение клинка 2.2 с ----- */
@@ -107,21 +182,10 @@ export default (editor) => editor.batch(() => {
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [165, 0, 10], 'smooth'), K(1.3, [170, 0, 10]), K(1.45, [50, 0, 5]), K(1.9, [45, 0, 5]), K(2.2, [0, 0, 0], 'smooth')] },
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [140, 0, -15], 'smooth'), K(1.3, [150, 0, -15]), K(1.45, [40, 0, -5]), K(2.2, [0, 0, 0], 'smooth')] },
     mantle: { rotation: [K(0, [0, 0, 0]), K(1.3, [-6, 0, 0], 'smooth'), K(1.45, [-25, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
-    // взлёт над головой → раскрутка → удар остриём в землю перед личем → возврат
-    sword: {
-      position: [K(0, [0, 0, 0]), K(0.6, [-9.5, 34, 2.5], 'smooth'), K(1.3, [-9.5, 38, 2.5]), K(1.45, [-9.5, -6, -18]), K(1.9, [-9.5, -6, -18]), K(2.2, [0, 0, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(0.6, [0, 180, 0], 'smooth'), K(0.8, [0, 360, 0]), K(1.0, [0, 540, 0]), K(1.2, [0, 720, 0]), K(1.3, [0, 720, 0], 'smooth'), K(1.45, [-15, 720, 0]), K(1.9, [-15, 720, 0]), K(2.2, [0, 720, 0], 'smooth')],
-    },
+    sword: SW.blade_fall,
   } });
 
   /* ----- blade_orbit: вихрь — меч плашмя кружит вокруг лича 2.4 с ----- */
-  const orb = [K(0, [0, 0, 0])], orbRot = [K(0, [0, 0, 0])];
-  for (let i = 0; i <= 16; i++) {                       // два круга по 8 ключей, радиус 16, на высоте пояса
-    const t = 0.3 + i * 0.1125;
-    orb.push(K(t, orbit(A0 + i * 45, 16, -2), i === 0 ? 'smooth' : undefined));
-    orbRot.push(K(t, [0, -i * 90, 90], i === 0 ? 'smooth' : undefined));
-  }
-  orb.push(K(2.4, [0, 0, 0], 'smooth')); orbRot.push(K(2.4, [0, -1440, 0], 'smooth'));
   editor.addAnimation({ name: 'blade_orbit', length: 2.4, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.3, [0, 3, 0], 'smooth'), K(2.1, [0, 3, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.3, [4, 0, 0], 'smooth'), K(1.2, [4, -20, 0], 'smooth'), K(2.1, [4, 20, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
@@ -130,7 +194,7 @@ export default (editor) => editor.batch(() => {
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [0, 0, -70], 'smooth'), K(2.1, [0, 0, -75]), K(2.4, [0, 0, 0], 'smooth')] },
     mantle: { rotation: [K(0, [0, 0, 0]), K(0.3, [-15, 0, 0], 'smooth'), K(2.1, [-18, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     plume: { rotation: [K(0, [0, 0, 0]), K(0.3, [-4, 0, 8], 'smooth'), K(2.1, [-4, 0, -8]), K(2.4, [0, 0, 0], 'smooth')] },
-    sword: { position: orb, rotation: orbRot },
+    sword: SW.blade_orbit,
   } });
 
   /* ----- soul_summon: призыв душ 2.6 с (позже — призрачные руки и души из знака) ----- */
@@ -142,11 +206,7 @@ export default (editor) => editor.batch(() => {
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.8, [-10, 0, -10], 'smooth'), K(1.4, [160, 0, -25], 'smooth'), K(2.1, [165, 0, -28]), K(2.6, [0, 0, 0], 'smooth')] },
     mantle: { rotation: [K(0, [0, 0, 0]), K(1.4, [-20, 0, 0], 'smooth'), K(2.1, [-22, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
     plume: { rotation: [K(0, [0, 0, 0]), K(1.4, [8, 0, 3], 'smooth'), K(2.1, [6, 0, -3]), K(2.6, [0, 0, 0], 'smooth')] },   // голова запрокинута — коса висит
-    // меч встаёт перед личем и вонзается в землю
-    sword: {
-      position: [K(0, [0, 0, 0]), K(0.5, [-9.5, 8, -10], 'smooth'), K(0.8, [-9.5, -5, -10]), K(2.2, [-9.5, -5, -10]), K(2.6, [0, 0, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(0.5, [0, 90, 0], 'smooth'), K(0.8, [0, 90, 0]), K(2.2, [0, 90, 0]), K(2.6, [0, 0, 0], 'smooth')],
-    },
+    sword: SW.soul_summon,
     // знак на земле разгорается и проворачивается
     sigil: {
       scale: [K(0, [1, 1, 1]), K(0.8, [1, 1, 1]), K(1.1, [1.45, 1, 1.45], 'smooth'), K(1.6, [1.3, 1, 1.3], 'smooth'), K(2.1, [1.4, 1, 1.4], 'smooth'), K(2.6, [1, 1, 1], 'smooth')],
@@ -161,9 +221,6 @@ export default (editor) => editor.batch(() => {
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [-30, 0, -45], 'smooth'), K(0.45, [95, 0, -5]), K(0.7, [90, 0, -8]), K(1, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.45, [-15, 0, 20]), K(1, [0, 0, 0], 'smooth')] },
     mantle: { rotation: [K(0, [0, 0, 0]), K(0.45, [-14, 0, 4]), K(1, [0, 0, 0], 'smooth')] },
-    sword: {
-      position: [K(0, [0, 0, 0]), K(0.45, [2, 2, 1]), K(1, [0, 0, 0], 'smooth')],
-      rotation: [K(0, [0, 0, 0]), K(0.45, [0, 0, -18]), K(1, [0, 0, 0], 'smooth')],
-    },
+    sword: SW.curse,
   } });
 });

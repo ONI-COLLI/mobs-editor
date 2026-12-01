@@ -41,9 +41,9 @@ export function modelToolsPanel() {
   const grow = (i, s) => edit((n, d) => {
     if (n.type !== 'cube') return 'Размер меняется у куба, а не у кости';
     if (n.size[i] === 0) return 'У плоскости по этой оси нет толщины';
-    const old = n.size[i]; n.size[i] = round(Math.max(step(), old + s * step()));
+    const old = n.size[i], f0 = JSON.parse(JSON.stringify(n.faces)); n.size[i] = round(Math.max(step(), old + s * step()));
     if (n.size[i] === old) return;
-    refreshFaces(n); d.reallocCube(n); if (n.size[i] > old) d.fillCube(n, hex6(app.color), 'empty');
+    d.reallocCube(n, f0); if (n.size[i] > old) d.fillCube(n, hex6(app.color), 'empty');
   }, true);
   const rot = (i, s) => edit((n) => { n.rotation[i] = round(((n.rotation[i] + s * 22.5 + 540) % 360) - 180); });
   const floor = () => edit((n, d) => { const b = bounds(n); if (!b) return; d.translate(n, [0, -b.lo[1], 0]); });

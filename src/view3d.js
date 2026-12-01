@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { app, bus, isPaintTool, store } from './state.js';
 import { ModelView } from './modelview.js';
 import { h, round, toast } from './util.js';
+import { icon } from './icons.js';
 import { refreshFaces } from './model.js';
 import { setKey } from './anim.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
@@ -53,21 +54,48 @@ export function createView3D() {
   let dirty = true, drag = null, start = null;
   const redraw = () => { dirty = true; };
 
-  /* ----- панель кнопок ----- */
-  const mkBtn = (txt, title, fn) => h('button', { class: 'btn', title, onclick: fn }, txt);
-  const shadeBtn = mkBtn('Тени', 'Затенение граней', () => { app.shading = !app.shading; view.material.vertexColors = app.shading; view.material.needsUpdate = true; shadeBtn.classList.toggle('active', app.shading); redraw(); });
-  shadeBtn.classList.add('active');
-  const gridBtn = mkBtn('Сетка', 'Сетка пола', () => { grid.visible = north.visible = !grid.visible; gridBtn.classList.toggle('active', grid.visible); redraw(); });
-  gridBtn.classList.add('active');
-  const fxBtn = mkBtn('Частицы', 'Частицы, которые моб создаёт в игре во время анимации (если они описаны для этой модели)', () => { fx.enabled = !fx.enabled; store.set('fx.on', fx.enabled); fxBtn.classList.toggle('active', fx.enabled); redraw(); });
-  fxBtn.classList.toggle('active', fx.enabled);
-  const camTo = (theta, phi) => () => { orbit.theta = theta; orbit.phi = phi; redraw(); };
-  bar.append(mkBtn('Вписать', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }),
-    mkBtn('Перед', '', camTo(Math.PI, Math.PI / 2)), mkBtn('Зад', '', camTo(0, Math.PI / 2)), mkBtn('Право', '', camTo(Math.PI / 2, Math.PI / 2)), mkBtn('Лево', '', camTo(-Math.PI / 2, Math.PI / 2)), mkBtn('Верх', '', camTo(Math.PI, 0.05)),
-    shadeBtn, gridBtn, fxBtn);
-  referenceLayer(canvas.parentElement, bar, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
-  const status3d = h('span', { class: 'hint', style: { color: 'var(--accent)', marginLeft: '6px' } });
-  bar.append(status3d, h('span', { class: 'hint', style: { marginLeft: 'auto' }, title: 'Левая кнопка — рисовать по модели или вращать вид, правая — вращать, средняя — сдвиг, колесо — масштаб' }, 'ЛКМ · ПКМ · СКМ'));
+  /* ----- навигация как в Blender: гизмо осей в углу и столбик значков под ним ----- */
+  const holder = canvas.parentElement;
+  const navCanvas = h('canvas', { class: 'nav-gizmo', width: 96, height: 96, title: 'Нажмите ось — вид с этой стороны. Тяните — вращать вид' });
+  const col = h('div', { class: 'nav-col' });
+  const iconBtn = (ic, title, fn, on) => { const b = h('button', { class: 'nav-btn' + (on ? ' active' : ''), title, onclick: fn }, icon(ic, 17)); return b; };
+  const shadeBtn = iconBtn('cube', 'Затенение граней', () => { app.shading = !app.shading; view.material.vertexColors = app.shading; view.material.needsUpdate = true; shadeBtn.classList.toggle('active', app.shading); redraw(); }, true);
+  const gridBtn = iconBtn('grid', 'Сетка пола', () => { grid.visible = north.visible = !grid.visible; gridBtn.classList.toggle('active', grid.visible); redraw(); }, true);
+  const fxBtn = iconBtn('sparkle', 'Частицы, которые моб создаёт в игре во время анимации', () => { fx.enabled = !fx.enabled; store.set('fx.on', fx.enabled); fxBtn.classList.toggle('active', fx.enabled); redraw(); }, fx.enabled);
+  col.append(iconBtn('fit', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }), shadeBtn, gridBtn, fxBtn);
+  const status3d = h('div', { class: 'nav-status' });
+  holder.append(navCanvas, col, status3d);
+  referenceLayer(holder, col, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
+  bar.remove();                                                    // старая полоса кнопок больше не нужна
+  // оси: вид «с этой стороны» (камера на положительной/отрицательной полуоси)
+  const AXES = [
+    { v: new THREE.Vector3(1, 0, 0), c: '#e5484d', l: 'X', view: [Math.PI / 2, Math.PI / 2] }, { v: new THREE.Vector3(-1, 0, 0), c: '#e5484d', view: [-Math.PI / 2, Math.PI / 2] },
+    { v: new THREE.Vector3(0, 1, 0), c: '#3fb950', l: 'Y', view: [Math.PI, 0.02] }, { v: new THREE.Vector3(0, -1, 0), c: '#3fb950', view: [Math.PI, Math.PI - 0.02] },
+    { v: new THREE.Vector3(0, 0, 1), c: '#4f9dff', l: 'Z', view: [0, Math.PI / 2] }, { v: new THREE.Vector3(0, 0, -1), c: '#4f9dff', view: [Math.PI, Math.PI / 2] },
+  ];
+  const ng = navCanvas.getContext('2d'); let navHits = [], navHover = -1;
+  function drawNav() {
+    const S = 96, C = S / 2, R = 32, q = camera.quaternion.clone().invert();
+    ng.clearRect(0, 0, S, S);
+    ng.fillStyle = navHover >= 0 ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)'; ng.beginPath(); ng.arc(C, C, C - 2, 0, Math.PI * 2); ng.fill();
+    navHits = AXES.map((a, i) => { const p = a.v.clone().applyQuaternion(q); return { i, a, x: C + p.x * R, y: C - p.y * R, z: p.z }; }).sort((m, n) => m.z - n.z);
+    for (const k of navHits) {
+      if (k.a.l) { ng.strokeStyle = k.a.c; ng.lineWidth = 2; ng.beginPath(); ng.moveTo(C, C); ng.lineTo(k.x, k.y); ng.stroke(); }
+      ng.fillStyle = k.a.c; ng.globalAlpha = k.a.l ? 1 : 0.45; ng.beginPath(); ng.arc(k.x, k.y, k.a.l ? 9 : 7, 0, Math.PI * 2); ng.fill(); ng.globalAlpha = 1;
+      if (k.i === navHover) { ng.strokeStyle = '#fff'; ng.lineWidth = 1.5; ng.stroke(); }
+      if (k.a.l) { ng.fillStyle = '#0b0b0b'; ng.font = 'bold 11px sans-serif'; ng.textAlign = 'center'; ng.textBaseline = 'middle'; ng.fillText(k.a.l, k.x, k.y + 0.5); }
+    }
+  }
+  const navAt = (ev) => { const r = navCanvas.getBoundingClientRect(), x = (ev.clientX - r.left) * 96 / r.width, y = (ev.clientY - r.top) * 96 / r.height; let hit = -1; for (const k of navHits) if (Math.hypot(k.x - x, k.y - y) < 10) hit = k.i; return hit; };
+  let navDrag = null;
+  navCanvas.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); navCanvas.setPointerCapture(ev.pointerId); navDrag = { x: ev.clientX, y: ev.clientY, moved: 0, hit: navAt(ev) }; });
+  navCanvas.addEventListener('pointermove', (ev) => {
+    if (!navDrag) { const hv = navAt(ev); if (hv !== navHover) { navHover = hv; redraw(); } return; }
+    const dx = ev.clientX - navDrag.x, dy = ev.clientY - navDrag.y; navDrag.x = ev.clientX; navDrag.y = ev.clientY; navDrag.moved += Math.abs(dx) + Math.abs(dy);
+    if (navDrag.moved > 3) { orbit.rotate(dx * 1.5, dy * 1.5); redraw(); }
+  });
+  navCanvas.addEventListener('pointerup', () => { if (navDrag && navDrag.moved <= 3 && navDrag.hit >= 0) { const [t, p] = AXES[navDrag.hit].view; orbit.theta = t; orbit.phi = p; redraw(); } navDrag = null; });
+  navCanvas.addEventListener('pointerleave', () => { if (navHover !== -1) { navHover = -1; redraw(); } });
 
   /* ----- модель ----- */
   function rebuild(frame) {
@@ -141,7 +169,7 @@ export function createView3D() {
       const sc = obj.scale.toArray();
       const size = sel.size.map((s, i) => (s === 0 ? 0 : Math.max(snap, Math.round((s * Math.abs(sc[i])) / snap) * snap)));
       const grew = size.some((s, i) => s > sel.size[i]);
-      sel.size = size.map((v) => round(v)); refreshFaces(sel); doc.invalidate();
+      const f0 = JSON.parse(JSON.stringify(sel.faces)); sel.size = size.map((v) => round(v)); doc.reallocCube(sel, f0); doc.invalidate();
       if (grew) doc.fillCube(sel, hexOf(app.color), 'empty');
     }
     start = null; doc.invalidate(); doc.flush();
@@ -174,21 +202,32 @@ export function createView3D() {
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(view.pickables(), false)[0];
     if (!hit) return null;
-    return { cube: hit.object.userData.cube, face: hit.object.geometry.userData.faces[Math.floor(hit.faceIndex / 2)], point: hit.point.clone(), n: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+    return { mesh: hit.object, cube: hit.object.userData.cube, face: hit.object.geometry.userData.faces[Math.floor(hit.faceIndex / 2)], point: hit.point.clone(), n: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
   }
   const toScreen = (p) => { const v = p.clone().project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight }; };
   function stretchBegin(ev) {
     const doc = app.doc, sel = doc.sel;
     if (app.tool !== 'scale' || app.tab !== 'mob' || animOn() || !sel || sel.type !== 'cube' || ev.button !== 0) return false;
     const f = pickFace(ev); if (!f || f.cube !== sel) return false;
-    const [axis, sign] = FACE_AXIS[f.face];
-    if (sel.size[axis] === 0) return false;                          // у плоскости нет толщины — тянуть нечего
+    let [axis, sign] = FACE_AXIS[f.face], dir = f.n;
+    if (sel.size[axis] === 0) {                                      // плоскость: тянем ближайший к пальцу край
+      const g = f.mesh.geometry; g.computeBoundingBox();
+      const lp = f.mesh.worldToLocal(f.point.clone()), bb = g.boundingBox, keys = ['x', 'y', 'z'];
+      let best = null;
+      for (let a = 0; a < 3; a++) {
+        if (a === axis) continue;
+        const t = (lp[keys[a]] - bb.min[keys[a]]) / ((bb.max[keys[a]] - bb.min[keys[a]]) || 1);
+        for (const [s2, dist] of [[-1, t], [1, 1 - t]]) if (!best || dist < best.dist) best = { a, s: s2, dist };
+      }
+      axis = best.a; sign = best.s;
+      const u = new THREE.Vector3(); u.setComponent(axis, sign); dir = u.transformDirection(f.mesh.matrixWorld);
+    }
     camera.updateMatrixWorld();
-    const a = toScreen(f.point), b = toScreen(f.point.clone().add(f.n)); // сколько экранных пикселей в одной единице вдоль нормали
+    const a = toScreen(f.point), b = toScreen(f.point.clone().add(dir)); // сколько экранных пикселей в одной единице вдоль нормали
     let v = { x: b.x - a.x, y: b.y - a.y };
     if (Math.hypot(v.x, v.y) < 0.5) v = { x: 0, y: -8 };              // грань смотрит прямо на нас — тянем вверх-вниз
     doc.checkpoint({ model: true, tex: true });
-    drag = { mode: 'stretch', cube: sel, axis, sign, size0: sel.size[axis], from0: sel.from[axis], v, x0: ev.clientX, y0: ev.clientY, last: 0, x: ev.clientX, y: ev.clientY, moved: 0 };
+    drag = { mode: 'stretch', cube: sel, axis, sign, size0: sel.size[axis], from0: sel.from[axis], faces0: JSON.parse(JSON.stringify(sel.faces)), v, x0: ev.clientX, y0: ev.clientY, last: 0, x: ev.clientX, y: ev.clientY, moved: 0 };
     return true;
   }
   function stretchMove(ev) {
@@ -199,13 +238,13 @@ export function createView3D() {
     d.last = k;
     const c = d.cube; c.size[d.axis] = round(d.size0 + k);
     if (d.sign < 0) c.from[d.axis] = round(d.from0 - k);
-    refreshFaces(c); app.doc.invalidate(); rebuild(false);
+    app.doc.invalidate(); rebuild(false);                           // текстура пока растягивается следом, развёртка — в конце
     status3d.textContent = `${'XYZ'[d.axis]}: ${c.size[d.axis]} (${k > 0 ? '+' : ''}${round(k)})`;
   }
   function stretchEnd() {
     const d = drag, doc = app.doc; status3d.textContent = '';
     if (!d.last) { doc.undoStack.pop(); return; }
-    doc.reallocCube(d.cube);                                          // новая развёртка — рисунок не наедет на соседей
+    doc.reallocCube(d.cube, d.faces0);                                // новая развёртка из исходных граней — рисунок не наедет на соседей
     if (d.last > 0) doc.fillCube(d.cube, hexOf(app.color), 'empty');
     doc.invalidate(); doc.flush(); bus.emit('doc', doc); bus.emit('texdone', doc);
   }
@@ -297,7 +336,7 @@ export function createView3D() {
     if (fx.alive) dirty = true;
     if (!dirty || !canvas.clientWidth) return;
     dirty = false; orbit.apply(); camera.updateMatrixWorld();
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); drawNav();
   })();
 
   return { el, rebuild, frame: () => { orbit.frame(view.bounds()); redraw(); } };

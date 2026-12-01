@@ -16,13 +16,17 @@ const MODEL_TOOLS = [['move', 'move', 'Сдвиг', 'V'], ['rotate', 'rotate', '
 export function toolBar(actions) {
   const btns = {};
   const mk = ([id, ic, name, key]) => (btns[id] = h('button', { class: 'tb-btn', title: `${name} (${key})`, onclick: () => setTool(id) }, icon(ic, 19)));
+  const addEl = (size, name) => () => { const doc = app.doc, r = doc.addCube(size, hex6(app.color), name); if (r.grown) toast(`Текстура увеличена до ${doc.W}×${doc.H}`); setTool('scale'); toast(size[2] === 0 ? 'Плоскость добавлена: тяните её края, чтобы растянуть' : 'Куб добавлен: тяните грани, чтобы растянуть по пикселю'); };
+  const addBox = h('div', { class: 'tb-group' },
+    h('button', { class: 'tb-btn', title: 'Добавить куб (3D-элемент) в выбранную кость', onclick: addEl([4, 4, 4], 'cube') }, icon('cube', 19)),
+    h('button', { class: 'tb-btn', title: 'Добавить плоскость (2D-элемент)', onclick: addEl([8, 8, 0], 'plane') }, icon('plane', 19)));
   const modelBox = h('div', { class: 'tb-group' }, MODEL_TOOLS.map(mk));
   const mirror = h('button', { class: 'tb-btn', title: 'Зеркало по X (M): симметричное рисование на парных частях', onclick: () => { app.mirror = !app.mirror; bus.emit('opt'); } }, icon('mirror', 19));
-  const el = h('div', { class: 'toolbar' }, h('div', { class: 'tb-group' }, PAINT_TOOLS.map(mk)), modelBox, h('div', { class: 'tb-group' }, mirror),
+  const el = h('div', { class: 'toolbar' }, h('div', { class: 'tb-group' }, PAINT_TOOLS.map(mk)), modelBox, addBox, h('div', { class: 'tb-group' }, mirror),
     h('div', { class: 'tb-group' }, h('button', { class: 'tb-btn', title: 'Отменить (Ctrl+Z)', onclick: () => actions.undo() }, icon('undo', 19)), h('button', { class: 'tb-btn', title: 'Повторить (Ctrl+Y)', onclick: () => actions.redo() }, icon('redo', 19))));
   const refresh = () => {
     for (const id in btns) btns[id].classList.toggle('active', app.tool === id);
-    modelBox.style.display = app.tab === 'mob' ? '' : 'none';
+    modelBox.style.display = addBox.style.display = app.tab === 'mob' ? '' : 'none';
     mirror.classList.toggle('active', app.mirror);
   };
   bus.on('tool', refresh); bus.on('tab', refresh); bus.on('opt', refresh);
@@ -297,12 +301,12 @@ export function propsPanel() {
     if (n.type === 'cube') {
       const s0 = [...n.size];
       const inf = h('input', { type: 'number', step: 0.05, value: n.inflate, onchange: () => edit(() => { n.inflate = parseFloat(inf.value) || 0; }) });
-      const u = h('input', { type: 'number', step: 1, min: 0, value: n.uv[0], onchange: () => edit(() => { n.uv[0] = Math.max(0, parseInt(u.value) || 0); refreshFaces(n); }) });
-      const v = h('input', { type: 'number', step: 1, min: 0, value: n.uv[1], onchange: () => edit(() => { n.uv[1] = Math.max(0, parseInt(v.value) || 0); refreshFaces(n); }) });
-      const mir = h('input', { type: 'checkbox', checked: n.mirror, onchange: () => edit(() => { n.mirror = mir.checked; refreshFaces(n); }) });
+      const u = h('input', { type: 'number', step: 1, min: 0, value: n.uv[0], onchange: () => edit(() => { n.uv[0] = Math.max(0, parseInt(u.value) || 0); n.uvFree = false; refreshFaces(n); }) });
+      const v = h('input', { type: 'number', step: 1, min: 0, value: n.uv[1], onchange: () => edit(() => { n.uv[1] = Math.max(0, parseInt(v.value) || 0); n.uvFree = false; refreshFaces(n); }) });
+      const mir = h('input', { type: 'checkbox', checked: n.mirror, onchange: () => edit(() => { n.mirror = mir.checked; n.uvFree = false; refreshFaces(n); }) });
       kids.push(
         vec('Позиция', n.from, (a) => edit(() => { n.from = a; }), app.snap || 0.25),
-        vec('Размер', n.size, (a) => edit(() => { n.size = a; refreshFaces(n); doc.invalidate(); if (a.some((x, i) => x > s0[i])) doc.fillCube(n, hex6(app.color), 'empty'); }, true), app.snap || 0.25, 0),
+        vec('Размер', n.size, (a) => edit(() => { const f0 = JSON.parse(JSON.stringify(n.faces)); n.size = a; doc.reallocCube(n, f0); doc.invalidate(); if (a.some((x, i) => x > s0[i])) doc.fillCube(n, hex6(app.color), 'empty'); }, true), app.snap || 0.25, 0),
         vec('Пивот', n.origin, (a) => edit(() => { n.origin = a; }), app.snap || 0.25),
         vec('Поворот°', n.rotation, (a) => edit(() => { n.rotation = a; }), 22.5),
         h('div', { class: 'row' }, h('label', null, 'Раздувание'), inf),

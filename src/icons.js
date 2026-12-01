@@ -46,6 +46,7 @@ const P = {
   undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 12h-1',
   redo: 'M15 7l5 5-5 5 M20 12H10a6 6 0 0 0 0 12h1',
   fit: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+  sparkle: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5L18 18 M6 18l2.5-2.5 M15.5 8.5L18 6',
   image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9.5h.01',
   grid: 'M4 4h16v16H4z M4 12h16 M12 4v16',
 };

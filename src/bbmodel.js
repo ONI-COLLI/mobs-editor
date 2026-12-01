@@ -20,7 +20,7 @@ export function exportBB(doc) {
       faces[f] = { uv: [...uv], texture: empty ? null : 0 };
     }
     elements.push({
-      name: safeName(n.name), box_uv: !(n.uvScale > 0 && n.uvScale !== 1), rescale: false, locked: false, light_emission: 0, render_order: 'default', allow_mirror_modeling: true,
+      name: safeName(n.name), box_uv: !(n.uvScale > 0 && n.uvScale !== 1) && !n.uvFree, rescale: false, locked: false, light_emission: 0, render_order: 'default', allow_mirror_modeling: true,
       from: n.from.map((v) => round(v)), to: n.from.map((v, i) => round(v + n.size[i])), autouv: 0, color: 0, inflate: n.inflate || 0,
       origin: n.origin.map((v) => round(v)), rotation: n.rotation.map((v) => round(v)), uv_offset: [...n.uv], mirror_uv: !!n.mirror,
       visibility: n.visible !== false, faces, type: 'cube', uuid: n.id,

@@ -235,8 +235,9 @@ export class Doc {
     this.selected = copy.id; this.flush(); bus.emit('doc', this);
   }
   /** Новое место на текстуре для куба (после смены размера), рисунок граней переносится туда. */
-  reallocCube(n) {
-    const old = n.faces, d0 = new Uint8ClampedArray(this.img.data), W0 = this.W, H0 = this.H;
+  reallocCube(n, old = n.faces) {
+    old = JSON.parse(JSON.stringify(old)); n.uvFree = false;
+    const d0 = new Uint8ClampedArray(this.img.data), W0 = this.W, H0 = this.H;
     n.faces = Object.fromEntries(FACES.map((f) => [f, [0, 0, 0, 0]])); this.invalidate();
     n.uv = this.allocUV(uvSize(n)); refreshFaces(n); this.invalidate();
     const d = this.img.data, W = this.W; // текстура могла вырасти — читаем из копии со старой шириной
@@ -248,6 +249,17 @@ export class Doc {
         d[j] = d0[i]; d[j + 1] = d0[i + 1]; d[j + 2] = d0[i + 2]; d[j + 3] = d0[i + 3];
       }
     }
+  }
+  /** Сдвигает грани куба на текстуре вместе с рисунком. Все шесть — куб остаётся в обычной развёртке (сдвигается uv),
+   *  часть — у куба своя раскладка граней (uvFree: при экспорте грани пишутся по отдельности). Без checkpoint. */
+  moveUV(cube, faces, dx, dy) {
+    const d = this.img.data, W = this.W, rects = faces.map((f) => [f, faceRect(cube.faces[f])]);
+    const bufs = rects.map(([, r]) => { const b = []; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * W + r.x + x) * 4; b.push(d[i], d[i + 1], d[i + 2], d[i + 3]); } return b; });
+    for (const [, r] of rects) for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) d.fill(0, ((r.y + y) * W + r.x + x) * 4, ((r.y + y) * W + r.x + x) * 4 + 4);
+    rects.forEach(([, r], k) => { let n = 0; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + dy + y) * W + r.x + dx + x) * 4; for (let c = 0; c < 4; c++) d[i + c] = bufs[k][n++]; } });
+    for (const f of faces) { const u = cube.faces[f]; cube.faces[f] = [u[0] + dx, u[1] + dy, u[2] + dx, u[3] + dy]; }
+    if (faces.length === FACES.length && !cube.uvFree) cube.uv = [cube.uv[0] + dx, cube.uv[1] + dy]; else cube.uvFree = true;
+    this.invalidate(); this.flush();
   }
   /** Куб в заданном месте, в списке рядом с узлом near (или в выбранной кости). Без checkpoint — его делает вызывающий. */
   addCubeAt(o, hex, near) {

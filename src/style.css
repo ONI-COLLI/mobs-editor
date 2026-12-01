@@ -273,3 +273,14 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
   input[type=range] { height: 28px; }
 }
 .mobile .tb-group + .tb-group { padding-top: 0; border-top: none; padding-left: 6px; border-left: 1px solid var(--line); }
+
+/* ----- навигация 3D как в Blender ----- */
+.view-canvas canvas.nav-gizmo { position: absolute; inset: auto; top: 6px; right: 6px; width: 96px; height: 96px; z-index: 6; touch-action: none; cursor: pointer; }
+.nav-col { position: absolute; top: 108px; right: 12px; z-index: 6; display: flex; flex-direction: column; gap: 6px; }
+.nav-btn, .nav-col .ref-wrap > .btn { width: 34px; height: 34px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line2); background: rgba(20,20,20,.75); color: var(--dim); cursor: pointer; }
+.nav-btn:hover, .nav-col .ref-wrap > .btn:hover { color: var(--text); background: rgba(40,40,40,.9); }
+.nav-btn.active, .nav-col .ref-wrap > .btn.active { color: #fff; border-color: var(--accent); background: var(--accent2); }
+.nav-col .ref-wrap > .btn .blbl { display: none; }
+.nav-col .ref-panel { left: auto; right: calc(100% + 8px); top: 0; }
+.nav-status { position: absolute; left: 8px; bottom: 8px; z-index: 6; color: var(--accent); font-size: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+@media (max-width: 760px) { .nav-col .ref-panel { position: fixed; left: 8px; right: 8px; top: 60px; width: auto; } }

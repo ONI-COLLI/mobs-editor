@@ -1,6 +1,7 @@
 // 2D-вид текстуры: масштаб, сдвиг, сетка, контуры развёртки, рисование.
-import { app, bus, isPaintTool } from './state.js';
-import { h } from './util.js';
+import { app, bus, isPaintTool, store } from './state.js';
+import { FACES } from './model.js';
+import { h, toast } from './util.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
 
 import { referenceLayer } from './reference.js';
@@ -28,6 +29,17 @@ export function createView2D() {
   const toPix = (ev) => {
     const r = canvas.getBoundingClientRect();
     return { x: Math.floor((ev.clientX - r.left - ox) / zoom), y: Math.floor((ev.clientY - r.top - oy) / zoom) };
+  };
+  /* ----- перетаскивание частей развёртки (инструмент «Сдвиг»): грань или весь куб, вместе с рисунком ----- */
+  let uvDrag = null, uvWhole = store.get('uv.whole', false);
+  const uvBtn = h('button', { class: 'btn', title: 'Что двигать инструментом «Сдвиг» на текстуре: одну грань или весь куб', onclick: () => { uvWhole = !uvWhole; store.set('uv.whole', uvWhole); uvBtn.textContent = uvWhole ? 'Двигать: куб' : 'Двигать: грань'; } }, uvWhole ? 'Двигать: куб' : 'Двигать: грань');
+  bar.insertBefore(uvBtn, info);
+  const uvBtnShow = () => { uvBtn.style.display = app.tool === 'move' && app.tab === 'mob' ? '' : 'none'; };
+  bus.on('tool', uvBtnShow); bus.on('tab', uvBtnShow); uvBtnShow();
+  const uvRects = (d) => { const doc = app.doc; return d.faces.map((f) => { const r = doc.faceRects().find((x) => x.cube === d.cube && x.face === f); return r && { x: r.x + d.dx, y: r.y + d.dy, w: r.w, h: r.h }; }).filter((r) => r && r.w && r.h); };
+  const uvValid = (d) => {
+    const doc = app.doc, moved = uvRects(d), others = doc.faceRects().filter((r) => !(r.cube === d.cube && d.faces.includes(r.face)) && r.w && r.h);
+    return moved.every((m) => m.x >= 0 && m.y >= 0 && m.x + m.w <= doc.W && m.y + m.h <= doc.H && !others.some((o) => m.x < o.x + o.w && o.x < m.x + m.w && m.y < o.y + o.h && o.y < m.y + m.h));
   };
   const hue = (s) => { let n = 0; for (const ch of s) n = (n * 31 + ch.charCodeAt(0)) % 360; return n; };
 
@@ -64,6 +76,11 @@ export function createView2D() {
       }
       ctx.setLineDash([]);
     }
+    if (uvDrag && (uvDrag.dx || uvDrag.dy)) {
+      const ok = uvValid(uvDrag); ctx.strokeStyle = ok ? '#29dfeb' : '#ff5a5a'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      for (const r of uvRects(uvDrag)) ctx.strokeRect(ox + r.x * zoom + 1, oy + r.y * zoom + 1, r.w * zoom - 2, r.h * zoom - 2);
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
     ctx.strokeStyle = '#333'; ctx.strokeRect(ox - 0.5, oy - 0.5, tw + 1, th + 1);
     const hv = app.hover;
     if (hv && hv.doc === doc && hv.pixels.length) {
@@ -86,6 +103,13 @@ export function createView2D() {
       if (touches.size > 2) return;
     }
     const doc = app.doc, p = toPix(ev);
+    if (ev.button === 0 && app.tool === 'move' && app.tab === 'mob') {
+      const r = doc.faceAt(p.x, p.y);
+      if (r) {
+        doc.selected = r.cube.id; bus.emit('select');
+        drag = { mode: 'uv' }; uvDrag = { cube: r.cube, faces: uvWhole ? [...FACES] : [r.face], x0: p.x, y0: p.y, dx: 0, dy: 0 }; redraw(); return;
+      }
+    }
     if (ev.button === 0 && isPaintTool() && !ev.spaceKey) {
       drag = { mode: 'paint' }; setHover(doc, null);
       strokeBegin(doc, { ...p, rect: doc.faceAt(p.x, p.y) }, { alt: ev.altKey, ctrl: ev.ctrlKey, shift: ev.shiftKey });
@@ -104,6 +128,7 @@ export function createView2D() {
     }
     if (!drag) { if (isPaintTool()) setHover(doc, p); else redraw(); return; }
     if (drag.mode === 'paint') return strokeMove(p, { shift: ev.shiftKey });
+    if (drag.mode === 'uv') { const dx = p.x - uvDrag.x0, dy = p.y - uvDrag.y0; if (dx !== uvDrag.dx || dy !== uvDrag.dy) { uvDrag.dx = dx; uvDrag.dy = dy; redraw(); } return; }
     ox += ev.clientX - drag.x; oy += ev.clientY - drag.y; drag.moved += Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y);
     drag.x = ev.clientX; drag.y = ev.clientY; redraw();
   });
@@ -112,6 +137,13 @@ export function createView2D() {
     if (!drag) return;
     const d = drag; drag = null;
     if (d.mode === 'paint') return strokeEnd();
+    if (d.mode === 'uv') {
+      const u = uvDrag; uvDrag = null; redraw();
+      if (!u.dx && !u.dy) return;
+      if (!uvValid(u)) return toast('Сюда нельзя: место занято другими гранями или выходит за текстуру');
+      const doc = app.doc; doc.checkpoint({ model: true, tex: true }); doc.moveUV(u.cube, u.faces, u.dx, u.dy); bus.emit('doc', doc); bus.emit('texdone', doc);
+      return;
+    }
     if (d.moved < 4 && ev.button === 0 && app.tab === 'mob') { // выбор элемента по развёртке
       const r = app.doc.faceAt(d.p.x, d.p.y);
       app.doc.selected = r ? r.cube.id : null; bus.emit('select');

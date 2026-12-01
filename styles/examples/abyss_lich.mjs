@@ -158,7 +158,7 @@ export default (editor) => editor.batch(() => {
 
   /* ----- руки: правая держит посох, левая — тёмный рукав ----- */
   add('right_arm', 'right_arm', [4, 12, -2], [4, 12, 4], (face, x, y, f) => {
-    if (y >= 11) return planks(face, x, y, f, 1);                         // кисть
+    if (y >= 11) return robe(face, x, y, f);                              // низ рукава (кисть — кулак на рукояти меча)
     if (y === 3 || y === 8) return C.k;                                    // обмотки
     if (y >= 9) return ramp([C.u, C.t, C.T], 1 + sh(face));               // наруч
     return y < 3 ? planks(face, x, y, f, 2) : robe(face, x, y, f);
@@ -167,30 +167,32 @@ export default (editor) => editor.batch(() => {
   add('right_arm', 'shoulder_r', [4, 21, -2.5], [4, 3, 5], (face, x, y, f) => (y === 0 ? C.L : planks(face, x, y, f, 8)));
   add('left_arm', 'shoulder_l', [-9, 20, -3], [5, 4, 6], (face, x, y, f) => (y === 0 ? C.g : y === f.h - 1 ? C.u : ramp([C.b, C.B, C.k, C.M], 2 + sh(face) + (hash(x, y, 8) < 0.25 ? 1 : 0))));
 
-  /* ----- меч, воткнутый в землю (снизу вверх): клинок с остриём, резьба у основания, гарда с камнем и
-     перекладиной, длинная рукоять с обмоткой, кольцо-навершие и шип сквозь него ----- */
-  const STEEL = ['#14191d', '#1b252c', '#24323b', '#32505a', '#3f5e69'];   // тёмная сине-серая сталь, как на референсе
-  add('sword', 'blade_tip', [8.5, -Y0, -2.5], [1, 2, 1], (face) => (face === 'north' || face === 'south' ? STEEL[3] : STEEL[1]));
-  add('sword', 'blade', [7.5, -Y0 + 2, -2.5], [3, 10, 1], (face, x, y, f) => {
-    if (face === 'north' || face === 'south') return x === 1 ? (y % 3 === 0 ? STEEL[1] : STEEL[0]) : y === 0 ? STEEL[3] : hash(x, y, 51) < 0.25 ? STEEL[4] : STEEL[3];   // кромки светлые, дол тёмный
-    return face === 'up' || face === 'down' ? STEEL[2] : STEEL[1];
-  });
-  for (const [n, x, flip] of [['carve_r', 10, false], ['carve_l', 2, true]]) add('sword', n, [x, 0, -2], [6, 10, 0], (face, xx, y) => {
+  /* ----- меч, воткнутый в землю — по пикселям референса (сетка = пиксель модели), сверху вниз:
+     кольцо 5×5 с шипом влево 7 px (конец вверх), рукоять 2×3, кулак-перчатка 4×4, перекладина 7×1,
+     короб 4×4 с камнем 2×2, основание клинка 7×7 с бежевым меандром по бокам, клинок 3×7 и остриё 1×2 ----- */
+  const BLADE = ['#2b3236', '#323d42', '#3d4a4f', '#4a585d'], GLOVE = ['#1a1517', '#211b1d', '#2a2224', '#33292b'];
+  const W = (bone, name, from, size, fn, rot, origin) => add(bone, name, [from[0], from[1] - Y0, from[2]], size, fn, rot, origin && [origin[0], origin[1] - Y0, origin[2]]);   // y — мировой
+  const blade = (face, x, y, f) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[3] : x === f.w - 1 ? BLADE[1] : BLADE[2]) : face === 'up' || face === 'down' ? BLADE[2] : BLADE[0]);
+  W('sword', 'blade_tip', [8.5, 0, -3], [1, 2, 1], blade);
+  W('sword', 'blade', [7.5, 2, -3], [3, 7, 1], blade);
+  W('sword', 'ricasso', [8, 9, -3], [2, 7, 1], (face, x, y) => (face === 'north' || face === 'south' ? (x === 0 ? BLADE[2] : BLADE[1]) : BLADE[0]));
+  const MEANDER = ['.TTkkT.', 'TT.kTTT', 'T..kk.T', '.TTk.TT', '..TkTT.', '.TTk.T.', 'T..kTT.'];   // k — клинок (прозрачно, виден сам клинок)
+  for (const [n, z, back] of [['meander_f', -3.1, false], ['meander_b', -1.9, true]]) W('sword', n, [5.5, 9, z], [7, 7, 0], (face, x, y) => {
     if (face !== 'north' && face !== 'south') return null;
-    const ch = CURL[y]?.[flip !== (face === 'south') ? 5 - xx : xx];
-    return ch === 'T' ? (y % 2 ? C.t : C.T) : null;
+    const ch = MEANDER[y]?.[(face === 'south') !== back ? 6 - x : x];
+    return ch === 'T' ? ((x + y) % 3 === 0 ? C.t : C.T) : null;
   });
-  add('sword', 'guard_box', [7, 10, -4], [4, 5, 4], (face, x, y, f) => {
-    if ((face === 'north' || face === 'south') && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
-    if ((face === 'north' || face === 'south') && x <= 3 && y <= 3 && (x === 0 || x === 3 || y === 0 || y === 3)) return y === 0 ? C.L : C.r;
+  W('sword', 'guard_box', [7, 16, -4], [4, 4, 3], (face, x, y, f) => {
+    if (face === 'north' && (x === 1 || x === 2) && (y === 1 || y === 2)) return x === 1 && y === 1 ? C.W : C.c;   // камень 2×2
     return y === 0 ? C.L : planks(face, x, y, f, 11);
   });
-  add('sword', 'guard_bar', [4.5, 15, -3.5], [9, 1, 2], (face, x) => (face === 'up' ? C.L : x === 0 || x === 8 ? C.u : C.T));   // перекладина
-  add('sword', 'grip', [8, 16, -3], [2, 12, 2], (face, x, y) => ((x + y + (face === 'east' || face === 'south' ? 1 : 0)) % 4 === 0 ? C.t : ramp([C.b, C.B, C.k], 1 + (hash(x, y, 14) < 0.25 ? 1 : 0))));   // кожа с обмоткой по спирали
-  for (const [n, from, size] of [['ring_t', [7, 31, -3.6], [4, 1, 1]], ['ring_b', [7, 28, -3.6], [4, 1, 1]], ['ring_l', [7, 29, -3.6], [1, 2, 1]], ['ring_r', [10, 29, -3.6], [1, 2, 1]]])
-    add('sword', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : planks(face, x, y, f, 13)));
-  add('sword', 'spike', [11, 31, -2.5], [8, 1, 1], (face) => (face === 'up' ? C.M : C.b), [0, 0, 22.5], [11, 31.5, -2]);
-  add('sword', 'spike_tip', [17.5, 32, -2.5], [1, 2, 1], () => C.b, [0, 0, 22.5], [18, 34.5, -2]);
+  W('sword', 'crossguard', [5.5, 20, -3.5], [7, 1, 2], (face, x) => (face === 'up' ? C.L : x === 0 || x === 6 ? C.u : C.T));
+  W('right_arm', 'fist', [7, 21, -4], [4, 4, 3], (face, x, y) => ramp(GLOVE, 1 + sh(face) + (hash(x, y, 61) < 0.3 ? 1 : 0)));   // кулак в тёмной перчатке на рукояти
+  W('sword', 'grip', [8, 25, -3], [2, 3, 1], (face, x, y) => (y === 1 ? C.k : C.b));
+  for (const [n, from, size] of [['ring_t', [6.5, 32, -3], [5, 1, 1]], ['ring_b', [6.5, 28, -3], [5, 1, 1]], ['ring_l', [6.5, 29, -3], [1, 3, 1]], ['ring_r', [10.5, 29, -3], [1, 3, 1]]])
+    W('sword', n, from, size, (face, x, y, f) => (face === 'up' ? C.L : planks(face, x, y, f, 13)));
+  W('sword', 'spike', [11.5, 30, -3], [7, 1, 1], (face) => (face === 'up' ? C.M : C.b));
+  W('sword', 'spike_tip', [17.5, 31, -3], [1, 2, 1], () => C.b);
 
   /* ----- ноги: мантия с резьбой, обмотки, сапоги ----- */
   const leg = (face, x, y, f) => {

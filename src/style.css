@@ -319,3 +319,11 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .npc-line.ro b { color: var(--dim); font-weight: normal; }
 .npc-warn { display: flex; flex-direction: column; gap: 2px; }
 @media (max-width: 760px) { .npc-grid { grid-template-columns: 1fr; } .npc-thumb { margin-left: 0; } }
+.npc-looks { display: flex; gap: 4px; flex-wrap: wrap; }
+.npc-looks img, .npc-shot { image-rendering: pixelated; }
+.npc-poses { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 4px; }
+.npc-pose { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line2); border-radius: 5px; background: transparent; cursor: pointer; font-size: 11px; }
+.npc-pose:hover { border-color: #555; }
+.npc-pose.active { border-color: var(--accent); background: rgba(79,140,255,.12); }
+.npc-pose img { width: 76px; height: 76px; }
+.npc-looks img { width: 88px; height: 88px; }

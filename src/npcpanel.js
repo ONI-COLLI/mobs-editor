@@ -1,5 +1,6 @@
 // Вкладка «NPC»: набор NPC для плагина MoggersNpc (репозиторий AlmazCode/Moggers, папка MoggersNpc).
-// Персонажи (модель из библиотеки, имя, голос, позы), простые диалоги-цепочки реплик и размещения в мире.
+// NPC — игрок со скином (по нику, PNG, из библиотеки или текущий) в позе: стоит, сидит на земле или на краю блока,
+// лежит… (позы — src/npcposes.js). Можно взять и модель моба. Плюс простые диалоги-цепочки и размещения в мире.
 // Экспорт — архив с раскладкой папки плагина: MoggersNpc/bundles/<набор>.json + MoggersNpc/models/<модель>.bbmodel.
 // Плагин сам следит за этими папками: распакуйте архив в plugins/ — NPC появятся без рестарта,
 // новые модели он скопирует в BetterModel и перезагрузит его.
@@ -9,11 +10,22 @@ import { icon } from './icons.js';
 import { libTree, libFile } from './libapi.js';
 import { exportBB, safeName } from './bbmodel.js';
 import { defaultAnimations, makeAnim, setKey } from './anim.js';
+import { playerModel } from './model.js';
+import { renderModel } from './render.js';
+import { BASE_POSES, GESTURES, withRoot, playerPoseAnims, looksLikePlayer } from './npcposes.js';
 
 const KEY = 'npc.bundle';
 const ID_RE = /^[a-z0-9_]+$/;
 const EMOTIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'thinking'];
 const POSES = ['idle', 'talk', 'wave', 'point', 'think', 'nod', 'shake', 'surprised', 'angry', 'sad', 'laugh', 'bow', 'shrug', 'sit', 'cross'];
+const GESTURE_NAMES = GESTURES.map((g) => g.id);
+const SKIN_URL = (nick) => `https://mc-heads.net/skin/${encodeURIComponent(nick)}`;   // отдаёт PNG скина с CORS
+/** Скин «тонкий» (Alex), если у правой руки пуст столбец 54-55 — так делает и сам Minecraft при загрузке. */
+async function isSlim(dataURL) {
+  const img = await loadImage(dataURL), c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  return img.height >= 64 && g.getImageData(54, 20, 1, 1).data[3] === 0;
+}
 const VOICES = ['bit', 'hat', 'xylophone', 'bass', 'harp', 'pling', 'bell', 'chime', 'flute', 'guitar', 'iron_xylophone', 'cow_bell', 'didgeridoo', 'banjo', 'basedrum', 'snare'].map((s) => 'minecraft:block.note_block.' + s);
 // Диалоги из встроенных шаблонов плагина (npc/defaults/bundles/templates.json) — на них можно ссылаться, не описывая
 const PLUGIN_DIALOGUES = ['alchemist_demo', 'trapper_demo', 'evoker_demo', 'resonator_demo'];
@@ -65,6 +77,11 @@ async function projectToBB(o, modelId) {
   const canvas = document.createElement('canvas'); canvas.width = o.W; canvas.height = o.H;
   if (o.tex) canvas.getContext('2d').drawImage(await loadImage(o.tex), 0, 0);
   const doc = { name: modelId, W: o.W, H: o.H, canvas, children: JSON.parse(JSON.stringify(o.children || [])), animations: JSON.parse(JSON.stringify(o.animations || [])), walk(fn) { walk(this.children, fn); } };
+  if (o.kind === 'skin' && looksLikePlayer(doc.children)) {   // игрок: общая кость root и все позы с жестами
+    doc.children = withRoot(doc.children);
+    doc.animations = playerPoseAnims(doc.children);
+    return exportBB(doc);
+  }
   const has = (n) => doc.animations.some((a) => a.name === n);
   if (!has('idle')) { const idle = defaultAnimations(doc).find((a) => a.name === 'idle'); if (idle) doc.animations.push(idle); }
   if (!has('talk')) {
@@ -88,6 +105,7 @@ function problems(B) {
     if (!ID_RE.test(id)) out.push(`Персонаж «${id}»: id только из a-z, 0-9 и _`);
     if (!c.model) out.push(`Персонаж «${id}»: не задан id модели BetterModel`);
     else if (!ID_RE.test(c.model)) out.push(`Персонаж «${id}»: id модели «${c.model}» — только a-z, 0-9 и _`);
+    if (B.sources[id] && typeof B.sources[id] === 'object' && !B.sources[id].skin) out.push(`Персонаж «${id}»: не загружен скин — введите ник или выберите PNG`);
     if (!B.sources[id]) out.push(`Персонаж «${id}»: модель не выбрана — в архив не попадёт, «${c.model}.bbmodel» должна уже быть на сервере`);
     if (c.dialogue && !knownDialogue(c.dialogue)) out.push(`Персонаж «${id}»: нет диалога «${c.dialogue}»`);
   }
@@ -155,21 +173,64 @@ export function npcPanel() {
       files.sort((a, b) => (b.path.startsWith('NPC/') - a.path.startsWith('NPC/')) || a.path.localeCompare(b.path, 'ru'));
       lib = files;
     } catch { lib = []; }
+    prepared.clear(); shots.clear();
     render();
   }
   const libInfo = (path) => lib.find((f) => f.path === path);
-  const animsOf = (cid) => { const s = B.sources[cid]; if (s === 'current-skin') return []; if (s === 'current') return (app.docs.mob.animations || []).map((a) => a.name); const f = s && libInfo(s); return f ? f.anims.map((a) => a.name) : []; };
+  const srcOf = (cid) => B.sources[cid];
+  const isPlayerSrc = (cid) => { const v = srcOf(cid); return (v && typeof v === 'object') || v === 'current-skin' || (typeof v === 'string' && (libInfo(v) || {}).kind === 'skin'); };
+  async function sourceProject(v) {
+    if (v && typeof v === 'object') return v.skin ? { kind: 'skin', W: 64, H: 64, tex: v.skin, children: playerModel(!!v.slim), animations: [] } : null;
+    if (v === 'current') return app.docs.mob.toJSON();
+    if (v === 'current-skin') return app.docs.skin.toJSON();
+    return v ? libFile(v) : null;
+  }
+  // превью поз: модель со скином и всеми анимациями готовится один раз на источник
+  const prepared = new Map(), shots = new Map();
+  const srcKey = (v) => (v && typeof v === 'object' ? `skin:${(v.skin || '').length}:${(v.skin || '').slice(-48)}:${!!v.slim}` : String(v));
+  function prepare(v) {
+    const k = srcKey(v);
+    if (!prepared.has(k)) prepared.set(k, (async () => {
+      const o = await sourceProject(v); if (!o) return null;
+      const c = document.createElement('canvas'); c.width = o.W; c.height = o.H;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (o.tex) g.drawImage(await loadImage(o.tex), 0, 0);
+      let children = JSON.parse(JSON.stringify(o.children || [])), anims = o.animations || [];
+      if (o.kind === 'skin' && looksLikePlayer(children)) { children = withRoot(children); anims = playerPoseAnims(children); }
+      return { doc: { children, W: o.W, H: o.H, img: g.getImageData(0, 0, o.W, o.H) }, anims };
+    })());
+    return prepared.get(k);
+  }
+  /** Картинка персонажа в позе; img заполняется, когда модель готова. */
+  function shot(cid, pose, size = 72, time = 0.6) {
+    const img = h('img', { class: 'npc-shot', alt: '' }), v = srcOf(cid);
+    if (!v || (typeof v === 'object' && !v.skin)) return img;
+    const key = srcKey(v) + '|' + pose + '|' + size;
+    if (shots.has(key)) { img.src = shots.get(key); return img; }
+    prepare(v).then((p) => {
+      if (!p) return;
+      const anim = p.anims.find((a) => a.name === pose) || null;
+      const r = renderModel(p.doc, { view: 'iso', size, anim, time });
+      const c = document.createElement('canvas'); c.width = r.width; c.height = r.height;
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.width, r.height), 0, 0);
+      shots.set(key, c.toDataURL()); img.src = shots.get(key);
+    }).catch(() => {});
+    return img;
+  }
+  const animsOf = (cid) => { const s = B.sources[cid]; if (isPlayerSrc(cid)) return BASE_POSES.map((p) => p.id); if (typeof s === 'object') return []; if (s === 'current') return (app.docs.mob.animations || []).map((a) => a.name); const f = s && libInfo(s); return f ? f.anims.map((a) => a.name) : []; };
 
   /* ---------- список ---------- */
   function renderList() {
     const item = (kind, id, sub, ico, thumb) => h('div', { class: 'npc-item' + (sel && sel.kind === kind && sel.id === id ? ' active' : ''), onclick: () => { sel = { kind, id }; save(); render(); } },
-      thumb ? h('img', { src: thumb, alt: '' }) : icon(ico, 16), h('div', null, h('b', null, id), h('small', null, sub)));
+      thumb ? (typeof thumb === 'string' ? h('img', { src: thumb, alt: '' }) : thumb) : icon(ico, 16), h('div', null, h('b', null, id), h('small', null, sub)));
+    const charThumb = (id) => (isPlayerSrc(id) ? shot(id, 'idle', 48) : (libInfo(srcOf(id)) || {}).thumb);
+    const poseTitle = (p) => (BASE_POSES.find((x) => x.id === (p || 'idle')) || { title: p }).title;
     const head = (title, add, addTitle) => h('div', { class: 'npc-head' }, h('span', null, title), h('button', { class: 'btn', title: addTitle, onclick: add }, icon('plus', 13)));
     listEl.replaceChildren(
       head('Персонажи', addCharacter, 'Новый персонаж (модель + имя + голос)'),
-      ...Object.entries(B.characters).map(([id, c]) => item('character', id, pick(c.name) + ' · ' + (c.model || 'без модели'), 'mob', (libInfo(B.sources[id]) || {}).thumb)),
+      ...Object.entries(B.characters).map(([id, c]) => item('character', id, pick(c.name) + ' · ' + (c.model || 'без модели'), 'mob', charThumb(id))),
       head('NPC в мире', addNpc, 'Поставить персонажа в мир'),
-      ...Object.entries(B.npcs).map(([id, n]) => item('npc', id, `${n.character || '—'} · ${n.world || '?'} ${(n.location || []).slice(0, 3).map((v) => Math.round(v)).join(' ')}`, 'skin')),
+      ...Object.entries(B.npcs).map(([id, n]) => item('npc', id, `${n.character || '—'} · ${poseTitle(n.pose).toLowerCase()} · ${n.world || '?'} ${(n.location || []).slice(0, 3).map((v) => Math.round(v)).join(' ')}`, 'skin', n.character && isPlayerSrc(n.character) ? shot(n.character, n.pose || 'idle', 48) : null)),
       head('Диалоги', addDialogue, 'Новый диалог — цепочка реплик'),
       ...Object.entries(B.dialogues).map(([id, d]) => item('dialogue', id, `${Object.keys(d.nodes || {}).length} реплик` + (chain(d) ? '' : ' · с ветвлениями'), 'film')));
   }
@@ -214,38 +275,100 @@ export function npcPanel() {
     sel = null; changed(true);
   }
 
+  /** Скин 64×32 (старый формат) → 64×64: левая рука и нога — отражённые правые, как делает сам Minecraft. */
+  async function normalizeSkin(dataURL) {
+    const img = await loadImage(dataURL);
+    if (img.width === 64 && img.height === 64) return dataURL;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 64, 32, 0, 0, 64, 32);
+    // каждая грань конечности отражается по горизонтали; бока меняются местами
+    const part = (sx, sy, dx, dy) => {
+      const faces = [[4, 0, 4, 4], [8, 0, 4, 4], [0, 4, 4, 12], [4, 4, 4, 12], [8, 4, 4, 12], [12, 4, 4, 12]];
+      const to = [[4, 0], [8, 0], [8, 4], [4, 4], [0, 4], [12, 4]];
+      faces.forEach(([x, y, w, hh], i) => { g.save(); g.translate(dx + to[i][0] + w, dy + to[i][1]); g.scale(-1, 1); g.drawImage(img, sx + x, sy + y, w, hh, 0, 0, w, hh); g.restore(); });
+    };
+    part(0, 16, 16, 48);    // нога
+    part(40, 16, 32, 48);   // рука
+    // «Notch hack» игры: у старых скинов слой шапки бывает залит сплошным цветом — тогда он считается пустым
+    const hat = g.getImageData(32, 0, 32, 16).data;
+    let opaque = true; for (let i = 3; i < hat.length; i += 4) if (hat[i] < 128) { opaque = false; break; }
+    if (opaque) g.clearRect(32, 0, 32, 16);
+    return c.toDataURL('image/png');
+  }
+  async function setSkin(id, dataURL0, nick) {
+    const dataURL = await normalizeSkin(dataURL0);
+    const slim = await isSlim(dataURL).catch(() => false);
+    B.sources[id] = { skin: dataURL, slim, ...(nick ? { nick } : {}) };
+    const c = B.characters[id];
+    if (nick && (!c.name || pick(c.name) === 'Новый NPC')) c.name = { ru: nick };
+    const nid = nick && /^npc(_\d+)?$/.test(id) ? toId(nick) : null;   // новый персонаж получает id по нику
+    if (nid && !(nid in B.characters)) { if (c.model === 'npc_' + id) c.model = 'npc_' + nid; return renameId('character', id, nid); }
+    changed(true);
+  }
+  async function skinByNick(id, nick) {
+    nick = nick.trim(); if (!nick) return;
+    try {
+      const res = await fetch(SKIN_URL(nick)); if (!res.ok) throw new Error(res.status);
+      const blob = await res.blob();
+      const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+      await setSkin(id, url, nick); toast('Скин загружен: ' + nick);
+    } catch (e) { toast('Не удалось скачать скин «' + nick + '» (' + e.message + ')'); }
+  }
+  async function skinFromFile(id) {
+    const f = await pickFile('image/png'); if (!f) return;
+    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+    const img = await loadImage(url);
+    if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) return toast(`Нужен скин 64×64, а это ${img.width}×${img.height}`);
+    await setSkin(id, url);
+  }
+
   function characterForm(id) {
     const c = B.characters[id];
     c.name = typeof c.name === 'object' ? c.name : { ru: c.name || id };
     c.voice ||= {}; c.interaction ||= {}; c.model ||= 'npc_' + id;
-    const anims = animsOf(id), poseList = [...new Set([...anims, ...POSES])];
-    const src = B.sources[id] || '', info = libInfo(src);
-    const srcOptions = [['', '— модель уже на сервере —'], ['current', 'Текущий моб в редакторе (' + app.docs.mob.name + ')'], ['current-skin', 'Текущий скин в редакторе'],
-      ...lib.map((f) => [f.path, (f.kind === 'skin' ? 'Скин: ' : '') + f.path.replace(/\.(mob|skin)\.json$/, '')])];
-    if (src && !src.startsWith('current') && !info) srcOptions.push([src, src + ' (не найден)']);
-    const preview = info && info.thumb ? h('img', { class: 'npc-thumb', src: info.thumb, alt: '' }) : null;
+    const src = srcOf(id), player = isPlayerSrc(id), anims = animsOf(id), info = typeof src === 'string' ? libInfo(src) : null;
+    const kind = src && typeof src === 'object' ? 'skin' : src || '';
+    const skins = lib.filter((f) => f.kind === 'skin'), mobs = lib.filter((f) => f.kind !== 'skin');
+    const options = [['skin', 'Скин игрока — по нику или PNG'], ['current-skin', 'Текущий скин в редакторе'], ...skins.map((f) => [f.path, 'Скин: ' + f.path.replace(/\.skin\.json$/, '')]),
+      ['current', 'Текущий моб в редакторе (' + app.docs.mob.name + ')'], ...mobs.map((f) => [f.path, 'Моб: ' + f.path.replace(/\.mob\.json$/, '')]), ['', '— модель уже на сервере —']];
+    if (typeof src === 'string' && src && !src.startsWith('current') && !info) options.push([src, src + ' (не найден)']);
+    const choose = (v) => {
+      if (v === 'skin') B.sources[id] = src && typeof src === 'object' ? src : { skin: null, slim: false };
+      else if (v) B.sources[id] = v; else delete B.sources[id];
+      changed(true);
+    };
+    const nickInp = h('input', { type: 'text', placeholder: 'ник в Minecraft', value: (src && src.nick) || '', onkeydown: (e) => { if (e.key === 'Enter') skinByNick(id, nickInp.value); } });
+    const skinRows = kind === 'skin' ? [
+      row('Ник', nickInp, h('button', { class: 'btn', title: 'Скачать скин игрока (mc-heads.net)', onclick: () => skinByNick(id, nickInp.value) }, icon('refresh', 13), 'Скин'),
+        h('button', { class: 'btn', title: 'Свой PNG 64×64', onclick: () => skinFromFile(id) }, icon('image', 13), 'PNG')),
+      src.skin ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!src.slim, onchange: (e) => { src.slim = e.target.checked; changed(true); } }), 'Тонкие руки (Alex)') : h('div', { class: 'hint' }, 'Введите ник и нажмите «Скин» или загрузите PNG.'),
+    ] : [];
+    const look = player ? h('div', { class: 'npc-looks' }, ...['idle', 'sit', 'sit_block', 'lie'].map((p) => shot(id, p, 88)))
+      : info && info.thumb ? h('img', { class: 'npc-thumb', src: info.thumb, alt: '' }) : null;
     return [
-      h('div', { class: 'npc-title' }, icon('mob', 15), ' Персонаж'),
+      h('div', { class: 'npc-title' }, icon('npc', 15), ' Персонаж'),
       idRow('character', id),
       row('Имя (рус.)', txt(c.name, 'ru', () => changed())),
       row('Имя (англ.)', txt(c.name, 'en', () => changed())),
       row('Цвет имени', h('input', { type: 'color', value: c.color || '#ffffff', onchange: (e) => { c.color = e.target.value; changed(); } })),
-      row('Модель', sel_(src, srcOptions, (v) => { if (v) B.sources[id] = v; else delete B.sources[id]; if (!c.model) c.model = 'npc_' + id; changed(true); })),
-      preview,
-      row('ID в BetterModel', txt(c, 'model', () => changed(), { title: 'Имя файла модели: models/<id>.bbmodel' })),
-      h('div', { class: 'hint' }, src === 'current-skin' ? 'Скин с вкладки «Скин игрока» в момент экспорта; анимации idle и talk добавятся сами.' : info ? (info.kind === 'skin' ? 'Скин игрока: анимации idle и talk добавятся при экспорте сами.' : `Анимации модели: ${anims.join(', ') || 'нет (добавятся idle и talk)'}.`) : src === 'current' ? 'Берётся моб с вкладки «Моб» в момент экспорта.' : 'Модель не выбрана: в архив не попадёт, на сервере должна быть plugins/BetterModel/models/' + (c.model || '…') + '.bbmodel.'),
+      row('Внешность', sel_(kind, options, choose)),
+      ...skinRows,
+      look,
+      h('div', { class: 'hint' }, player ? 'Игрок со скином: при выгрузке в модель попадут позы (стоит, сидит на земле, на краю блока, на ступеньке, присел, на коленях, лежит, спит, руки скрещены / за спиной) и жесты. Позу выбирают у NPC в мире.'
+        : info ? `Модель моба, анимации: ${anims.join(', ') || 'нет (добавятся idle и talk)'}.` : src === 'current' ? 'Берётся моб с вкладки «Моб» в момент выгрузки.' : 'Модель не выбрана: в архив не попадёт, на сервере должна быть plugins/BetterModel/models/' + (c.model || '…') + '.bbmodel.'),
+      row('ID модели', txt(c, 'model', () => changed(), { title: 'Имя модели в BetterModel: models/<id>.bbmodel. Только a-z, 0-9 и _' })),
       row('Масштаб', nmb(c, 'scale', 1, 0.05)),
-      row('Поза покоя', h('input', { type: 'text', list: 'npc-poses', value: c['idle-pose'] || 'idle', onchange: (e) => { c['idle-pose'] = e.target.value.trim() || 'idle'; changed(); } })),
-      row('Поза речи', h('input', { type: 'text', list: 'npc-poses', value: c['talk-pose'] || 'talk', onchange: (e) => { c['talk-pose'] = e.target.value.trim() || 'talk'; changed(); } })),
-      datalist('npc-poses', poseList),
-      h('div', { class: 'wrap' }, chk(c, 'look-at-players', true, 'Поворачивается к игрокам'), chk(c, 'nameplate', true, 'Табличка с именем')),
+      player ? null : row('Поза покоя', h('input', { type: 'text', list: 'npc-poses', value: c['idle-pose'] || 'idle', onchange: (e) => { c['idle-pose'] = e.target.value.trim() || 'idle'; changed(); } })),
+      player ? null : row('Поза речи', h('input', { type: 'text', list: 'npc-poses', value: c['talk-pose'] || 'talk', onchange: (e) => { c['talk-pose'] = e.target.value.trim() || 'talk'; changed(); } })),
+      player ? null : datalist('npc-poses', [...new Set([...anims, ...POSES])]),
+      h('div', { class: 'wrap' }, chk(c, 'look-at-players', true, 'Поворачивается к игрокам (кроме сидящих и лежащих)'), chk(c, 'nameplate', true, 'Табличка с именем')),
       row('Хитбокс', nmb(c.interaction, 'width', 0.9, 0.1), h('span', { class: 'hint' }, '×'), nmb(c.interaction, 'height', 2, 0.1)),
       row('Диалог', sel_(c.dialogue || '', dialogueOptions('— молчит —'), (v) => { if (v) c.dialogue = v; else delete c.dialogue; changed(); })),
       h('div', { class: 'npc-title' }, icon('sound', 15), ' Голос (звук на букву)'),
       row('Звук', h('input', { type: 'text', list: 'npc-voices', value: c.voice.sound || VOICES[0], onchange: (e) => { c.voice.sound = e.target.value.trim() || VOICES[0]; changed(); } }), datalist('npc-voices', VOICES)),
       row('Высота', nmb(c.voice, 'pitch', 1.2, 0.05), h('span', { class: 'hint' }, '±'), nmb(c.voice, 'variance', 0.06, 0.01)),
       row('Каждые N букв', nmb(c.voice, 'every', 2, 1), h('span', { class: 'hint' }, 'громк.'), nmb(c.voice, 'volume', 0.55, 0.05)),
-      h('div', { class: 'wrap' }, h('button', { class: 'btn', onclick: () => { addNpc(id); } }, icon('plus', 13), 'Поставить в мир')),
+      h('div', { class: 'wrap' }, h('button', { class: 'btn primary', onclick: () => { addNpc(id); } }, icon('plus', 13), 'Поставить в мир')),
     ];
   }
 
@@ -266,8 +389,13 @@ export function npcPanel() {
       row('Поворот', loc(3, 'Поворот (yaw): 0 — юг, 90 — запад, 180 — север, −90 — восток', 15), h('span', { class: 'hint' }, '0 юг · 90 запад · 180 север')),
       row('Из игры', paste),
       row('Диалог', sel_(n.dialogue || '', dialogueOptions('как у персонажа'), (v) => { if (v) n.dialogue = v; else delete n.dialogue; changed(); })),
-      row('Поза', h('input', { type: 'text', list: 'npc-poses2', value: n.pose || '', placeholder: 'как у персонажа', onchange: (e) => { n.pose = e.target.value.trim(); if (!n.pose) delete n.pose; changed(); } }), datalist('npc-poses2', [...new Set([...animsOf(n.character), ...POSES])])),
-      h('div', { class: 'hint' }, `То же в игре: встаньте на место и /npc spawn ${n.character || '<персонаж>'} ${id} — NPC попадёт в plugins/MoggersNpc/placed.yml.`),
+      ...(n.character && isPlayerSrc(n.character) ? [
+        h('div', { class: 'npc-title' }, icon('skin', 15), ' Поза'),
+        h('div', { class: 'npc-poses' }, BASE_POSES.map((p) => h('button', { class: 'npc-pose' + ((n.pose || 'idle') === p.id ? ' active' : ''), title: p.hint, onclick: () => { if (p.id === 'idle') delete n.pose; else n.pose = p.id; changed(true); } },
+          shot(n.character, p.id, 76), h('span', null, p.title)))),
+        h('div', { class: 'hint' }, (BASE_POSES.find((p) => p.id === (n.pose || 'idle')) || {}).hint + ' В позе NPC говорит и жестикулирует, не вставая, и не разворачивается к игрокам.'),
+      ] : [row('Поза', h('input', { type: 'text', list: 'npc-poses2', value: n.pose || '', placeholder: 'как у персонажа', onchange: (e) => { n.pose = e.target.value.trim(); if (!n.pose) delete n.pose; changed(); } }), datalist('npc-poses2', [...new Set([...animsOf(n.character), ...POSES])]))]),
+      h('div', { class: 'hint' }, `То же в игре: встаньте на место и /npc spawn ${n.character || '<персонаж>'} ${id} -${n.pose ? ' ' + n.pose : ''}; сменить позу: /npc base ${id} <поза>.`),
     ];
   }
 
@@ -291,7 +419,7 @@ export function npcPanel() {
       h('textarea', { rows: 2, value: pick(n.text), placeholder: 'Текст. Теги: {name} — имя игрока, {p} — пауза, {c:gold}цвет{/c}, {shake}дрожь{/shake}', onchange: (e) => { n.text = { ...(typeof n.text === 'object' ? n.text : {}), ru: e.target.value }; set(lines); } }));
     return [...head,
       h('div', { class: 'hint' }, 'Реплики идут по порядку. Пробел или клик — дальше, Shift — сразу вся страница.'),
-      datalist('npc-poses', POSES),
+      datalist('npc-poses', [...new Set([...GESTURE_NAMES, ...POSES])]),
       ...lines.map(lineEl),
       h('div', { class: 'wrap' }, h('button', { class: 'btn', onclick: () => set([...lines, { speaker: 'npc', emotion: 'neutral', text: { ru: '' } }]) }, icon('plus', 13), 'Реплика'))];
   }
@@ -301,7 +429,7 @@ export function npcPanel() {
     if (sel && sel.kind === 'character' && B.characters[sel.id]) kids = characterForm(sel.id);
     else if (sel && sel.kind === 'npc' && B.npcs[sel.id]) kids = npcForm(sel.id);
     else if (sel && sel.kind === 'dialogue' && B.dialogues[sel.id]) kids = dialogueForm(sel.id);
-    else kids = [h('div', { class: 'hint' }, 'Создайте персонажа (+ у «Персонажи») и выберите ему модель или скин из библиотеки, затем поставьте его в мир. «Шаблоны» добавят четырёх NPC из library/NPC.')];
+    else kids = [h('div', { class: 'hint' }, 'NPC — игрок со скином в позе. Нажмите + у «Персонажи», введите ник (или загрузите PNG), затем «Поставить в мир» и выберите позу: стоит, сидит на земле или на краю блока, лежит…')];
     formEl.replaceChildren(...kids.filter(Boolean));
   }
   function render() { nameInp.value = B.name; renderList(); renderForm(); renderWarn(); }
@@ -310,8 +438,7 @@ export function npcPanel() {
   function addCharacter() {
     const id = uniq('npc', B.characters);
     B.characters[id] = { name: { ru: 'Новый NPC' }, color: '#ffffff', model: 'npc_' + id, voice: { sound: VOICES[0], pitch: 1.2, variance: 0.06, every: 2, volume: 0.55 }, interaction: { width: 0.9, height: 2 } };
-    const npcFile = lib.find((f) => f.path.startsWith('NPC/'));
-    if (npcFile) B.sources[id] = npcFile.path;
+    B.sources[id] = { skin: null, slim: false };
     sel = { kind: 'character', id }; changed(true);
   }
   function addNpc(character) {
@@ -368,8 +495,8 @@ export function npcPanel() {
     try {
       for (const [id, c] of Object.entries(B.characters)) {
         const src = B.sources[id];
-        if (!src || !c.model || made.has(c.model)) continue;
-        const o = src === 'current' ? app.docs.mob.toJSON() : src === 'current-skin' ? app.docs.skin.toJSON() : await libFile(src);
+        if (!src || (typeof src === 'object' && !src.skin) || !c.model || made.has(c.model)) continue;
+        const o = await sourceProject(src);
         if (!o) { skipped.push(src); continue; }
         files.push([`MoggersNpc/models/${c.model}.bbmodel`, await projectToBB(o, c.model)]);
         made.add(c.model);
@@ -390,7 +517,7 @@ export function npcPanel() {
     h('div', { class: 'row' }, h('label', null, 'Набор'), nameInp,
       btn(icon('plus', 13), 'Новый набор', newBundle),
       btn([icon('up', 13), 'Импорт'], 'Загрузить бандл .json (например, экспорт редактора диалогов или templates.json плагина)', importBundle),
-      btn([icon('library', 13), 'Шаблоны'], 'Добавить четырёх NPC из library/NPC (Алхимик, Ловец, Вызыватель, Резонатор)', addTemplates),
+      btn([icon('library', 13), 'Мобы-шаблоны'], 'Добавить четырёх NPC-мобов из library/NPC (Алхимик, Ловец, Вызыватель, Резонатор)', addTemplates),
       btn(icon('refresh', 13), 'Перечитать библиотеку', loadLib)),
     h('div', { class: 'npc-grid' }, listEl, formEl),
     warnEl,

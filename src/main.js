@@ -11,6 +11,7 @@ import { scriptPanel } from './scriptpanel.js';
 import { pixGrabPanel } from './pixgrab.js';
 import { libraryFilesPanel, keepInLibrary } from './librarypanel.js';
 import { soundPanel } from './soundpanel.js';
+import { npcPanel } from './npcpanel.js';
 import { modelToolsPanel } from './modeltools.js';
 import { dock, stack } from './dock.js';
 import { projectTreePanel, docHash } from './treepanel.js';
@@ -129,6 +130,7 @@ const bottom = dock('bottom', [
   { id: 'mobs', title: 'Стандартные мобы', icon: 'mob', tabs: ['mob'], el: libraryPanel(actions) },
   { id: 'export', title: 'Экспорт', icon: 'export', tabs: ['mob'], el: exportPanel() },
   { id: 'sounds', title: 'Звуки', icon: 'sound', tabs: ['mob'], el: soundPanel() },
+  { id: 'npc', title: 'NPC', icon: 'npc', tabs: ['mob'], el: npcPanel() },
   { id: 'script', title: 'Скрипт', icon: 'code', tabs: BOTH, el: scriptPanel(editor) },
   { id: 'pixgrab', title: 'Пиксели с фото', icon: 'grid', tabs: BOTH, nopad: true, el: pixGrabPanel() },
 ]);

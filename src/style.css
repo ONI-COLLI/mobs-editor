@@ -295,3 +295,27 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .pg-right { width: 220px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .pg-out { width: 100%; image-rendering: pixelated; background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
 @container (max-width: 560px) { .pg-main { flex-direction: column; } .pg-left { min-height: 280px; } .pg-right { width: auto; } .pg-out { max-width: 240px; } }
+
+/* Вкладка «NPC» */
+.npc-grid { display: grid; grid-template-columns: minmax(170px, 240px) 1fr; gap: 10px; align-items: start; }
+.npc-list { display: flex; flex-direction: column; gap: 3px; }
+.npc-head { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-top: 6px; }
+.npc-head .btn { padding: 2px 6px; }
+.npc-item { display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+.npc-item:hover { background: rgba(255,255,255,.04); }
+.npc-item.active { border-color: var(--accent); background: rgba(255,255,255,.06); }
+.npc-item img { width: 26px; height: 26px; image-rendering: pixelated; object-fit: contain; flex: none; }
+.npc-item > div { display: flex; flex-direction: column; min-width: 0; }
+.npc-item small { color: var(--dim); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npc-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.npc-form .row > input[type=number] { width: 64px; flex: 1; min-width: 0; }
+.npc-form .row > input[type=color] { width: 44px; height: 22px; padding: 0; border: none; background: none; }
+.npc-title { display: flex; align-items: center; gap: 5px; font-weight: 600; margin-top: 4px; }
+.npc-thumb { width: 72px; height: 72px; image-rendering: pixelated; object-fit: contain; align-self: flex-start; margin-left: 102px; }
+.npc-line { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line, #333); border-radius: 5px; }
+.npc-line .row > select { flex: none; width: auto; }
+.npc-line .row > input[type=text] { flex: 1; min-width: 50px; }
+.npc-line.ro { font-size: 11px; }
+.npc-line.ro b { color: var(--dim); font-weight: normal; }
+.npc-warn { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 760px) { .npc-grid { grid-template-columns: 1fr; } .npc-thumb { margin-left: 0; } }

@@ -327,3 +327,29 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .npc-pose.active { border-color: var(--accent); background: rgba(79,140,255,.12); }
 .npc-pose img { width: 76px; height: 76px; }
 .npc-looks img { width: 88px; height: 88px; }
+
+/* NPC: каталог скинов, реплики-узлы, проигрыватель диалога */
+.npc-catalog summary { cursor: pointer; font-weight: 600; margin: 4px 0; }
+.npc-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
+.npc-skin-front { width: 32px; height: 64px; image-rendering: pixelated; }
+.npc-pose.active { border-color: var(--accent, #4aa3ff); }
+.npc-node { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line, #333); border-radius: 5px; }
+.npc-node.start { border-color: var(--accent, #4aa3ff); }
+.npc-node .row > select { flex: none; width: auto; }
+.npc-node .row > input[type=text] { flex: 1; min-width: 50px; }
+.npc-node .npc-nid { flex: none !important; width: 90px; font-weight: 600; }
+.npc-node .npc-en, .npc-choice .npc-en { font-size: 11px; opacity: .8; }
+.npc-badge { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--accent, #4aa3ff); color: #000; }
+.npc-choice { display: flex; flex-direction: column; gap: 3px; margin-left: 12px; padding-left: 6px; border-left: 2px solid var(--line2, #444); }
+.npc-player { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line, #333); border-radius: 6px; background: #15191e; }
+.npc-player-top { display: flex; gap: 8px; align-items: stretch; }
+.npc-stage { width: 180px; height: 180px; image-rendering: pixelated; border-radius: 4px; flex: none; }
+.npc-say { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.npc-say-name { font-size: 13px; }
+.npc-say-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; min-height: 54px; }
+.npc-say-choices { display: flex; flex-direction: column; gap: 3px; margin-top: auto; }
+.npc-say-choice { text-align: left; justify-content: flex-start; }
+.npc-say-state { font-size: 11px; }
+.npc-shake { display: inline-block; animation: npc-shake .15s infinite alternate; }
+@keyframes npc-shake { from { transform: translate(-0.5px, 0.5px); } to { transform: translate(0.5px, -0.5px); } }
+@media (max-width: 760px) { .npc-player-top { flex-direction: column; align-items: center; } }

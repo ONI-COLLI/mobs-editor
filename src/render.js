@@ -68,7 +68,9 @@ export function renderModel(doc, opts = {}) {
   if (!quads.length) return { width: W, height: H, data };
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of quads) { q.s = q.pts.map((p) => [dot(p, r), dot(p, u), dot(p, d)]); for (const s of q.s) { x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]); } }
-  const k = (size * 0.9) / Math.max(x1 - x0, y1 - y0, 1e-3), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  // opts.frame — масштаб и центр с прошлого кадра: модель не «прыгает», когда анимация меняет её габариты
+  const fit = opts.frame || { k: (size * 0.9) / Math.max(x1 - x0, y1 - y0, 1e-3), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  const { k, cx, cy } = fit;
   const zbuf = new Float32Array(W * H).fill(-Infinity), tex = doc.img.data, TW = doc.W, TH = doc.H, shading = opts.shading !== false;
   for (const q of quads) {
     const P = q.s.map((s) => [(s[0] - cx) * k + W / 2, H / 2 - (s[1] - cy) * k, s[2]]);
@@ -95,5 +97,5 @@ export function renderModel(doc, opts = {}) {
       }
     }
   }
-  return { width: W, height: H, data };
+  return { width: W, height: H, data, frame: fit };
 }

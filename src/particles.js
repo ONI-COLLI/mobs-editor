@@ -219,3 +219,18 @@ export class ParticleFX {
     });
   }
 }
+
+/** Картинка частицы для 2D-холста (проигрыватель диалогов во вкладке NPC): спрайт, покрашенный в цвет вида. */
+const sprites = new Map();
+export function particleImage(kind, color) {
+  const k = KIND[kind]; if (!k) return null;
+  const key = kind + '|' + (color || '');
+  if (sprites.has(key)) return sprites.get(key);
+  const src = textures()[k.tex].image, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const tint = color || k.color;
+  if (tint && tint !== '#ffffff') { g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); }
+  const out = { img: c, kind: k };
+  sprites.set(key, out);
+  return out;
+}

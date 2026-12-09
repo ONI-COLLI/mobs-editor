@@ -69,7 +69,7 @@ export function createView3D() {
   referenceLayer(holder, col, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
   bar.remove();                                                    // старая полоса кнопок больше не нужна
   // разговор с NPC на этой же сцене: модель редактора прячется, говорящие встают на её место
-  const stage = dialogueStage({ scene, orbit, holder, redraw: () => redraw(), editor: [view.group, outline, tcHelper, fx.group] });
+  const stage = dialogueStage({ target: 'view3d', scene, orbit, holder, redraw: () => redraw(), editor: [view.group, outline, tcHelper, fx.group] });
   // оси: вид «с этой стороны» (камера на положительной/отрицательной полуоси)
   const AXES = [
     { v: new THREE.Vector3(1, 0, 0), c: '#e5484d', l: 'X', view: [Math.PI / 2, Math.PI / 2] }, { v: new THREE.Vector3(-1, 0, 0), c: '#e5484d', view: [-Math.PI / 2, Math.PI / 2] },

@@ -65,14 +65,14 @@ export function projectTreePanel(host) {
     return true;
   }
   const stopAll = () => { playToken++; playingAll = null; };
-  let talking = null;
-  /** Разговор открывается в 3D-виде вкладки «Моб» (там же, где анимации). */
-  async function talk(dialogueId) {
+  const talking = { view3d: null, preview: null };
+  /** Разговор: в 3D-виде или в окне «Предпросмотр» (вкладка «Моб», там же, где анимации). */
+  async function talk(dialogueId, target = 'view3d') {
     stopAll();
-    if (talking !== dialogueId && app.tab !== 'mob') await host.setTab('mob');
-    bus.emit('dialogue:play', dialogueId);
+    if (talking[target] !== dialogueId && app.tab !== 'mob') await host.setTab('mob');
+    bus.emit('dialogue:play', { id: dialogueId, target });
   }
-  bus.on('dialogue:state', (d) => { talking = d; render(); });
+  bus.on('dialogue:state', ({ target, id }) => { talking[target] = id; render(); });
   bus.on('npc:changed', () => render());
   function setAnim(name, play = true) {
     const doc = app.docs.mob, a = name ? doc.animations.find((x) => x.name === name) : null;
@@ -137,8 +137,9 @@ export function projectTreePanel(host) {
       row(0, 'pt-folder', [h('span', { class: 'ic chev' + (isClosed ? ' closed' : '') }, icon('chevron', 12)), icon('npc', 14), h('b', null, 'Диалоги NPC'), h('span', { class: 'tag' }, String(dl.length))],
         () => { isClosed ? closed.delete(key) : closed.add(key); persist(); render(); });
       if (!isClosed) for (const x of dl) {
-        const on = talking === x.id, n = Object.keys(x.d.nodes || {}).length;
-        row(1, 'pt-file pt-dialogue' + (on ? ' cur' : ''), [h('span', { class: 'pt-thumb' }, icon('npc', 16)), h('b', null, x.id), h('span', { class: 'tag' }, `${n} реплик${x.builtIn ? ' · плагин' : ''}`),
+        const on = talking.view3d === x.id, onPv = talking.preview === x.id, n = Object.keys(x.d.nodes || {}).length;
+        row(1, 'pt-file pt-dialogue' + (on || onPv ? ' cur' : ''), [h('span', { class: 'pt-thumb' }, icon('npc', 16)), h('b', null, x.id), h('span', { class: 'tag' }, `${n} реплик${x.builtIn ? ' · плагин' : ''}`),
+          h('button', { class: 'pt-act' + (onPv ? ' on' : ''), title: onPv ? 'Закончить разговор в предпросмотре' : 'Поговорить в окне «Предпросмотр»', onclick: (ev) => { ev.stopPropagation(); talk(x.id, 'preview'); } }, icon(onPv ? 'stop' : 'eye', 11)),
           h('button', { class: 'pt-act' + (on ? ' on' : ''), title: on ? 'Закончить разговор' : 'Поговорить: NPC в 3D-виде, листать реплики стрелками', onclick: (ev) => { ev.stopPropagation(); talk(x.id); } }, icon(on ? 'stop' : 'play', 11), on ? 'стоп' : 'плей')],
           () => talk(x.id), 'Разговор в 3D-виде');
       }

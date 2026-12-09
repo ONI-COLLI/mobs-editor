@@ -13,7 +13,9 @@ import { END, condOk, doAction, list, pickText, richText } from './npcdialog.js'
 const GAP = 22;            // расстояние между говорящими, в пикселях модели (16 = блок)
 const TYPE_SPEED = 45;     // символов в секунду
 
-/** ctx: { scene, orbit, holder, redraw(), editor: [объекты редактора, которые прячем на время разговора] } */
+let focused = null;   // клавиши листают последнюю открытую сцену (их может быть две: 3D-вид и предпросмотр)
+
+/** ctx: { target: 'view3d'|'preview', scene, orbit, holder, redraw(), editor: [объекты, которые прячем на время разговора] } */
 export function dialogueStage(ctx) {
   const root = new THREE.Group(); root.visible = false; ctx.scene.add(root);
   const fx = new ParticleFX(root);
@@ -28,6 +30,7 @@ export function dialogueStage(ctx) {
     nameEl, textEl, choicesEl,
     h('div', { class: 'ds-nav' }, backBtn, stateEl, nextBtn));
   box.style.display = 'none'; ctx.holder.append(box);
+  const me = {}; box.addEventListener('pointerdown', () => { focused = me; });
   backBtn.firstChild.style.transform = 'rotate(90deg)';
 
   let D = null, id = null, actors = new Map(), hist = [], pos = -1, typed = 0, typing = '', token = 0;
@@ -168,19 +171,24 @@ export function dialogueStage(ctx) {
     for (const o of ctx.editor) o.visible = false;
     root.visible = true; box.style.display = '';
     hist = []; pos = -1;
-    restart(); cast(); ctx.redraw(); bus.emit('dialogue:state', id);
+    focused = me; restart(); cast(); ctx.redraw(); bus.emit('dialogue:state', { target: ctx.target, id });
   }
   function close() {
     if (!D) return;
     token++; D = null; id = null; clearActors();
     root.visible = false; box.style.display = 'none';
     for (const o of ctx.editor) o.visible = true;
-    ctx.redraw(); bus.emit('dialogue:state', null);
+    if (focused === me) focused = null;
+    ctx.redraw(); bus.emit('dialogue:state', { target: ctx.target, id: null });
   }
-  bus.on('dialogue:play', (dialogueId) => (D && id === dialogueId ? close() : open(dialogueId)));
+  bus.on('dialogue:play', (p) => {
+    const { id: dialogueId, target = 'view3d' } = typeof p === 'string' ? { id: p } : p;
+    if (target !== ctx.target) return;
+    if (D && id === dialogueId) close(); else open(dialogueId);
+  });
   bus.on('tab', () => close());
   window.addEventListener('keydown', (e) => {
-    if (!D || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+    if (!D || (focused && focused !== me) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
     else if (e.key === 'Escape') close();

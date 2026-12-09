@@ -234,8 +234,14 @@ export function npcPanel() {
   const libInfo = (path) => lib.find((f) => f.path === path);
   const srcOf = (cid) => B.sources[cid];
   const isPlayerSrc = (cid) => { const v = srcOf(cid); return (v && typeof v === 'object') || v === 'current-skin' || (typeof v === 'string' && (libInfo(v) || {}).kind === 'skin'); };
+  // скин по ссылке — в data URL, иначе холст «испорчен» чужой картинкой и пиксели не прочитать
+  const skinData = async (u) => {
+    if (!/^https?:/i.test(u)) return u;
+    const b = await (await fetch(u)).blob();
+    return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+  };
   async function sourceProject(v) {
-    if (v && typeof v === 'object') return v.skin ? { kind: 'skin', W: 64, H: 64, tex: v.skin, children: playerModel(!!v.slim), animations: [] } : null;
+    if (v && typeof v === 'object') return v.skin ? { kind: 'skin', W: 64, H: 64, tex: await skinData(v.skin), children: playerModel(!!v.slim), animations: [] } : null;
     if (v === 'current') return app.docs.mob.toJSON();
     if (v === 'current-skin') return app.docs.skin.toJSON();
     return v ? libFile(v) : null;
@@ -497,6 +503,7 @@ export function npcPanel() {
     const c = B.characters[cid] || PLUGIN_BUNDLE.characters[cid];
     if (!c) return { name: 'NPC', color: '#ffffff', model: null };
     let src = B.sources[cid];
+    if (!src && c.skin) src = { skin: c.skin, slim: !!c.slim };   // персонаж плагина в скине игрока по ссылке
     if (!src) { const t = TEMPLATES.find((x) => x.id === cid); if (t && lib.some((f) => f.path === t.file)) src = t.file; }
     return { name: pick(c.name) || cid, color: c.color || '#ffffff', model: src && !(typeof src === 'object' && !src.skin) ? prepare(src) : null };
   }
@@ -577,6 +584,11 @@ export function npcPanel() {
   function addTemplates() {
     let n = 0;
     for (const t of TEMPLATES) {
+      const pc = PLUGIN_BUNDLE.characters[t.id];
+      if (pc && pc.skin) {   // в плагине шаблоны — люди в скинах по ссылке
+        B.characters[t.id] = JSON.parse(JSON.stringify({ ...pc, dialogue: t.id + '_demo' }));
+        B.sources[t.id] = { skin: pc.skin, slim: !!pc.slim }; n++; continue;
+      }
       if (!lib.some((f) => f.path === t.file)) continue;
       const [s, pitch, variance, every, volume] = t.voice;
       B.characters[t.id] = { name: { ru: t.ru, en: t.en }, color: t.color, model: 'npc_' + t.id, voice: { sound: 'minecraft:block.note_block.' + s, pitch, variance, every, volume }, interaction: { width: 0.9, height: t.hit }, dialogue: t.id + '_demo' };

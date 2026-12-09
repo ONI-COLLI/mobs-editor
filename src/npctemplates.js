@@ -8,7 +8,8 @@ export const PLUGIN_BUNDLE = {
     "en": "Alchemist"
    },
    "color": "#c8bfe0",
-   "model": "npc_alchemist",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/409f15dd6ef44380ad9a36c2e6332dd3",
+   "slim": false,
    "voice": {
     "sound": "minecraft:block.note_block.bit",
     "pitch": 1.45,
@@ -21,8 +22,8 @@ export const PLUGIN_BUNDLE = {
     "talk": "talk"
    },
    "interaction": {
-    "width": 0.9,
-    "height": 2.3
+    "width": 0.8,
+    "height": 2.0
    },
    "dialogue": "alchemist_demo"
   },
@@ -32,7 +33,8 @@ export const PLUGIN_BUNDLE = {
     "en": "Trapper"
    },
    "color": "#29dfd6",
-   "model": "npc_trapper",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/84f3292c7b1b4ac8890d25c84cc9d356",
+   "slim": true,
    "voice": {
     "sound": "minecraft:block.note_block.hat",
     "pitch": 0.9,
@@ -41,8 +43,8 @@ export const PLUGIN_BUNDLE = {
     "volume": 0.55
    },
    "interaction": {
-    "width": 0.9,
-    "height": 2.2
+    "width": 0.8,
+    "height": 2.0
    },
    "dialogue": "trapper_demo"
   },
@@ -52,7 +54,8 @@ export const PLUGIN_BUNDLE = {
     "en": "Evoker"
    },
    "color": "#5ff2e0",
-   "model": "npc_evoker",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/97bcae1023da477b8bba93a5036d5877",
+   "slim": false,
    "voice": {
     "sound": "minecraft:block.note_block.xylophone",
     "pitch": 1.6,
@@ -61,8 +64,8 @@ export const PLUGIN_BUNDLE = {
     "volume": 0.45
    },
    "interaction": {
-    "width": 0.9,
-    "height": 2.2
+    "width": 0.8,
+    "height": 2.0
    },
    "dialogue": "evoker_demo"
   },
@@ -72,7 +75,8 @@ export const PLUGIN_BUNDLE = {
     "en": "Resonator"
    },
    "color": "#7fd1ff",
-   "model": "npc_resonator",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/8df283373ff24f3ab62c1e8d93fbced6",
+   "slim": true,
    "voice": {
     "sound": "minecraft:block.note_block.bass",
     "pitch": 0.8,
@@ -81,8 +85,8 @@ export const PLUGIN_BUNDLE = {
     "volume": 0.6
    },
    "interaction": {
-    "width": 0.9,
-    "height": 2.4
+    "width": 0.8,
+    "height": 2.0
    },
    "dialogue": "resonator_demo"
   }

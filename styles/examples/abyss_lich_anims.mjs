@@ -17,7 +17,14 @@
 //   soul_crash   — удар: свои и три новые из знака сливаются над головой, кружась, и обрушиваются перед личем, как желе
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
 //   soul_wail    — вопль: встают перед лицом, сжимаются (вдох), раздуваются и дрожат в крике, лич запрокидывает голову
+// Дальние атаки (снаряды — abyss_lich_ranged.mjs: ghost_blade_1..4 и soul_beam, в покое спрятаны под знаком):
+//   soul_bolt    — снаряд-душа: собирается в левой ладони, замах, бросок — летит ~6 блоков вперёд и тает
+//   soul_rain    — дождь душ: шесть душ кольцом высоко вверху, затем пикируют по одной в 3–4 блоках впереди
+//   ghost_blades — веер из четырёх призрачных клинков над личем, разворот к цели, выстрелы по одному на ~7 блоков
+//   soul_beam    — луч: души кольцом перед ладонями, из кольца бьёт луч ~8 блоков, отдача отталкивает лича
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
+
+import { GHOST_BLADES, BEAM } from './abyss_lich_ranged.mjs';
 
 const R0 = [9.5, -2.5];                      // где стоит меч (x, z), центр орбиты — ось лича
 const A0 = (Math.atan2(R0[1], R0[0]) * 180) / Math.PI;   // угол меча в покое (≈ −15°)
@@ -332,9 +339,106 @@ const SW = {
   }),
 };
 
+/* ----- снаряды дальних атак (модель — abyss_lich_ranged.mjs): призрачные клинки и луч; в покое спрятаны под знаком ----- */
+const GB = GHOST_BLADES.map((P, k) => ({ name: `ghost_blade_${k + 1}`, P, k }));
+const PROPS = [...GB.map((o) => o.name), 'soul_beam'];
+const norm3 = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+const scl3 = (v, k) => v.map((x) => x * k);
+// поворот [X, Y], при котором остриё (в покое смотрит вниз, −Y) направлено вдоль d; порядок Rz·Ry·Rx
+const aim = (d) => { const [x, y, z] = norm3(d); return [deg(Math.acos(Math.max(-1, Math.min(1, -y)))), deg(Math.atan2(-x, -z))]; };
+const boneKeys = (len, f, step = 0.05) => {
+  const position = [], rotation = [], scale = [];
+  for (let i = 0; i <= Math.round(len / step); i++) {
+    const t = Math.round(i * step * 100) / 100, v = f(t) || HIDE, sx = v[6] ?? 1, sy = v[7] ?? sx, sz = v[8] ?? sx;
+    position.push(K(t, v.slice(0, 3))); rotation.push(K(t, v.slice(3, 6))); scale.push(K(t, [Math.max(0.01, sx), Math.max(0.01, sy), Math.max(0.01, sz)]));
+  }
+  for (const ch of [position, rotation, scale]) if (ch.every((k) => k.slice(1).join() === ch[0].slice(1).join())) ch.splice(1, ch.length - 2);
+  return { position, rotation, scale };
+};
+const bladeKeys = (len, f) => Object.fromEntries(GB.map((o) => [o.name, boneKeys(len, (t) => f(t, o))]));
+const hiddenProps = (len) => Object.fromEntries(PROPS.map((n) => [n, { position: [K(0, [0, 0, 0]), K(len, [0, 0, 0])], scale: [K(0, [0.01, 0.01, 0.01]), K(len, [0.01, 0.01, 0.01])] }]));
+
+const RANGED = {
+  /* soul_bolt: в левой ладони из ничего собирается запасная душа (кружится, дрожит, растёт) → замах → бросок:
+     душа летит по прямой далеко вперёд (~6 блоков) и тает; свои души тянутся к ладони и отшатываются при броске */
+  soul_bolt: soulKeys(1.6, (t, o) => {
+    const H = [-8, 21, -12], H2 = [-12, 15, -5], H3 = [-6.5, 26, -14], F = [-3, 22, -100];
+    if (o.name === 'soul_x1') {
+      if (t < 0.2) return HIDE;
+      if (t < 0.7) { const p = seg(t, 0.2, 0.7); return [...add3(sub(H, o.P), [0.3 * Math.sin(50 * t) * p, 0.3 * Math.cos(43 * t) * p, 0]), 0, 720 * p, 0, mix(0.01, 0.75, eOut(p)) + 0.05 * Math.sin(40 * t) * p]; }
+      if (t < 0.8) { const q = sm(seg(t, 0.7, 0.8)); return [...lerp3(sub(H, o.P), sub(H2, o.P), q), 0, 720, 0, 0.8]; }
+      if (t < 0.95) { const q = eOut(seg(t, 0.8, 0.95)); return [...lerp3(sub(H2, o.P), sub(H3, o.P), q), -40 * q, 720, 0, mix(0.8, 1.1, q)]; }
+      if (t < 1.35) { const q = seg(t, 0.95, 1.35); return [...lerp3(sub(H3, o.P), sub(F, o.P), q), -40, 720, 0, t < 1.2 ? 1.1 : mix(1.1, 0.01, seg(t, 1.2, 1.35))]; }
+      return HIDE;
+    }
+    if (o.extra) return null;
+    const e = sm(seg(t, 0.2, 0.6)) * (1 - sm(seg(t, 0.85, 1.0))), r = sm(seg(t, 0.95, 1.05)) * (1 - sm(seg(t, 1.05, 1.6)));
+    const v = scl3(sub(H, o.P), 0.2 * e); v[2] += 3 * r;
+    return [...v, -10 * e, 0, o.s * 10 * r, 1 - 0.1 * e];
+  }),
+  /* soul_rain: все шесть душ (три свои + три из знака) поднимаются кольцом высоко над личем, кружатся →
+     лич бросает руки вперёд — души одна за другой пикируют далеко впереди (3–4 блока), расплющиваются от удара;
+     свои возвращаются дугой, запасные уходят в землю */
+  soul_rain: soulKeys(3, (t, o) => {
+    const C = [0, 62, -4], k = [0, 3, 1, 4, 2, 5][o.i], td = 1.2 + 0.12 * k;
+    const LND = [[-14, -48], [-5, -60], [4, -52], [13, -44], [-9, -38], [9, -56]][k], L = [LND[0], 8, LND[1]];
+    const ring = (tt) => { const a = (o.i * TAU) / 6 + 2 * PI * eIn(seg(tt, 0, 1.2)); return add3(C, [5 * Math.cos(a), 0.8 * Math.sin(3 * a), 5 * Math.sin(a)]); };
+    const sx = o.extra ? 0 : o.s * 360;
+    if (t < td) {
+      const rp = sub(ring(t), o.P), trem = 1 + 0.08 * Math.sin(20 * t) * seg(t, 0.9, 1.1);
+      if (o.extra) { const st = 0.15 + 0.1 * (o.i - 3); if (t < st) return HIDE; if (t < st + 0.6) return riseFromSigil(o, rp, seg(t, st, st + 0.6)); return [...rp, 0, 0, 0, trem]; }
+      const p = sm(seg(t, 0, 0.9)); return [...lerp3([0, 0, 0], rp, p), 0, sx * p, 0, trem];
+    }
+    const from = sub(ring(td), o.P), to = sub(L, o.P);
+    if (t < td + 0.3) { const q = eIn(seg(t, td, td + 0.3)); return [...lerp3(from, to, q), -60 * q, sx, 0, 1.1]; }
+    const tau = t - td - 0.3, j = jel(tau, 5, 16), rx = mix(-60, 0, sm(seg(tau, 0, 0.2)));
+    if (o.extra) {
+      if (tau > 0.8) return HIDE;
+      const sink = eIn(seg(tau, 0.4, 0.8)), sc = 1.1 * (1 - sink);
+      return [...add3(to, [0, -10 * sink, 0]), rx, 0, 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)];
+    }
+    const b = sm(seg(t, 2.4, 3)), sc = mix(1.1, 1, b);
+    return [...add3(lerp3(to, [0, 0, 0], b), [0, 12 * Math.sin(PI * b), 0]), rx * (1 - b), sx + o.s * 360 * b, 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)];
+  }),
+  /* ghost_blades: над личем веером проявляются четыре призрачных клинка (вращаясь, растут), разворачиваются
+     остриями к цели и дрожат; меч лича встаёт в центр веера; лич указывает рукой — клинки летят по одному
+     далеко вперёд (~7 блоков) и тают */
+  ghost_blades: bladeKeys(3, (t, o) => {
+    const k = o.k, S = [-12 + 8 * k, k === 0 || k === 3 ? 40 : 45, 5], T = [S[0] * 0.5, 14, -110], dir = norm3(sub(T, S)), [ax, ay] = aim(dir);
+    const t0 = 0.1 * k, tf = 1.5 + 0.15 * k;
+    if (t < t0 || t > tf + 0.3) return null;
+    const p = eOut(seg(t, t0, t0 + 0.4)), ap = sm(seg(t, 0.6 + 0.05 * k, 1.0 + 0.05 * k));
+    let v = add3(sub(S, o.P), [0, -6 * (1 - p) + 0.5 * Math.sin(8 * t + k) * (t < tf ? 1 : 0), 0]);
+    v = add3(v, scl3(dir, -2 * Math.sin(PI * seg(t, tf - 0.2, tf))));                // отвод перед выстрелом
+    const q = eIn(seg(t, tf, tf + 0.3));
+    v = add3(v, scl3(dir, 120 * q));
+    const sc = t > tf + 0.22 ? mix(1, 0.01, seg(t, tf + 0.22, tf + 0.3)) : mix(0.01, 1, p);
+    return [...v, ax * ap, ay * ap + 360 * (1 - p), 0, sc];
+  }),
+  /* soul_beam: лич сводит руки перед собой, три души встают кольцом перед ладонями и раскручиваются →
+     из кольца бьёт луч (~8 блоков), дрожит по толщине, лича отталкивает назад → луч гаснет, души возвращаются */
+  soul_beam: soulKeys(3.2, (t, o) => {
+    if (o.extra) return null;
+    const Rc = [0, 21, -12], spin = TAU * (0.6 * eIn(seg(t, 0.3, 1.1)) + 2.5 * seg(t, 1.1, 2.6)), th = (o.i * TAU) / 3 + spin;
+    const rp = sub(add3(Rc, [5 * Math.cos(th), 5 * Math.sin(th), 0]), o.P), p = sm(seg(t, 0.2, 0.8)), b = sm(seg(t, 2.6, 3.2));
+    const rz = -deg(spin) * p;
+    return [...lerp3(lerp3([0, 0, 0], rp, p), [0, 0, 0], b), 0, 0, mix(rz, Math.round(rz / 360) * 360, b), 1 + 0.1 * Math.sin(30 * t) * seg(t, 1.0, 1.1) * (1 - b)];
+  }),
+  beam: (len) => boneKeys(len, (t) => {
+    const off = sub([0, 21, -7], BEAM);
+    if (t < 1.0 || t > 2.7) return null;
+    if (t < 1.15) { const q = eOut(seg(t, 1.0, 1.15)); return [...off, 0, 0, 0, mix(0.01, 1.3, q), mix(0.01, 1.3, q), mix(0.01, 2.6, q)]; }
+    if (t < 2.5) { const th = 1 + 0.15 * Math.sin(40 * t) + 0.1 * Math.sin(23 * t); return [...off, 0, 0, 0, th, th, 2.6]; }
+    const s = mix(1, 0.01, seg(t, 2.5, 2.7)); return [...off, 0, 0, 0, s, s, 2.6];
+  }),
+};
+const calmSouls = (len) => soulKeys(len, (t, o) => (o.extra ? null : [0, 1.2 * Math.sin((TAU * t) / 1.5 + o.i) * seg(t, 0, 0.4) * (1 - seg(t, len - 0.4, len)), 0, 0, 0, 0]));
+
 export default (editor) => editor.batch(() => {
+  // у каждой анимации снаряды дальних атак спрятаны, если она сама не задаёт их ключи
+  const addAnim = (o) => editor.addAnimation({ ...o, bones: { ...hiddenProps(o.length), ...o.bones } });
   /* ----- idle: парение 4 с ----- */
-  editor.addAnimation({ name: 'idle', length: 4, loop: 'loop', bones: {
+  addAnim({ name: 'idle', length: 4, loop: 'loop', bones: {
     root: { position: [K(0, [0, 0, 0]), K(1, [0, 1.5, 0], 'smooth'), K(2, [0, 0, 0], 'smooth'), K(3, [0, 1.5, 0], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(1, [2, 0, 0], 'smooth'), K(2, [0, 0, 0], 'smooth'), K(3, [2, 0, 0], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(1.2, [-3, -10, 0], 'smooth'), K(2, [4, -14, 0], 'smooth'), K(3, [-2, 6, 0], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
@@ -350,7 +454,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- walk: полёт вперёд 1.2 с ----- */
-  editor.addAnimation({ name: 'walk', length: 1.2, loop: 'loop', bones: {
+  addAnim({ name: 'walk', length: 1.2, loop: 'loop', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.6, [0, 1, 0], 'smooth'), K(1.2, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [-10, 0, 0]), K(0.6, [-12, 0, 0], 'smooth'), K(1.2, [-10, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [8, 0, 0]), K(0.6, [10, 0, 0], 'smooth'), K(1.2, [8, 0, 0], 'smooth')] },
@@ -365,7 +469,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- spawn: поднимается из бездны, меч падает с неба 2.6 с ----- */
-  editor.addAnimation({ name: 'spawn', length: 2.6, loop: 'once', bones: {
+  addAnim({ name: 'spawn', length: 2.6, loop: 'once', bones: {
     sigil: { scale: [K(0, [0.01, 1, 0.01]), K(0.5, [1.15, 1, 1.15], 'smooth'), K(0.8, [1, 1, 1], 'smooth')], rotation: [K(0, [0, -90, 0]), K(0.8, [0, 0, 0], 'smooth')] },
     root: { position: [K(0, [0, -40, 0]), K(0.4, [0, -40, 0]), K(1.6, [0, 2, 0], 'smooth'), K(2.1, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [-30, 0, 0]), K(1.4, [-30, 0, 0]), K(1.9, [15, 0, 0], 'smooth'), K(2.6, [0, 0, 0], 'smooth')] },
@@ -376,7 +480,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- death: меч падает, лич оседает и уходит в бездну 3 с (замирает) ----- */
-  editor.addAnimation({ name: 'death', length: 3, loop: 'hold', bones: {
+  addAnim({ name: 'death', length: 3, loop: 'hold', bones: {
     sword: SW.death,
     ...SOUL.death,
     root: { position: [K(0, [0, 0, 0]), K(0.4, [0, 2, 0], 'smooth'), K(1.0, [0, -2, 0]), K(1.8, [0, -2, 0]), K(3, [0, -38, 0], 'smooth')] },
@@ -389,7 +493,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- sword_throw: метание меча 1.8 с ----- */
-  editor.addAnimation({ name: 'sword_throw', length: 1.8, loop: 'once', bones: {
+  addAnim({ name: 'sword_throw', length: 1.8, loop: 'once', bones: {
     body: { rotation: [K(0, [0, 0, 0]), K(0.4, [6, -15, 0], 'smooth'), K(0.6, [-10, 12, 0]), K(1.4, [-4, 6, 0], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [5, 10, 0], 'smooth'), K(0.6, [-5, -8, 0]), K(1.8, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [-50, 0, 25], 'smooth'), K(0.6, [80, 0, 10]), K(1.3, [70, 0, 10]), K(1.55, [40, 0, 20], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
@@ -399,7 +503,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- blade_fall: падение клинка 2.2 с ----- */
-  editor.addAnimation({ name: 'blade_fall', length: 2.2, loop: 'once', bones: {
+  addAnim({ name: 'blade_fall', length: 2.2, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.6, [0, 4, 0], 'smooth'), K(1.3, [0, 5, 0]), K(1.45, [0, -1, 0]), K(2.2, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.6, [8, 0, 0], 'smooth'), K(1.3, [10, 0, 0]), K(1.45, [-18, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.6, [18, 0, 0], 'smooth'), K(1.3, [18, 0, 0]), K(1.45, [-20, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
@@ -411,7 +515,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- blade_orbit: вихрь — меч плашмя кружит вокруг лича 2.4 с ----- */
-  editor.addAnimation({ name: 'blade_orbit', length: 2.4, loop: 'once', bones: {
+  addAnim({ name: 'blade_orbit', length: 2.4, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.3, [0, 3, 0], 'smooth'), K(2.1, [0, 3, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.3, [4, 0, 0], 'smooth'), K(1.2, [4, -20, 0], 'smooth'), K(2.1, [4, 20, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [10, 0, 0], 'smooth'), K(2.1, [10, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
@@ -424,7 +528,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- soul_summon: призыв душ 2.6 с ----- */
-  editor.addAnimation({ name: 'soul_summon', length: 2.6, loop: 'once', bones: {
+  addAnim({ name: 'soul_summon', length: 2.6, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.8, [0, 1, 0], 'smooth'), K(1.4, [0, 6, 0], 'smooth'), K(2.1, [0, 6, 0]), K(2.6, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.8, [-8, 0, 0], 'smooth'), K(1.4, [5, 0, 0], 'smooth'), K(2.1, [5, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.8, [-15, 0, 0], 'smooth'), K(1.4, [16, 0, 0], 'smooth'), K(2.1, [16, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
@@ -442,7 +546,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- curse: проклятие 1.0 с ----- */
-  editor.addAnimation({ name: 'curse', length: 1, loop: 'once', bones: {
+  addAnim({ name: 'curse', length: 1, loop: 'once', bones: {
     body: { rotation: [K(0, [0, 0, 0]), K(0.3, [4, -18, 0], 'smooth'), K(0.45, [-6, 20, 0]), K(1, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [6, 12, 0], 'smooth'), K(0.45, [-4, -14, 0]), K(1, [0, 0, 0], 'smooth')] },
     left_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [-30, 0, -45], 'smooth'), K(0.45, [95, 0, -5]), K(0.7, [90, 0, -8]), K(1, [0, 0, 0], 'smooth')] },
@@ -454,7 +558,7 @@ export default (editor) => editor.batch(() => {
 
   /* ========== атаки душами ========== */
   /* ----- soul_barrage: шквал душ 2.4 с — руки по очереди толкают души вперёд ----- */
-  editor.addAnimation({ name: 'soul_barrage', length: 2.4, loop: 'once', bones: {
+  addAnim({ name: 'soul_barrage', length: 2.4, loop: 'once', bones: {
     body: { rotation: [K(0, [0, 0, 0]), K(0.35, [-6, 12, 0], 'smooth'), K(0.75, [-6, -12, 0], 'smooth'), K(1.15, [-6, 12, 0], 'smooth'), K(1.55, [-6, -12, 0], 'smooth'), K(2.0, [-10, 0, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [-6, 0, 0], 'smooth'), K(2.0, [-8, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.2, [-20, 0, 15], 'smooth'), K(0.35, [85, 0, 5]), K(0.65, [10, 0, 10], 'smooth'), K(1.0, [-20, 0, 15], 'smooth'), K(1.15, [85, 0, 5]), K(1.5, [10, 0, 10], 'smooth'), K(1.85, [-25, 0, 20], 'smooth'), K(2.0, [90, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
@@ -465,7 +569,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- soul_vortex: вихрь душ 3 с — руки в стороны, лич поднимается, знак крутится ----- */
-  editor.addAnimation({ name: 'soul_vortex', length: 3, loop: 'once', bones: {
+  addAnim({ name: 'soul_vortex', length: 3, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.4, [0, 3, 0], 'smooth'), K(2.3, [0, 5, 0], 'smooth'), K(2.45, [0, 2, 0]), K(3, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.4, [5, 0, 0], 'smooth'), K(1.2, [5, -20, 0], 'smooth'), K(2.0, [5, 20, 0], 'smooth'), K(2.3, [8, 0, 0], 'smooth'), K(2.45, [-10, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [15, 0, 0], 'smooth'), K(2.3, [20, 0, 0]), K(2.45, [-10, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
@@ -479,7 +583,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- soul_crash: удар душ 2.4 с — руки вверх, души сливаются над головой, руки вниз — удар ----- */
-  editor.addAnimation({ name: 'soul_crash', length: 2.4, loop: 'once', bones: {
+  addAnim({ name: 'soul_crash', length: 2.4, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.7, [0, 4, 0], 'smooth'), K(1.3, [0, 5, 0]), K(1.5, [0, -1, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.7, [8, 0, 0], 'smooth'), K(1.3, [10, 0, 0]), K(1.5, [-18, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.7, [25, 0, 0], 'smooth'), K(1.3, [25, 0, 0]), K(1.5, [-20, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
@@ -492,7 +596,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- soul_drain: высасывание 3.2 с — руки тянутся к цели, притягивают души к груди, лич выгибается ----- */
-  editor.addAnimation({ name: 'soul_drain', length: 3.2, loop: 'once', bones: {
+  addAnim({ name: 'soul_drain', length: 3.2, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(2.4, [0, 0, 0]), K(2.7, [0, 3, 0], 'smooth'), K(3.2, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.35, [-8, 0, 0], 'smooth'), K(1.7, [-10, 0, 0]), K(2.4, [4, 0, 0], 'smooth'), K(2.7, [12, 0, 0], 'smooth'), K(3.2, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.35, [-8, 0, 0], 'smooth'), K(1.7, [-8, 0, 0]), K(2.7, [25, 0, 0], 'smooth'), K(3.2, [0, 0, 0], 'smooth')] },
@@ -504,7 +608,7 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ----- soul_wail: вопль 2.2 с — вдох с опущенной головой, затем голова запрокинута, руки раскинуты ----- */
-  editor.addAnimation({ name: 'soul_wail', length: 2.2, loop: 'once', bones: {
+  addAnim({ name: 'soul_wail', length: 2.2, loop: 'once', bones: {
     body: { rotation: [K(0, [0, 0, 0]), K(0.75, [-6, 0, 0], 'smooth'), K(0.85, [10, 0, 0]), K(1.6, [10, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.5, [0, 0, 0]), K(0.75, [-15, 0, 0], 'smooth'), K(0.85, [30, 0, 0]), K(1.6, [28, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
     right_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [30, 0, 20], 'smooth'), K(0.75, [60, 0, 10], 'smooth'), K(0.85, [-20, 0, 80]), K(1.6, [-15, 0, 85]), K(2.2, [0, 0, 0], 'smooth')] },
@@ -513,5 +617,63 @@ export default (editor) => editor.batch(() => {
     plume: { rotation: [K(0, [0, 0, 0]), K(0.85, [12, 0, 0]), K(1.6, [10, 0, 0]), K(2.2, [0, 0, 0], 'smooth')] },
     sword: hover(2.2),
     ...SOUL.soul_wail,
+  } });
+
+  /* ========== дальние атаки ========== */
+  /* ----- soul_bolt: снаряд-душа из ладони 1.6 с ----- */
+  addAnim({ name: 'soul_bolt', length: 1.6, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.95, [0, 0, 0]), K(1.05, [0, 0, 1.5]), K(1.6, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.7, [0, 8, 0], 'smooth'), K(0.8, [-2, 18, 0]), K(0.95, [-8, -15, 0]), K(1.6, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.7, [-6, -8, 0], 'smooth'), K(0.95, [-4, 12, 0]), K(1.6, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.25, [60, 0, -20], 'smooth'), K(0.7, [75, 0, -10], 'smooth'), K(0.8, [20, 0, -30]), K(0.95, [100, 0, -5]), K(1.2, [95, 0, -5]), K(1.6, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.8, [-15, 0, 25], 'smooth'), K(0.95, [-25, 0, 30]), K(1.6, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(0.8, [-6, 0, 4], 'smooth'), K(0.95, [-18, 0, -4]), K(1.6, [0, 0, 0], 'smooth')] },
+    sword: hover(1.6),
+    ...RANGED.soul_bolt,
+  } });
+
+  /* ----- soul_rain: дождь душ 3 с — руки вверх, затем бросок вперёд ----- */
+  addAnim({ name: 'soul_rain', length: 3, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.9, [0, 4, 0], 'smooth'), K(1.25, [0, 2, 0]), K(3, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.9, [8, 0, 0], 'smooth'), K(1.25, [-15, 0, 0]), K(2.2, [-12, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.9, [25, 0, 0], 'smooth'), K(1.25, [-10, 0, 0]), K(2.2, [-8, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.9, [165, 0, 25], 'smooth'), K(1.1, [170, 0, 25]), K(1.25, [60, 0, 10]), K(2.2, [55, 0, 10]), K(3, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.9, [165, 0, -25], 'smooth'), K(1.1, [170, 0, -25]), K(1.25, [60, 0, -10]), K(2.2, [55, 0, -10]), K(3, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(0.9, [-8, 0, 0], 'smooth'), K(1.25, [-25, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    sigil: { scale: [K(0, [1, 1, 1]), K(0.9, [1.4, 1, 1.4], 'smooth'), K(1.25, [1.2, 1, 1.2]), K(3, [1, 1, 1], 'smooth')], rotation: [K(0, [0, 0, 0]), K(3, [0, 180, 0], 'smooth')] },
+    sword: hover(3),
+    ...RANGED.soul_rain,
+  } });
+
+  /* ----- ghost_blades: веер призрачных клинков 3 с — левая рука призывает, правая указывает цель ----- */
+  addAnim({ name: 'ghost_blades', length: 3, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.6, [0, 3, 0], 'smooth'), K(2.4, [0, 3, 0]), K(3, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.5, [6, 0, 0], 'smooth'), K(1.4, [-6, 8, 0], 'smooth'), K(2.4, [-6, 8, 0]), K(3, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.5, [20, 0, 0], 'smooth'), K(1.0, [18, 0, 0]), K(1.4, [-4, 0, 0], 'smooth'), K(2.4, [-4, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [160, 0, -20], 'smooth'), K(1.0, [155, 0, -15]), K(1.3, [10, 0, -10], 'smooth'), K(2.6, [10, 0, -10]), K(3, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(1.0, [20, 0, 10], 'smooth'), K(1.4, [95, 0, 0], 'smooth'), K(1.5, [100, 0, 0]), K(2.3, [92, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(1.5, [-10, 0, 0], 'smooth'), K(2.1, [-16, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
+    sword: swordKeys(3, (t) => {
+      const p = sm(seg(t, 0.2, 0.8)) * (1 - sm(seg(t, 2.5, 3))), ap = sm(seg(t, 0.7, 1.1)) * (1 - sm(seg(t, 2.4, 2.9))), [ax, ay] = aim(sub([0, 14, -110], [0, 50, 5]));
+      const tr = Math.sin(30 * t) * seg(t, 1.5, 1.6) * (1 - seg(t, 2.0, 2.2));
+      return [-9.5 * p, 30 * p + 0.6 * Math.sin(6 * t) * p, 7.5 * p, ax * ap + 3 * tr, ay * ap + 360 * sm(seg(t, 0.2, 0.8)), 2 * tr];
+    }),
+    ...calmSouls(3),
+    ...RANGED.ghost_blades,
+  } });
+
+  /* ----- soul_beam: луч душ 3.2 с — руки сведены вперёд, отдача отталкивает лича ----- */
+  addAnim({ name: 'soul_beam', length: 3.2, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(1.0, [0, 0, 0]), K(1.15, [0, 0, 2]), K(2.5, [0, 0, 2.5]), K(3.2, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.6, [-5, 0, 0], 'smooth'), K(1.0, [-6, 0, 0]), K(1.1, [8, 0, 0]), K(2.5, [6, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.6, [-6, 0, 0], 'smooth'), K(1.1, [4, 0, 0]), K(2.5, [4, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [85, 0, -15], 'smooth'), K(1.0, [80, 0, -12]), K(1.1, [95, 0, -15]), K(2.5, [92, 0, -14]), K(3.2, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [85, 0, 15], 'smooth'), K(1.0, [80, 0, 12]), K(1.1, [95, 0, 15]), K(2.5, [92, 0, 14]), K(3.2, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(1.1, [-10, 0, 0]), K(1.2, [-30, 0, 0]), K(2.5, [-28, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
+    plume: { rotation: [K(0, [0, 0, 0]), K(1.1, [0, 0, 0]), K(1.2, [-12, 0, 0]), K(2.5, [-10, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
+    sigil: { rotation: [K(0, [0, 0, 0]), K(3.2, [0, -540, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(1.0, [1.3, 1, 1.3], 'smooth'), K(2.5, [1.3, 1, 1.3]), K(3.2, [1, 1, 1], 'smooth')] },
+    sword: hover(3.2),
+    soul_beam: RANGED.beam(3.2),
+    ...RANGED.soul_beam,
   } });
 });

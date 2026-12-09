@@ -12,6 +12,7 @@ import { pixGrabPanel } from './pixgrab.js';
 import { libraryFilesPanel, keepInLibrary } from './librarypanel.js';
 import { soundPanel } from './soundpanel.js';
 import { npcPanel } from './npcpanel.js';
+import { structurePanel } from './structpanel.js';
 import { modelToolsPanel } from './modeltools.js';
 import { dock, stack } from './dock.js';
 import { projectTreePanel, docHash } from './treepanel.js';
@@ -131,6 +132,7 @@ const bottom = dock('bottom', [
   { id: 'export', title: 'Экспорт', icon: 'export', tabs: ['mob'], el: exportPanel() },
   { id: 'sounds', title: 'Звуки', icon: 'sound', tabs: ['mob'], el: soundPanel() },
   { id: 'npc', title: 'NPC', icon: 'npc', tabs: BOTH, el: npcPanel() },
+  { id: 'structures', title: 'Структуры', icon: 'tower', tabs: BOTH, nopad: true, el: structurePanel() },
   { id: 'script', title: 'Скрипт', icon: 'code', tabs: BOTH, el: scriptPanel(editor) },
   { id: 'pixgrab', title: 'Пиксели с фото', icon: 'grid', tabs: BOTH, nopad: true, el: pixGrabPanel() },
 ]);

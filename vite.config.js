@@ -136,9 +136,19 @@ const soundsPlugin = () => ({
   closeBundle() { if (fs.existsSync(SOUNDS)) fs.cpSync(SOUNDS, path.resolve(process.cwd(), 'dist', 'sounds'), { recursive: true }); },
 });
 
+/** Структуры MoggersAbyss (вкладка «Структуры»): public/structures — блоки из кода плагина, их можно публиковать. */
+const structuresPlugin = () => ({
+  name: 'mobs-editor-structures',
+  apply: 'build',
+  closeBundle() {
+    const from = path.resolve(process.cwd(), 'public', 'structures');
+    if (fs.existsSync(from)) fs.cpSync(from, path.resolve(process.cwd(), 'dist', 'structures'), { recursive: true });
+  },
+});
+
 export default defineConfig(({ command }) => ({
   base: './',                                   // относительные пути: сайт работает и в корне, и в /имя-репозитория/
   publicDir: command === 'build' ? false : 'public', // public/vanilla — текстуры Mojang, в сборку для публикации не попадают
-  plugins: [libraryPlugin(), staticLibraryPlugin(), soundsPlugin()],
+  plugins: [libraryPlugin(), staticLibraryPlugin(), soundsPlugin(), structuresPlugin()],
   server: { watch: { ignored: ['**/library/**'] } },
 }));

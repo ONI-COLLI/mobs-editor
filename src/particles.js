@@ -24,6 +24,13 @@ const textures = () => TEX || (TEX = {
   sweep: tex(['........', '.WWWW...', 'W....WW.', '.......W', '.......W', '......W.', '........', '........'], { W }),
   fang: tex(['a......a', 'ab....ba', 'ab.bb.ba', 'abbaabba', 'aabbbbaa', '.abbbba.', '.aabbaa.', '..aaaa..'], { a: '#8f8a73', b: '#d8d3b6' }),
   soul: tex(['...a....', '..aba...', '..abba..', '.abccba.', '.abccba.', 'abccccba', '.abccba.', '..aaaa..'], { a: '#0d4f6b', b: '#2aa7d6', c: '#bff3ff' }),
+  star: tex(['...a....', '...a....', '..aba...', 'aabcbaa.', '..aba...', '...a....', '...a....', '........'], { a: '#1f9b2c', b: '#6fe36a', c: '#ffffff' }),
+  storm: tex(['.aaaa...', 'abbbba..', 'abccbbaa', 'aabbbbba', '.aaaaaa.', '...b....', '..b.....', '.b......'], { a: '#2a2a2a', b: '#4a4a4a', c: '#6a6a6a' }),
+  note: tex(['....WWW.', '....W.WW', '....W...', '....W...', '..WWW...', '.WWWW...', '.WWW....', '........'], { W }),
+  drop: tex(['...W....', '...W....', '..WWW...', '..WWW...', '.WWWWW..', '.WWWWW..', '..WWW...', '........'], { W }),
+  cross: tex(['...W....', '...W....', '...W....', 'WWWWWWW.', '...W....', '...W....', '...W....', '........'], { W }),
+  glyph: tex(['WW.W....', 'W..W....', 'WWWW....', '..W.....', '........', '........', '........', '........'], { W }),
+  heart: tex(['.aa.aa..', 'abbabba.', 'abbbbba.', 'abbbbba.', '.abbba..', '..aba...', '...a....', '........'], { a: '#7a0d16', b: '#e8323c' }),
   gust: tex(['..WWW...', '.W...W..', 'W..WW.W.', 'W.W..W.W', 'W.W.W..W', '.W..W..W', '..WW..W.', '.....W..'], { W }),
 });
 
@@ -41,6 +48,15 @@ const KIND = {
   gust: { tex: 'gust', color: '#e6f3ff', life: [0.45, 0.6], size: 1.3, grow: 1.5, fade: true, alpha: 0.85 },
   block: { tex: 'square', color: '#0f4d55', life: [0.6, 1.2], size: 0.13, grav: 16, drag: 0.98, floor: true },
   soul: { tex: 'soul', color: '#ffffff', life: [0.6, 1.0], size: 0.3, grav: -0.6, drag: 0.95 },
+  happy_villager: { tex: 'star', color: '#ffffff', life: [0.6, 1.0], size: 0.25, grav: -0.15, drag: 0.9 },
+  angry_villager: { tex: 'storm', color: '#ffffff', life: [0.6, 0.9], size: 0.4, grav: -0.3, drag: 0.9 },
+  note: { tex: 'note', life: [0.6, 1.0], size: 0.3, grav: -0.4, drag: 0.9, rainbow: true },
+  falling_water: { tex: 'drop', color: '#3f76e4', life: [0.6, 1.0], size: 0.1, grav: 6, drag: 0.98 },
+  crit: { tex: 'cross', color: '#f4f4f4', life: [0.3, 0.6], size: 0.15, drag: 0.85, fade: true },
+  enchant: { tex: 'glyph', color: '#e6e6ff', life: [0.8, 1.4], size: 0.15, grav: -0.4, drag: 0.9, fade: true },
+  splash: { tex: 'drop', color: '#7fb1ff', life: [0.3, 0.6], size: 0.1, grav: 10, drag: 0.98 },
+  falling_spore_blossom: { tex: 'square', color: '#d77bc3', life: [1.5, 2.5], size: 0.08, grav: 0.5, drag: 0.98, jitter: 0.4 },
+  heart: { tex: 'heart', color: '#ffffff', life: [0.8, 1.2], size: 0.3, grav: -0.4, drag: 0.92 },
   fang: { tex: 'fang', color: '#ffffff', life: [0.9, 0.9], size: 1.1, fang: true },
 };
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
@@ -105,8 +121,36 @@ EFFECTS.sculk_ravager = {
   charge(k, fx) { if (k === 0) fx.emit('sonic_boom', [0, 1.2, 0], 1, 0, 0, 0, 0); },                                         // рёв в начале разгона
   smash(k, fx) { if (k % 8 === 4) for (const c of ['#6d6d6d', '#4a4a4a', '#0f4d55']) fx.emit('block', [0, 0.9, -2.2], 3, 0.3, 0.3, 0.3, 0.05, { color: c }); }, // осколки ломаемого блока
 };
+/**
+ * Эмоции NPC (плагин MoggersNpc, NpcEmotions.java): эмоция реплики запускает жест с этим именем и частицы над головой,
+ * пока NPC говорит, они повторяются каждые every тиков (0 — один раз). [частица, count, разброс, speed, every]
+ */
+export const EMOTES = {
+  happy: { emotion: 'happy', fx: ['happy_villager', 5, 0.35, 0, 40] },
+  laugh: { emotion: 'laugh', fx: ['note', 4, 0.45, 0, 30] },
+  angry: { emotion: 'angry', fx: ['angry_villager', 2, 0.3, 0, 40] },
+  sad: { emotion: 'sad', fx: ['falling_water', 6, 0.25, 0, 30] },
+  surprised: { emotion: 'surprised', fx: ['crit', 12, 0.3, 0.3, 0] },
+  think: { emotion: 'thinking', fx: ['enchant', 14, 0.4, 0.8, 40] },
+  scared: { emotion: 'scared', fx: ['splash', 10, 0.3, 0.05, 30] },
+  sigh: { emotion: 'tired', fx: ['white_ash', 10, 0.35, 0.01, 50] },
+  shy: { emotion: 'shy', fx: ['falling_spore_blossom', 4, 0.3, 0, 40] },
+  love: { emotion: 'love', fx: ['heart', 4, 0.4, 0, 40] },
+};
+/** Эмоция → жест (обратная таблица для подсказок). */
+export const EMOTION_GESTURE = Object.fromEntries(Object.entries(EMOTES).map(([g, e]) => [e.emotion, g]));
+const NPC_MODEL = /^(skin$|npc|sculk_(alchemist|evoker|trapper|resonator)$)/;
+const HEAD_Y = 2.3;
+function effect(model, name) {
+  if (EFFECTS[model] && EFFECTS[model][name]) return EFFECTS[model][name];
+  // у NPC-игрока жест бывает и в варианте позы: sit_happy, kneel_love…
+  const base = name && (EMOTES[name] ? name : Object.keys(EMOTES).find((g) => name.endsWith('_' + g)));
+  if (!base || !NPC_MODEL.test(model || '')) return null;
+  const [kind, count, s, speed, every] = EMOTES[base].fx;
+  return (k, fx) => { if (k === 0 || (every && k % every === 0)) fx.emit(kind, [0, HEAD_Y, 0], count, s, s * 0.5, s, speed); };
+}
 /** Есть ли у модели эффекты (для подсказки в интерфейсе). */
-export const hasEffects = (model) => !!EFFECTS[model];
+export const hasEffects = (model) => !!EFFECTS[model] || NPC_MODEL.test(model || '');
 
 /* ----- движок ----- */
 export class ParticleFX {
@@ -119,7 +163,7 @@ export class ParticleFX {
   emit(kind, at, count, dx = 0, dy = 0, dz = 0, speed = 0, o = {}) {
     const k = KIND[kind]; if (!k) return;
     const one = (pos, vel) => {
-      const mat = new THREE.SpriteMaterial({ map: textures()[k.tex], color: o.color || k.color || '#ffffff', transparent: true, depthWrite: false, opacity: k.alpha ?? 1 });
+      const mat = new THREE.SpriteMaterial({ map: textures()[k.tex], color: o.color || k.color || (k.rainbow ? `hsl(${Math.floor(Math.random() * 360)},90%,60%)` : '#ffffff'), transparent: true, depthWrite: false, opacity: k.alpha ?? 1 });
       const s = new THREE.Sprite(mat), life = rnd(k.life), size = k.size * (o.scale || 1) * (0.8 + Math.random() * 0.4);
       s.position.set(pos[0] * B, pos[1] * B, pos[2] * B); s.scale.setScalar(size * B);
       this.group.add(s);
@@ -139,7 +183,7 @@ export class ParticleFX {
 
   /** Вызывается каждый кадр: model — имя модели, anim — текущая анимация или null, t — время анимации, dt — прошедшее время. */
   update(model, anim, t, dt) {
-    const fn = this.enabled && anim && EFFECTS[model] && EFFECTS[model][anim.name];
+    const fn = this.enabled && anim && effect(model, anim.name);
     const key = fn ? model + '/' + anim.id : null;
     if (key !== this.key) { this.clear(); this.key = key; this.prev = t; }
     else if (fn && t !== this.prev) {

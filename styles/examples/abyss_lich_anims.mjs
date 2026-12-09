@@ -8,12 +8,13 @@
 //   sword_throw — метание меча: летит копьём остриём вперёд, на дальней точке разворачивается и возвращается
 //   blade_fall  — падение клинка: меч взмывает над головой, вращается и обрушивается перед личем
 //   blade_orbit — вихрь: меч плашмя кружит вокруг лича двумя кругами
-//   soul_summon — призыв душ: меч вонзается в землю, души ныряют в знак и вылетают кругом над головой
+//   soul_summon — призыв: меч вонзается в землю, три души ныряют в знак, вылетают шесть и кружат кольцом над головой
 //   curse       — проклятие: левая рука выбрасывается вперёд, левая душа бросается к цели
-// Атаки душами (души — кости soul_r / soul_l, пивот в центре головы души; их движение — тоже формулы времени):
-//   soul_barrage — шквал: души по очереди бросаются вперёд, лич толкает их руками, в конце — обе разом
-//   soul_vortex  — вихрь душ: кружат вокруг лича всё быстрее по поднимающейся спирали и разлетаются в стороны
-//   soul_crash   — удар душ: взлетают над головой, сливаются, кружась, и обрушиваются перед личем, расплющиваясь, как желе
+// Души: по умолчанию три (soul_r, soul_l, soul_b); запасные soul_x1..x3 спрятаны под знаком (сжаты до нуля) и выходят
+// только в атаках. Пивот — центр головы души; движение — формулы времени. Атаки душами:
+//   soul_barrage — шквал: три души по очереди бросаются вперёд; из знака встают ещё три, в конце летят все шесть
+//   soul_vortex  — вихрь: из знака выходят ещё три, шесть душ кружат кольцом всё быстрее по спирали и разлетаются
+//   soul_crash   — удар: свои и три новые из знака сливаются над головой, кружась, и обрушиваются перед личем, как желе
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
 //   soul_wail    — вопль: встают перед лицом, сжимаются (вдох), раздуваются и дрожат в крике, лич запрокидывает голову
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
@@ -41,84 +42,113 @@ const swordKeys = (len, f, step = 0.05) => {
   return { position, rotation };
 };
 
-/* ----- души: f(t, P, s) → [px, py, pz, rx, ry, rz, sx, sy?, sz?]; P — пивот души, s = +1 правая, −1 левая ----- */
-const SR = [15, 12, -2], SL = [-14, 9, -1];             // пивоты soul_r и soul_l (мир)
+/* ----- души: f(t, o) → [px, py, pz, rx, ry, rz, sx, sy?, sz?] — добавка к покою; null — душа спрятана -----
+   o: { P — пивот души (мир), s — сторона (+1 правая, −1 левая), i — номер, extra — запасная (в покое под знаком) } */
+const SOULS = [
+  { name: 'soul_r', P: [15, 12, -2], s: 1, i: 0 },
+  { name: 'soul_l', P: [-14, 9, -1], s: -1, i: 1 },
+  { name: 'soul_b', P: [-11, 26, 6], s: -1, i: 2 },                 // третья — выше, за левым плечом
+  { name: 'soul_x1', P: [0, -8, -6], s: 1, i: 3, extra: true },      // запасные: спрятаны под знаком, выходят в атаках
+  { name: 'soul_x2', P: [7, -8, 4], s: 1, i: 4, extra: true },
+  { name: 'soul_x3', P: [-7, -8, 4], s: -1, i: 5, extra: true },
+];
+const HIDE = [0, 0, 0, 0, 0, 0, 0.01];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 const lerp3 = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 const a0 = (P) => Math.atan2(P[2], P[0]), r0 = (P) => Math.hypot(P[0], P[2]);
 const deg = (r) => (r * 180) / PI;
 const jel = (tau, k = 5, f = 18) => (tau <= 0 ? 0 : Math.exp(-k * tau) * Math.cos(f * tau));   // желейное колыхание
+const unwrapTo = (a, ref) => { while (a - ref > PI) a -= TAU; while (a - ref < -PI) a += TAU; return a; };
+// кольцо: n душ поровну по кругу, k-я; угол по кругу, ближайший к своему месту (без лишнего оборота)
+const ringAngle = (o, k, n, base = -PI / 12) => unwrapTo(base + (k * TAU) / n, a0(o.P));
 const soulKeys = (len, f, step = 0.05) => {
   const out = {};
-  for (const [name, P, s] of [['soul_r', SR, 1], ['soul_l', SL, -1]]) {
+  for (const o of SOULS) {
     const position = [], rotation = [], scale = [];
     for (let i = 0; i <= Math.round(len / step); i++) {
-      const t = Math.round(i * step * 100) / 100, v = f(t, P, s), sx = v[6] ?? 1, sy = v[7] ?? sx, sz = v[8] ?? sx;
+      const t = Math.round(i * step * 100) / 100, v = f(t, o) || HIDE, sx = v[6] ?? 1, sy = v[7] ?? sx, sz = v[8] ?? sx;
       position.push(K(t, v.slice(0, 3))); rotation.push(K(t, v.slice(3, 6))); scale.push(K(t, [Math.max(0.01, sx), Math.max(0.01, sy), Math.max(0.01, sz)]));
     }
-    out[name] = { position, rotation, scale };
+    // постоянный канал — два ключа вместо десятков
+    for (const ch of [position, rotation, scale]) if (ch.every((k) => k.slice(1).join() === ch[0].slice(1).join())) ch.splice(1, ch.length - 2);
+    out[o.name] = { position, rotation, scale };
   }
   return out;
 };
 const hover = (len) => swordKeys(len, (t) => [0, 1.2 * Math.sin((TAU * t) / len), 0, 3 * Math.sin((TAU * t) / len), 0, 0]);
+// запасная душа вылетает из знака: от покоя (под землёй) вверх к точке to, с «чпоком» размера; p — 0…1
+const riseFromSigil = (o, to, p) => { const e = eOut(p); return [...lerp3([0, 0, 0], to, e), 0, 0, 0, p <= 0 ? 0.01 : mix(0.01, 1, Math.min(1, e * 1.4))]; };
 
 const SOUL = {
-  // покачиваются в противофазе и дышат, как желе; раз в цикл каждая делает оборот (вслед за флоришем меча)
-  idle: soulKeys(4, (t, P, s) => {
-    const w = TAU / 4, ph = s > 0 ? 0 : PI, flo = sm(seg(t, s > 0 ? 2.0 : 2.4, s > 0 ? 3.0 : 3.4)), b = Math.sin(2 * w * t + ph);
-    return [0.8 * Math.sin(w * t + ph), 1.6 * b + 2.5 * Math.sin(PI * flo), Math.cos(w * t + ph) - 1, 6 * Math.sin(w * t + ph + 1),
-      15 * Math.sin(w * t + ph) + s * 360 * flo, 5 * b, 1 - 0.04 * b, 1 + 0.06 * b, 1 - 0.04 * b];
+  // три души покачиваются со сдвигом фаз и дышат, как желе; раз в цикл каждая делает оборот (вслед за флоришем меча)
+  idle: soulKeys(4, (t, o) => {
+    if (o.extra) return null;
+    const w = TAU / 4, ph = (o.i * TAU) / 3, t0 = 2.0 + 0.4 * o.i, flo = sm(seg(t, t0, t0 + 1)), b = Math.sin(2 * w * t + ph);
+    return [0.8 * Math.sin(w * t + ph), 1.6 * b + 2.5 * Math.sin(PI * flo), Math.cos(w * t + ph) - Math.cos(ph), 6 * Math.sin(w * t + ph + 1),
+      15 * Math.sin(w * t + ph) + o.s * 360 * flo, 5 * b, 1 - 0.04 * b, 1 + 0.06 * b, 1 - 0.04 * b];
   }),
   // летят следом, хвосты стелются назад
-  walk: soulKeys(1.2, (t, P, s) => {
-    const w = TAU / 1.2, ph = s > 0 ? 0 : PI, b = Math.sin(w * t + ph), j = Math.sin(2 * w * t);
-    return [0.5 * b, 2 + 0.8 * Math.sin(w * t + ph + 0.7), 5 + 0.6 * Math.sin(w * t + ph + 1.4), -25 + 5 * b, 8 * Math.sin(w * t + ph + 0.3), 5 * b * s,
+  walk: soulKeys(1.2, (t, o) => {
+    if (o.extra) return null;
+    const w = TAU / 1.2, ph = (o.i * TAU) / 3, b = Math.sin(w * t + ph), j = Math.sin(2 * w * t + ph);
+    return [0.5 * b, 2 + 0.8 * Math.sin(w * t + ph + 0.7), 5 + o.i + 0.6 * Math.sin(w * t + ph + 1.4), -25 + 5 * b, 8 * Math.sin(w * t + ph + 0.3), 5 * b * o.s,
       1 - 0.03 * j, 1 + 0.05 * j, 1 - 0.03 * j];
   }),
-  // появляются из знака, когда лич уже поднялся: спираль наружу и «чпок» с перелётом размера
-  spawn: soulKeys(2.6, (t, P, s) => {
-    if (t < 1.4) return [0, -6, 0, 0, 0, 0, 0.01];
-    const p = sm(seg(t, 1.4, 2.3)), a = a0(P) + s * 1.5 * PI * (1 - p), R = mix(3, r0(P), p);
-    const sc = t < 1.75 ? mix(0.01, 1.25, eOut(seg(t, 1.4, 1.75))) : mix(1.25, 1, sm(seg(t, 1.75, 2.05)));
-    return [R * Math.cos(a) - P[0], mix(-8, 0, p) + 3 * Math.sin(PI * p), R * Math.sin(a) - P[2], 0, s * 540 * (1 - p), 0, sc];
+  // появляются из знака по очереди, когда лич уже поднялся: спираль наружу и «чпок» с перелётом размера
+  spawn: soulKeys(2.6, (t, o) => {
+    const t0 = 1.4 + 0.15 * o.i;
+    if (o.extra || t < t0) return HIDE;
+    const p = sm(seg(t, t0, t0 + 0.9)), a = a0(o.P) + o.s * 1.5 * PI * (1 - p), R = mix(3, r0(o.P), p), y0 = 2 - o.P[1];
+    const sc = t < t0 + 0.35 ? mix(0.01, 1.25, eOut(seg(t, t0, t0 + 0.35))) : mix(1.25, 1, sm(seg(t, t0 + 0.35, t0 + 0.65)));
+    return [R * Math.cos(a) - o.P[0], mix(y0, 0, p) + 3 * Math.sin(PI * p), R * Math.sin(a) - o.P[2], 0, o.s * 540 * (1 - p), 0, sc];
   }),
   // дрожат, вырываются на свободу, улетают вверх, кружась, и тают (лич уходит вниз — подъём это учитывает)
-  death: soulKeys(3, (t, P, s) => {
-    const g = seg(t, 0, 0.6), q = eOut(seg(t, 0.6, 2.4)), comp = 36 * sm(seg(t, 1.8, 3)), sh = 1.2 * Math.sin(45 * t) * g * (1 - q);
-    return [sh + s * 8 * q, 22 * q + comp, 4 * q, -20 * q, s * 720 * q, -s * 30 * q, t < 1.6 ? 1 : mix(1, 0.01, eIn(seg(t, 1.6, 2.4)))];
+  death: soulKeys(3, (t, o) => {
+    if (o.extra) return null;
+    const g = seg(t, 0, 0.6), q = eOut(seg(t, 0.6 + 0.1 * o.i, 2.4)), comp = 36 * sm(seg(t, 1.8, 3)), sh = 1.2 * Math.sin(45 * t + o.i) * g * (1 - q);
+    return [sh + o.s * (o.i === 2 ? 4 : 8) * q, 22 * q + comp, (o.i === 2 ? 8 : 4) * q, -20 * q, o.s * 720 * q, -o.s * 30 * q, t < 1.6 ? 1 : mix(1, 0.01, eIn(seg(t, 1.6, 2.4)))];
   }),
   // отшатываются от броска и провожают меч взглядом
-  sword_throw: soulKeys(1.8, (t, P, s) => {
+  sword_throw: soulKeys(1.8, (t, o) => {
+    if (o.extra) return null;
     const e = sm(seg(t, 0.35, 0.6)) * (1 - sm(seg(t, 1.4, 1.8)));
-    return [s * 3 * e, 2 * e + 0.8 * Math.sin((TAU * t) / 1.8), 2 * e, -10 * e, s * 25 * e, s * 8 * e, 1, 1 - 0.1 * e, 1];
+    return [o.s * 3 * e, 2 * e + 0.8 * Math.sin((TAU * t) / 1.8 + o.i), 2 * e, -10 * e, o.s * 25 * e, o.s * 8 * e, 1, 1 - 0.1 * e, 1];
   }),
   // поднимаются вихрем за мечом, удар о землю отбрасывает их в стороны и сплющивает
-  blade_fall: soulKeys(2.2, (t, P, s) => {
+  blade_fall: soulKeys(2.2, (t, o) => {
+    if (o.extra) return null;
     const pr = sm(seg(t, 0, 1.0)), down = sm(seg(t, 1.3, 1.5)), kick = sm(seg(t, 1.45, 1.6)) * (1 - sm(seg(t, 1.6, 2.2)));
-    return [2 * Math.sin(4 * PI * pr) * (1 - down) + s * 5 * kick, 8 * pr * (1 - down), 2 * (1 - Math.cos(4 * PI * pr)) * (1 - down) + 2 * kick,
-      -10 * kick, s * 360 * eIn(seg(t, 0, 1.3)), -s * 35 * kick, 1 + 0.2 * kick, 1 - 0.3 * kick, 1 + 0.2 * kick];
+    return [2 * Math.sin(4 * PI * pr) * (1 - down) + o.s * 5 * kick, 8 * pr * (1 - down), 2 * (1 - Math.cos(4 * PI * pr)) * (1 - down) + 2 * kick,
+      -10 * kick, o.s * 360 * eIn(seg(t, 0, 1.3)), -o.s * 35 * kick, 1 + 0.2 * kick, 1 - 0.3 * kick, 1 + 0.2 * kick];
   }),
-  // кружат ближе к личу навстречу мечу
-  blade_orbit: soulKeys(2.4, (t, P, s) => {
-    const env = sm(seg(t, 0, 0.35)) * (1 - sm(seg(t, 2.05, 2.4))), a = a0(P) - TAU * sm(seg(t, 0.2, 2.2)), R = mix(r0(P), 9, env);
-    return [R * Math.cos(a) - P[0], (2 + 2 * Math.sin(2 * a)) * env, R * Math.sin(a) - P[2], -20 * env, -deg(a - a0(P)) + (s < 0 ? 180 * env : 0), 8 * Math.sin(3 * a) * env];
+  // встают поровну в кольцо и кружат ближе к личу навстречу мечу
+  blade_orbit: soulKeys(2.4, (t, o) => {
+    if (o.extra) return null;
+    const env = sm(seg(t, 0, 0.35)) * (1 - sm(seg(t, 2.05, 2.4))), a = mix(a0(o.P), ringAngle(o, o.i, 3), env) - TAU * sm(seg(t, 0.2, 2.2)), R = mix(r0(o.P), 9, env);
+    return [R * Math.cos(a) - o.P[0], (16 - o.P[1] + 2 * Math.sin(2 * a)) * env, R * Math.sin(a) - o.P[2], -20 * env, -deg(a - a0(o.P)) * env, 8 * Math.sin(3 * a) * env];
   }),
-  // склоняются к мечу → ныряют в знак у клинка → вылетают и кружат над головой, увеличившись → возвращаются
-  soul_summon: soulKeys(2.6, (t, P, s) => {
-    const sig = sub([s * 2, 3, -10], P), lean = [-s * 2, 2, -2];
-    if (t < 0.8) { const p = sm(seg(t, 0, 0.8)); return [...lean.map((v) => v * p), -10 * p, s * 20 * p, 0, 1]; }
-    if (t < 1.45) { const p = eIn(seg(t, 0.8, 1.3)); return [...lerp3(lean, sig, p), -10 - 30 * p, s * (20 + 540 * p), 0, t < 1.3 ? mix(1, 0.3, p) : 0.01]; }
-    const aa = a0(P) + 3 * PI * seg(t, 1.45, 2.1), ry = -deg(aa - a0(P));
-    const orb = [7 * Math.cos(aa) - P[0], 38 - P[1] + 1.5 * Math.sin(4 * aa), 7 * Math.sin(aa) - P[2]];
+  // три души ныряют в знак у клинка → из знака вылетают все шесть и кружат кольцом над головой →
+  // свои три возвращаются на места, запасные уходят обратно в знак
+  soul_summon: soulKeys(2.6, (t, o) => {
+    const sig = sub([2 * Math.cos(o.i), 3, -10 + 2 * Math.sin(o.i)], o.P), lean = [-o.s * 2, 2, -2];
+    if (t < 1.45) {
+      if (o.extra) return [...sig, 0, 0, 0, 0.01];
+      if (t < 0.8) { const p = sm(seg(t, 0, 0.8)); return [...lean.map((v) => v * p), -10 * p, o.s * 20 * p, 0, 1]; }
+      const p = eIn(seg(t, 0.8 + 0.05 * o.i, 1.3)); return [...lerp3(lean, sig, p), -10 - 30 * p, o.s * (20 + 540 * p), 0, t < 1.3 ? mix(1, 0.3, p) : 0.01];
+    }
+    const k = [0, 2, 4, 1, 3, 5][o.i], aa = (k * TAU) / 6 + 3 * PI * seg(t, 1.45, 2.1), ry = -deg(aa);
+    const orb = [8 * Math.cos(aa) - o.P[0], 40 - o.P[1] + 1.5 * Math.sin(3 * aa), 8 * Math.sin(aa) - o.P[2]];
     if (t < 2.1) { const p = eOut(seg(t, 1.45, 1.7)); return [...lerp3(sig, orb, p), 0, ry, 0, mix(0.01, 1.35, p)]; }
     const p = sm(seg(t, 2.1, 2.6));
+    if (o.extra) { const q = eIn(p); return [...lerp3(orb, sig, q), -40 * q, ry - 360 * q, 0, mix(1.35, 0.01, q)]; }
     return [...lerp3(orb, [0, 0, 0], p), 0, mix(ry, Math.round(ry / 360) * 360, p), 0, mix(1.35, 1, p)];
   }),
-  // левая душа отшатывается к плечу и бросается к цели по ходу руки, правая вздрагивает
-  curse: soulKeys(1, (t, P, s) => {
+  // левая нижняя душа отшатывается к плечу и бросается к цели по ходу руки, остальные вздрагивают
+  curse: soulKeys(1, (t, o) => {
+    if (o.extra) return null;
     const tau = t - 0.45;
-    if (s > 0) return [0, 0.6 * damp(tau, 30, 6), 0, 0, 0, 10 * damp(tau, 25, 6)];
+    if (o.i !== 1) return [0, 0.6 * damp(tau, 30, 6), 0, 0, 0, 10 * damp(tau, 25, 6)];
     const back = [2, 4, 4], hit = [10, 11, -22];
     if (t < 0.3) { const p = sm(seg(t, 0, 0.3)); return [...lerp3([0, 0, 0], back, p), 15 * p, 0, 0, 1 - 0.15 * p]; }
     if (t < 0.45) { const p = eOut(seg(t, 0.3, 0.45)); return [...lerp3(back, hit, p), mix(15, -50, p), -17 * p, 0, mix(0.85, 1.2, p)]; }
@@ -128,62 +158,86 @@ const SOUL = {
   }),
 
   /* ---------- атаки душами ---------- */
-  // шквал: по очереди бросаются вперёд (замах назад → рывок, хвост вытянут → возврат с оборотом), в конце обе разом
-  soul_barrage: soulKeys(2.4, (t, P, s) => {
+  // шквал: три души по очереди бросаются вперёд (замах назад → рывок → возврат с оборотом); тем временем из знака
+  // поднимаются три новые, и в конце все шесть летят разом — свои возвращаются, новые улетают и тают
+  soul_barrage: soulKeys(2.4, (t, o) => {
+    if (o.extra) {
+      const k = o.i - 3, F = sub([[0, 7, -7][k], 15 + 3 * (k === 0), -6], o.P);
+      if (t < 1.5) return HIDE;
+      if (t < 1.8) return riseFromSigil(o, F, seg(t, 1.5, 1.8));
+      if (t < 1.95) { const w = Math.sin(PI * seg(t, 1.8, 1.95)); return [...add3(F, [0, 0, 2 * w]), 12 * w, 0, 0, 1]; }
+      const p = eIn(seg(t, 1.95, 2.3));
+      return [...add3(F, [0, 2 * p, -36 * p]), -50 * p, 0, 0, mix(1.1, 0.01, seg(t, 2.1, 2.35))];
+    }
     let L = 0, W = 0, spin = 0;
-    for (const t0 of s > 0 ? [0.3, 1.1, 1.95] : [0.7, 1.5, 1.95]) {
+    for (const t0 of [[0.3, 1.1, 1.95], [0.7, 1.5, 1.95], [0.5, 1.3, 1.95]][o.i]) {
       const out = eOut(seg(t, t0, t0 + 0.15)), back = sm(seg(t, t0 + 0.2, t0 + 0.45));
       L += out * (1 - back); W += Math.sin(PI * seg(t, t0 - 0.15, t0)); spin += back;
     }
-    return [-P[0] * 0.55 * L, 4 * L, -24 * L + 3 * W, -45 * L + 12 * W, s * 360 * spin, 0, 1 + 0.12 * L, 1 + 0.12 * L - 0.1 * W, 1 + 0.12 * L];
+    return [-o.P[0] * 0.55 * L, (4 - (o.i === 2 ? 10 : 0)) * L, -24 * L + 3 * W, -45 * L + 12 * W, o.s * 360 * spin, 0, 1 + 0.12 * L, 1 + 0.12 * L - 0.1 * W, 1 + 0.12 * L];
   }),
-  // вихрь: всё быстрее кружат по поднимающейся спирали, сжимая круг → срываются и разлетаются в стороны → возвращаются
-  soul_vortex: soulKeys(3, (t, P, s) => {
-    const env = sm(seg(t, 0, 0.4)), a = a0(P) - 3 * TAU * eIn(seg(t, 0.2, 2.3)), rel = eOut(seg(t, 2.3, 2.6)), back = sm(seg(t, 2.6, 3));
-    const R = mix(mix(r0(P), 13, env), 26, rel), dy = 10 * Math.sin(PI * seg(t, 0.2, 2.3)) + 4 * rel;
-    const ry = -deg(a - a0(P)) + (s < 0 ? 180 * env : 0);
-    return [...lerp3([R * Math.cos(a) - P[0], dy, R * Math.sin(a) - P[2]], [0, 0, 0], back),
-      -30 * env * (1 - back), mix(ry, Math.round(ry / 360) * 360, back), 0, 1 + 0.2 * rel * (1 - back)];
+  // вихрь: из знака выходят ещё три души, все шесть встают в кольцо и кружат всё быстрее по поднимающейся спирали,
+  // сжимая круг → срываются и разлетаются в стороны → свои возвращаются, новые улетают и тают
+  soul_vortex: soulKeys(3, (t, o) => {
+    const k = [0, 3, 1.5, 4.5, 1, 2.5][o.i] ?? 0, n = 6, ex = o.extra;
+    const env = ex ? eOut(seg(t, 0.05 * o.i, 0.4 + 0.05 * o.i)) : sm(seg(t, 0, 0.4));
+    if (ex && t < 0.05 * o.i) return HIDE;
+    const a = mix(a0(o.P), ringAngle(o, k, n), env) - 3 * TAU * eIn(seg(t, 0.2, 2.3)), rel = eOut(seg(t, 2.3, 2.6)), back = ex ? 0 : sm(seg(t, 2.6, 3));
+    const R = mix(mix(ex ? 1 : r0(o.P), 13, env), ex ? 34 : 26, rel), y = mix(o.P[1], 14 + 3 * (o.i % 2 ? 1 : -1), env) - o.P[1];
+    const dy = y + 10 * Math.sin(PI * seg(t, 0.2, 2.3)) + 4 * rel;
+    const ry = -deg(a) * env;
+    const sc = ex ? (t < 2.4 ? mix(0.01, 1, Math.min(1, env * 1.4)) : mix(1.2, 0.01, seg(t, 2.4, 2.85))) : 1 + 0.2 * rel * (1 - back);
+    return [...lerp3([R * Math.cos(a) - o.P[0], dy, R * Math.sin(a) - o.P[2]], [0, 0, 0], back),
+      -30 * env * (1 - back), mix(ry, Math.round(ry / 360) * 360, back), 0, sc];
   }),
-  // удар: взлетают над головой → сливаются, кружась и набухая → обрушиваются перед личем → расплющиваются и колышутся → назад
-  soul_crash: soulKeys(2.4, (t, P, s) => {
-    const c = sub([0, 54, -5], P), top = sub([s * 2.5, 54, -5], P), hit = sub([s * 1.5, 9, -14], P);
-    if (t < 0.7) { const p = sm(seg(t, 0, 0.7)), v = lerp3([0, 0, 0], top, p); v[0] += s * 5 * Math.sin(PI * p); return [...v, 0, s * 360 * p, 0, 1]; }
-    const ph0 = s > 0 ? 0 : PI;
+  // удар: свои взлетают над головой, из знака поднимаются ещё три → все сливаются, кружась и набухая →
+  // обрушиваются перед личем → расплющиваются и колышутся → свои назад, новые уходят в землю
+  soul_crash: soulKeys(2.4, (t, o) => {
+    const ph0 = (o.i * TAU) / 6, C = [0, 54, -5], c = sub(C, o.P), top = add3(c, [2.5 * Math.cos(ph0), 0, 2.5 * Math.sin(ph0)]);
+    const hit = sub([3 * Math.cos(ph0), 9, -14 + 3 * Math.sin(ph0)], o.P);
+    if (t < 0.7) {
+      if (o.extra) { if (t < 0.1) return HIDE; return riseFromSigil(o, top, seg(t, 0.1, 0.7)); }
+      const p = sm(seg(t, 0, 0.7)), v = lerp3([0, 0, 0], top, p); v[0] += o.s * 5 * Math.sin(PI * p); return [...v, 0, o.s * 360 * p, 0, 1];
+    }
+    const sp = o.extra ? 0 : o.s * 360;
     if (t < 1.3) {
       const q = seg(t, 0.7, 1.3), aa = ph0 + 4 * PI * q, r = 2.5 * (1 - 0.6 * q);
-      return [c[0] + r * Math.cos(aa), c[1] + 0.5 * Math.sin(30 * t) * q, c[2] + r * Math.sin(aa), 0, s * 360 - deg(aa - ph0), 0, mix(1, 1.4, sm(q)) + 0.05 * Math.sin(40 * t) * q];
+      return [c[0] + r * Math.cos(aa), c[1] + 0.5 * Math.sin(30 * t) * q, c[2] + r * Math.sin(aa), 0, sp - deg(aa - ph0), 0, mix(1, 1.4, sm(q)) + 0.05 * Math.sin(40 * t) * q];
     }
-    const from = [c[0] + s, c[1], c[2]];
-    if (t < 1.5) { const p = eIn(seg(t, 1.3, 1.5)); return [...lerp3(from, hit, p), -30 * p, s * 360 - 720, 0, 1.4]; }
-    const j = jel(t - 1.5, 5, 16), back = sm(seg(t, 1.9, 2.4)), sc = mix(1.4, 1, back);
-    return [...lerp3(hit, [0, 0, 0], back), mix(-30, 0, back), mix(s * 360 - 720, 0, back), 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)];
+    const from = add3(c, [Math.cos(ph0), 0, Math.sin(ph0)]);
+    if (t < 1.5) { const p = eIn(seg(t, 1.3, 1.5)); return [...lerp3(from, hit, p), -30 * p, sp - 720, 0, 1.4]; }
+    const j = jel(t - 1.5, 5, 16), back = sm(seg(t, 1.9, 2.4));
+    if (o.extra) { const q = eIn(back), sc = mix(1.4, 0.01, q); return [...add3(hit, [0, -8 * q, 0]), -30, -720, 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)]; }
+    const sc = mix(1.4, 1, back);
+    return [...lerp3(hit, [0, 0, 0], back), mix(-30, 0, back), mix(sp - 720, 0, back), 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)];
   }),
   // высасывание: летят к цели → дрожат и набухают → тянутся назад хвостом вперёд → входят в грудь лича → выходят снова
-  soul_drain: soulKeys(3.2, (t, P, s) => {
-    const far = sub([s * 4, 12, -22], P), chest = sub([0, 20, -3], P);
-    if (t < 0.5) { const p = eOut(seg(t, 0, 0.5)); return [...lerp3([0, 0, 0], far, p), -35 * Math.sin(PI * p), s * 29 * Math.sin(PI * p), 0, 1]; }
+  soul_drain: soulKeys(3.2, (t, o) => {
+    if (o.extra) return null;
+    const far = sub([[4, 12, -22], [-4, 12, -22], [0, 19, -24]][o.i], o.P), chest = sub([0, 20, -3], o.P);
+    if (t < 0.5) { const p = eOut(seg(t, 0, 0.5)); return [...lerp3([0, 0, 0], far, p), -35 * Math.sin(PI * p), o.s * 29 * Math.sin(PI * p) * (o.i === 2 ? 0.5 : 1), 0, 1]; }
     if (t < 1.7) {
       const q = seg(t, 0.5, 1.7);
-      return [...add3(far, [0.35 * Math.sin(53 * t), 0.35 * Math.sin(47 * t + 1), 0]), 10 * Math.sin(9 * (t - 0.5)) * q, 0, 0,
+      return [...add3(far, [0.35 * Math.sin(53 * t + o.i), 0.35 * Math.sin(47 * t + 1 + o.i), 0]), 10 * Math.sin(9 * (t - 0.5)) * q, 0, 0,
         1 + 0.25 * sm(q) + 0.05 * Math.sin(30 * (t - 0.5)) * (1 - seg(t, 1.5, 1.7))];
     }
     if (t < 2.4) { const p = sm(seg(t, 1.7, 2.4)); return [...lerp3(far, chest, p), 25 * Math.sin(PI * p), 0, 0, mix(1.25, 0.3, p)]; }
     if (t < 2.6) return [...chest, 0, 0, 0, mix(0.3, 0.01, seg(t, 2.4, 2.55))];
     const p = eOut(seg(t, 2.6, 3.2)), sc = t < 2.95 ? mix(0.01, 1.15, eOut(seg(t, 2.6, 2.95))) : mix(1.15, 1, sm(seg(t, 2.95, 3.2)));
-    return [...lerp3(chest, [0, 0, 0], p), 0, s * 360 * p, 0, sc];
+    return [...lerp3(chest, [0, 0, 0], p), 0, o.s * 360 * p, 0, sc];
   }),
-  // вопль: встают перед лицом → вдох (сжимаются, отступают) → крик (раздуваются, дрожат, подаются вперёд) → назад
-  soul_wail: soulKeys(2.2, (t, P, s) => {
-    const front = sub([s * 6, 27, -9], P);
-    if (t < 0.5) { const p = sm(seg(t, 0, 0.5)); return [...lerp3([0, 0, 0], front, p), 0, s * 15 * p, 0, 1]; }
-    if (t < 0.75) { const q = sm(seg(t, 0.5, 0.75)); return [...add3(front, [0, 0, 2 * q]), -10 * q, s * 15, 0, 1 - 0.2 * q]; }
+  // вопль: встают перед лицом (третья — над головой) → вдох (сжимаются, отступают) → крик (раздуваются, дрожат) → назад
+  soul_wail: soulKeys(2.2, (t, o) => {
+    if (o.extra) return null;
+    const front = sub([[6, 27, -9], [-6, 27, -9], [0, 36, -8]][o.i], o.P), turn = o.i === 2 ? 0 : o.s * 15;
+    if (t < 0.5) { const p = sm(seg(t, 0, 0.5)); return [...lerp3([0, 0, 0], front, p), 0, turn * p, 0, 1]; }
+    if (t < 0.75) { const q = sm(seg(t, 0.5, 0.75)); return [...add3(front, [0, 0, 2 * q]), -10 * q, turn, 0, 1 - 0.2 * q]; }
     if (t < 1.6) {
-      const e = eOut(seg(t, 0.75, 0.85)), sc = mix(0.8, 1.55, e), w = 0.07 * Math.sin(60 * t) * e;
-      return [...add3(front, [0.3 * Math.sin(70 * t) * e, 0.3 * Math.sin(61 * t) * e, 2 - 6 * e]), mix(-10, 15, e), s * 15, 0, sc + w, sc - w, sc + w];
+      const e = eOut(seg(t, 0.75, 0.85)), sc = mix(0.8, 1.55, e), w = 0.07 * Math.sin(60 * t + o.i) * e;
+      return [...add3(front, [0.3 * Math.sin(70 * t + o.i) * e, 0.3 * Math.sin(61 * t) * e, 2 - 6 * e]), mix(-10, 15, e), turn, 0, sc + w, sc - w, sc + w];
     }
     const p = sm(seg(t, 1.6, 2.2));
-    return [...lerp3(add3(front, [0, 0, -4]), [0, 0, 0], p), mix(15, 0, p), mix(s * 15, 0, p), 0, mix(1.55, 1, p)];
+    return [...lerp3(add3(front, [0, 0, -4]), [0, 0, 0], p), mix(15, 0, p), mix(turn, 0, p), 0, mix(1.55, 1, p)];
   }),
 };
 

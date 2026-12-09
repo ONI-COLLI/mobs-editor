@@ -17,14 +17,14 @@
 //   soul_crash   — удар: свои и три новые из знака сливаются над головой, кружась, и обрушиваются перед личем, как желе
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
 //   soul_wail    — вопль: встают перед лицом, сжимаются (вдох), раздуваются и дрожат в крике, лич запрокидывает голову
-// Дальние атаки (снаряды — abyss_lich_ranged.mjs: ghost_blade_1..4 и soul_beam, в покое спрятаны под знаком):
+// Дальние атаки (луч soul_beam — abyss_lich_ranged.mjs, в покое спрятан под знаком):
 //   soul_bolt    — снаряд-душа: собирается в левой ладони, замах, бросок — летит ~6 блоков вперёд и тает
 //   soul_rain    — дождь душ: шесть душ кольцом высоко вверху, затем пикируют по одной в 3–4 блоках впереди
-//   ghost_blades — веер из четырёх призрачных клинков над личем, разворот к цели, выстрелы по одному на ~7 блоков
+//   soul_volley  — залп: лич призывает шесть новых душ веером над собой, они разворачиваются к цели и летят по одному ~7 блоков
 //   soul_beam    — луч: души кольцом перед ладонями, из кольца бьёт луч ~8 блоков, отдача отталкивает лича
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
 
-import { GHOST_BLADES, BEAM } from './abyss_lich_ranged.mjs';
+import { BEAM } from './abyss_lich_ranged.mjs';
 
 const R0 = [9.5, -2.5];                      // где стоит меч (x, z), центр орбиты — ось лича
 const A0 = (Math.atan2(R0[1], R0[0]) * 180) / Math.PI;   // угол меча в покое (≈ −15°)
@@ -58,6 +58,10 @@ const SOULS = [
   { name: 'soul_x1', P: [0, -8, -6], s: 1, i: 3, extra: true },      // запасные: спрятаны под знаком, выходят в атаках
   { name: 'soul_x2', P: [7, -8, 4], s: 1, i: 4, extra: true },
   { name: 'soul_x3', P: [-7, -8, 4], s: -1, i: 5, extra: true },
+  // ещё три — только для залпа soul_volley; в остальных анимациях спрятаны всегда
+  { name: 'soul_x4', P: [12, -8, 0], s: 1, i: 6, extra: true, reserve: true },
+  { name: 'soul_x5', P: [-12, -8, 0], s: -1, i: 7, extra: true, reserve: true },
+  { name: 'soul_x6', P: [0, -8, 8], s: 1, i: 8, extra: true, reserve: true },
 ];
 const HIDE = [0, 0, 0, 0, 0, 0, 0.01];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -69,12 +73,12 @@ const jel = (tau, k = 5, f = 18) => (tau <= 0 ? 0 : Math.exp(-k * tau) * Math.co
 const unwrapTo = (a, ref) => { while (a - ref > PI) a -= TAU; while (a - ref < -PI) a += TAU; return a; };
 // кольцо: n душ поровну по кругу, k-я; угол по кругу, ближайший к своему месту (без лишнего оборота)
 const ringAngle = (o, k, n, base = -PI / 12) => unwrapTo(base + (k * TAU) / n, a0(o.P));
-const soulKeys = (len, f, step = 0.05) => {
-  const out = {};
+const soulKeys = (len, f, opts = {}) => {
+  const out = {}, step = 0.05;
   for (const o of SOULS) {
     const position = [], rotation = [], scale = [];
     for (let i = 0; i <= Math.round(len / step); i++) {
-      const t = Math.round(i * step * 100) / 100, v = f(t, o) || HIDE, sx = v[6] ?? 1, sy = v[7] ?? sx, sz = v[8] ?? sx;
+      const t = Math.round(i * step * 100) / 100, v = (o.reserve && !opts.reserve ? null : f(t, o)) || HIDE, sx = v[6] ?? 1, sy = v[7] ?? sx, sz = v[8] ?? sx;
       position.push(K(t, v.slice(0, 3))); rotation.push(K(t, v.slice(3, 6))); scale.push(K(t, [Math.max(0.01, sx), Math.max(0.01, sy), Math.max(0.01, sz)]));
     }
     // постоянный канал — два ключа вместо десятков
@@ -340,8 +344,7 @@ const SW = {
 };
 
 /* ----- снаряды дальних атак (модель — abyss_lich_ranged.mjs): призрачные клинки и луч; в покое спрятаны под знаком ----- */
-const GB = GHOST_BLADES.map((P, k) => ({ name: `ghost_blade_${k + 1}`, P, k }));
-const PROPS = [...GB.map((o) => o.name), 'soul_beam'];
+const PROPS = ['soul_beam'];
 const norm3 = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 const scl3 = (v, k) => v.map((x) => x * k);
 // поворот [X, Y], при котором остриё (в покое смотрит вниз, −Y) направлено вдоль d; порядок Rz·Ry·Rx
@@ -355,7 +358,6 @@ const boneKeys = (len, f, step = 0.05) => {
   for (const ch of [position, rotation, scale]) if (ch.every((k) => k.slice(1).join() === ch[0].slice(1).join())) ch.splice(1, ch.length - 2);
   return { position, rotation, scale };
 };
-const bladeKeys = (len, f) => Object.fromEntries(GB.map((o) => [o.name, boneKeys(len, (t) => f(t, o))]));
 const hiddenProps = (len) => Object.fromEntries(PROPS.map((n) => [n, { position: [K(0, [0, 0, 0]), K(len, [0, 0, 0])], scale: [K(0, [0.01, 0.01, 0.01]), K(len, [0.01, 0.01, 0.01])] }]));
 
 const RANGED = {
@@ -400,21 +402,23 @@ const RANGED = {
     const b = sm(seg(t, 2.4, 3)), sc = mix(1.1, 1, b);
     return [...add3(lerp3(to, [0, 0, 0], b), [0, 12 * Math.sin(PI * b), 0]), rx * (1 - b), sx + o.s * 360 * b, 0, sc * (1 + 0.5 * j), sc * (1 - 0.55 * j), sc * (1 + 0.5 * j)];
   }),
-  /* ghost_blades: над личем веером проявляются четыре призрачных клинка (вращаясь, растут), разворачиваются
-     остриями к цели и дрожат; меч лича встаёт в центр веера; лич указывает рукой — клинки летят по одному
-     далеко вперёд (~7 блоков) и тают */
-  ghost_blades: bladeKeys(3, (t, o) => {
-    const k = o.k, S = [-12 + 8 * k, k === 0 || k === 3 ? 40 : 45, 5], T = [S[0] * 0.5, 14, -110], dir = norm3(sub(T, S)), [ax, ay] = aim(dir);
-    const t0 = 0.1 * k, tf = 1.5 + 0.15 * k;
+  /* soul_volley: лич призывает шесть новых душ — они проявляются веером над ним (кружась, растут), разворачиваются
+     к цели и дрожат; меч лича встаёт в центр веера; лич указывает рукой — души летят по одному, через сторону,
+     далеко вперёд (~7 блоков) и тают. Свои три души остаются рядом и покачиваются */
+  soul_volley: soulKeys(3, (t, o) => {
+    if (!o.extra) return [0, 1.2 * Math.sin((TAU * t) / 1.5 + o.i) * seg(t, 0, 0.4) * (1 - seg(t, 2.6, 3)), 0, 0, 0, 0];
+    const k = o.i - 3, a = ((-75 + 30 * k) * PI) / 180, S = [16 * Math.sin(a), 34 + 10 * Math.cos(a), 5];
+    const T = [S[0] * 0.4, 14, -110], dir = norm3(sub(T, S)), yaw = deg(Math.atan2(-dir[0], -dir[2]));
+    const t0 = 0.08 * k, tf = 1.45 + 0.13 * [0, 2, 4, 5, 3, 1][k];
     if (t < t0 || t > tf + 0.3) return null;
-    const p = eOut(seg(t, t0, t0 + 0.4)), ap = sm(seg(t, 0.6 + 0.05 * k, 1.0 + 0.05 * k));
+    const p = eOut(seg(t, t0, t0 + 0.4)), ap = sm(seg(t, 0.6 + 0.04 * k, 1.0 + 0.04 * k));
     let v = add3(sub(S, o.P), [0, -6 * (1 - p) + 0.5 * Math.sin(8 * t + k) * (t < tf ? 1 : 0), 0]);
-    v = add3(v, scl3(dir, -2 * Math.sin(PI * seg(t, tf - 0.2, tf))));                // отвод перед выстрелом
+    v = add3(v, scl3(dir, -2 * Math.sin(PI * seg(t, tf - 0.2, tf))));                // отвод перед броском
     const q = eIn(seg(t, tf, tf + 0.3));
     v = add3(v, scl3(dir, 120 * q));
-    const sc = t > tf + 0.22 ? mix(1, 0.01, seg(t, tf + 0.22, tf + 0.3)) : mix(0.01, 1, p);
-    return [...v, ax * ap, ay * ap + 360 * (1 - p), 0, sc];
-  }),
+    const sc = t > tf + 0.22 ? mix(1.1, 0.01, seg(t, tf + 0.22, tf + 0.3)) : mix(0.01, 1, p) + 0.1 * q;
+    return [...v, -35 * ap - 15 * q, yaw * ap + o.s * 360 * (1 - p), 0, sc + 0.04 * Math.sin(30 * t) * ap * (t < tf ? 1 : 0)];
+  }, { reserve: true }),
   /* soul_beam: лич сводит руки перед собой, три души встают кольцом перед ладонями и раскручиваются →
      из кольца бьёт луч (~8 блоков), дрожит по толщине, лича отталкивает назад → луч гаснет, души возвращаются */
   soul_beam: soulKeys(3.2, (t, o) => {
@@ -432,11 +436,12 @@ const RANGED = {
     const s = mix(1, 0.01, seg(t, 2.5, 2.7)); return [...off, 0, 0, 0, s, s, 2.6];
   }),
 };
-const calmSouls = (len) => soulKeys(len, (t, o) => (o.extra ? null : [0, 1.2 * Math.sin((TAU * t) / 1.5 + o.i) * seg(t, 0, 0.4) * (1 - seg(t, len - 0.4, len)), 0, 0, 0, 0]));
 
 export default (editor) => editor.batch(() => {
   // у каждой анимации снаряды дальних атак спрятаны, если она сама не задаёт их ключи
   const addAnim = (o) => editor.addAnimation({ ...o, bones: { ...hiddenProps(o.length), ...o.bones } });
+  // прошлая версия: залп призрачными клинками — заменён залпом душ
+  if (editor.listAnimations().some((a) => (a.name || a) === 'ghost_blades')) editor.removeAnimation('ghost_blades');
   /* ----- idle: парение 4 с ----- */
   addAnim({ name: 'idle', length: 4, loop: 'loop', bones: {
     root: { position: [K(0, [0, 0, 0]), K(1, [0, 1.5, 0], 'smooth'), K(2, [0, 0, 0], 'smooth'), K(3, [0, 1.5, 0], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
@@ -645,8 +650,8 @@ export default (editor) => editor.batch(() => {
     ...RANGED.soul_rain,
   } });
 
-  /* ----- ghost_blades: веер призрачных клинков 3 с — левая рука призывает, правая указывает цель ----- */
-  addAnim({ name: 'ghost_blades', length: 3, loop: 'once', bones: {
+  /* ----- soul_volley: залп душ 3 с — левая рука призывает души, правая указывает цель ----- */
+  addAnim({ name: 'soul_volley', length: 3, loop: 'once', bones: {
     root: { position: [K(0, [0, 0, 0]), K(0.6, [0, 3, 0], 'smooth'), K(2.4, [0, 3, 0]), K(3, [0, 0, 0], 'smooth')] },
     body: { rotation: [K(0, [0, 0, 0]), K(0.5, [6, 0, 0], 'smooth'), K(1.4, [-6, 8, 0], 'smooth'), K(2.4, [-6, 8, 0]), K(3, [0, 0, 0], 'smooth')] },
     hi_head: { rotation: [K(0, [0, 0, 0]), K(0.5, [20, 0, 0], 'smooth'), K(1.0, [18, 0, 0]), K(1.4, [-4, 0, 0], 'smooth'), K(2.4, [-4, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
@@ -658,8 +663,7 @@ export default (editor) => editor.batch(() => {
       const tr = Math.sin(30 * t) * seg(t, 1.5, 1.6) * (1 - seg(t, 2.0, 2.2));
       return [-9.5 * p, 30 * p + 0.6 * Math.sin(6 * t) * p, 7.5 * p, ax * ap + 3 * tr, ay * ap + 360 * sm(seg(t, 0.2, 0.8)), 2 * tr];
     }),
-    ...calmSouls(3),
-    ...RANGED.ghost_blades,
+    ...RANGED.soul_volley,
   } });
 
   /* ----- soul_beam: луч душ 3.2 с — руки сведены вперёд, отдача отталкивает лича ----- */

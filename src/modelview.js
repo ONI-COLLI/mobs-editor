@@ -41,6 +41,18 @@ export class ModelView {
     const tex = (this.texture = new THREE.CanvasTexture(doc.display));
     tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
     this.material = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.05, vertexColors: app.shading });
+    // кубы с полупрозрачными пикселями (оболочка как у слизня) — отдельным материалом: смешиваются с тем, что за ними,
+    // рисуются после непрозрачных и не закрывают собой то, что внутри
+    this.glass = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.05, vertexColors: app.shading, transparent: true, depthWrite: false });
+    const px = doc.img.data;
+    const translucent = (c) => cubeQuads(c).some(({ uv: [u1, v1, u2, v2] }) => {
+      for (let y = Math.min(v1, v2); y < Math.max(v1, v2); y++) for (let x = Math.min(u1, u2); x < Math.max(u1, u2); x++) {
+        if (x < 0 || y < 0 || x >= doc.W || y >= doc.H) continue;
+        const a = px[(Math.floor(y) * doc.W + Math.floor(x)) * 4 + 3];
+        if (a >= 13 && a < 243) return true;
+      }
+      return false;
+    });
     const add = (list, parentObj, po, vis) => {
       for (const n of list) {
         const v = vis && n.visible !== false;
@@ -52,7 +64,9 @@ export class ModelView {
         g.userData.node = n;
         parentObj.add(g); this.objs.set(n.id, g);
         if (n.type === 'bone') { g.visible = n.visible !== false; add(n.children, g, n.origin, v); continue; }
-        const mesh = new THREE.Mesh(cubeGeometry(n, doc.W, doc.H), this.material);
+        const glass = translucent(n);
+        const mesh = new THREE.Mesh(cubeGeometry(n, doc.W, doc.H), glass ? this.glass : this.material);
+        if (glass) mesh.renderOrder = 1;
         mesh.userData.cube = n; mesh.userData.pick = v;
         mesh.visible = n.visible !== false;
         g.add(mesh); this.meshes.push(mesh);
@@ -83,7 +97,7 @@ export class ModelView {
   }
   dispose() {
     for (const m of this.meshes) m.geometry.dispose();
-    this.material?.dispose(); this.texture?.dispose();
+    this.material?.dispose(); this.glass?.dispose(); this.texture?.dispose();
     this.group.clear(); this.objs.clear(); this.meshes = [];
   }
 }

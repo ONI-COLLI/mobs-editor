@@ -72,7 +72,9 @@ export function renderModel(doc, opts = {}) {
   const fit = opts.frame || { k: (size * 0.9) / Math.max(x1 - x0, y1 - y0, 1e-3), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   const { k, cx, cy } = fit;
   const zbuf = new Float32Array(W * H).fill(-Infinity), tex = doc.img.data, TW = doc.W, TH = doc.H, shading = opts.shading !== false;
-  for (const q of quads) {
+  // два прохода: сначала непрозрачное (пишет глубину), затем полупрозрачные пиксели (оболочка как у слизня) —
+  // проверяют глубину, но не пишут её и смешиваются с тем, что уже нарисовано
+  for (const pass of [0, 1]) for (const q of quads) {
     const P = q.s.map((s) => [(s[0] - cx) * k + W / 2, H / 2 - (s[1] - cy) * k, s[2]]);
     const [u1, v1, u2, v2] = q.uv, UV = [[u1, v1], [u2, v1], [u2, v2], [u1, v2]];
     const umin = Math.min(u1, u2), umax = Math.max(u1, u2) - 1, vmin = Math.min(v1, v2), vmax = Math.max(v1, v2) - 1, sh = shading ? FACE_SHADE[q.face] : 1;
@@ -91,7 +93,14 @@ export function renderModel(doc, opts = {}) {
         const tv = Math.min(vmax, Math.max(vmin, Math.floor(w0 * UV[a][1] + w1 * UV[b][1] + w2 * UV[c][1])));
         if (tu < 0 || tv < 0 || tu >= TW || tv >= TH) continue;
         const t = (tv * TW + tu) * 4;
-        if (tex[t + 3] < 13) continue;
+        const al = tex[t + 3];
+        if (al < 13 || (al < 243) !== (pass === 1)) continue;
+        if (pass === 1) {
+          const o = i * 4, a = al / 255, da = data[o + 3] / 255, oa = a + da * (1 - a);
+          for (let ch = 0; ch < 3; ch++) data[o + ch] = (tex[t + ch] * sh * a + data[o + ch] * da * (1 - a)) / oa;
+          data[o + 3] = oa * 255;
+          continue;
+        }
         zbuf[i] = z;
         data[i * 4] = tex[t] * sh; data[i * 4 + 1] = tex[t + 1] * sh; data[i * 4 + 2] = tex[t + 2] * sh; data[i * 4 + 3] = 255;
       }

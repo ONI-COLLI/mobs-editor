@@ -26,7 +26,7 @@ export function createPreview() {
 
   function rebuild(frame) {
     view.build(app.doc);
-    view.material.vertexColors = true; view.material.needsUpdate = true;
+    for (const m of [view.material, view.glass]) { m.vertexColors = true; m.needsUpdate = true; }
     bones = [];
     app.doc.walk((n) => {
       if (n.type !== 'bone' || n.rotation.some((r) => r)) return;

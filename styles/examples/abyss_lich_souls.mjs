@@ -1,0 +1,61 @@
+// Души Лича Бездны: две голубые призрачные фигурки по бокам, низко у знака (как на референсе пользователя).
+// Не руки, а души: голова-шар с глазами и ртом, тело сужается книзу и уходит хвостом назад.
+// Устроены как слизень: внутри непрозрачное яркое ядро, снаружи на 1 пиксель шире — полупрозрачная оболочка.
+// Каждая душа — своя кость (soul_r, soul_l) от root, пивот в центре головы: агент анимаций может их качать и кружить.
+// Запуск поверх готового лича: node tools/agent.mjs "library/Мобы/Лич.mob.json" --role textures --run styles/examples/abyss_lich_souls.mjs
+// Повторный запуск перерисовывает кубы душ, кости (и ключи анимаций на них) не трогает.
+const Y0 = 2;   // лич висит на 2 единицы над знаком
+const CORE = { W: '#c8fbff', c: '#71eef4', e: '#41b8e0', B: '#0c2430' };
+// ядро головы спереди 4×4: светлая макушка, два тёмных глаза, рот-провал
+const FACE = ['cWWc', 'BccB', 'cBBc', 'eccc'];
+// оболочка: голубая, полупрозрачная, края чуть плотнее — силуэт читается, ядро видно сквозь неё
+const SHELL = { edge: '#3fb4dc9c', base: '#41b8e066', glint: '#8ff4fa80', dim: '#2f8fb04d' };
+
+const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+export default (editor) => editor.batch(() => {
+  const all = [];
+  (function w(l) { l.forEach((b) => { all.push(b); w(b.bones); }); })(editor.info().bones);
+  const has = (n) => all.some((b) => b.name === n);
+  const cubeOf = (n) => { let r = null; (function w(l) { l.forEach((b) => { r = b.cubes.find((c) => c.name === n) || r; w(b.bones); }); })(editor.info().bones); return r; };
+  const paint = (name, fn) => {
+    const k = cubeOf(name);   // свежие сведения: у нового куба своя развёртка
+    for (const [face, f] of Object.entries(k.faces)) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) editor.setPixel(f.x + x, f.y + y, fn(face, x, y, f));
+  };
+  const shell = (seed, fade = 0) => (face, x, y, f) => {
+    const edge = x === 0 || y === 0 || x === f.w - 1 || y === f.h - 1, r = hash(x, y, seed + face.length);
+    if (fade >= 2) return r < 0.15 ? SHELL.base : SHELL.dim;          // кончик хвоста — самый прозрачный
+    if (edge) return fade ? SHELL.base : SHELL.edge;
+    return r < 0.18 ? SHELL.glint : fade && r > 0.7 ? SHELL.dim : SHELL.base;
+  };
+  const core = (seed) => (face, x, y) => {
+    if (face === 'north' && FACE[y]?.[x]) return CORE[FACE[y][x]];
+    if (face === 'up') return CORE.W;
+    if (face === 'down') return CORE.e;
+    return y === 0 ? CORE.W : hash(x, y, seed) < 0.25 ? CORE.e : CORE.c;
+  };
+
+  // cx, cy, cz — центр низа ядра головы; lean — куда тянется хвост по X
+  const soul = (name, [cx, cy, cz], lean, seed) => {
+    cy += Y0;
+    if (!has(name)) editor.addBone({ name, parent: 'root', origin: [cx, cy + 2, cz] });
+    const parts = [
+      // [имя, from, size, краска]
+      ['head_core', [cx - 2, cy, cz - 2], [4, 4, 4], core(seed)],
+      ['head_shell', [cx - 3, cy - 1, cz - 3], [6, 6, 6], shell(seed)],
+      ['body_core', [cx - 1, cy - 3, cz - 1], [2, 3, 2], core(seed + 1)],
+      ['body_shell', [cx - 2, cy - 4, cz - 2], [4, 4, 4], shell(seed + 2)],
+      ['tail_shell', [cx - 1 + lean, cy - 7, cz - 1 + 1], [2, 3, 2], shell(seed + 3, 1)],
+      ['tail_tip', [cx + 2 * lean, cy - 9, cz + 1], [1, 2, 1], shell(seed + 4, 2)],
+    ];
+    for (const [part, from, size, fn] of parts) {
+      const n = `${name}_${part}`;
+      if (cubeOf(n)) editor.removeCube(n);
+      editor.addCube({ name: n, bone: name, from, size });
+      paint(n, fn);
+    }
+  };
+  soul('soul_r', [15, 8, -2], 1, 71);     // правая сторона моба (+X), у меча
+  soul('soul_l', [-14, 5, -1], -1, 83);   // левая сторона, чуть ниже
+  return editor.info().warnings;
+});

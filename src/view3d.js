@@ -60,7 +60,7 @@ export function createView3D() {
   const navCanvas = h('canvas', { class: 'nav-gizmo', width: 96, height: 96, title: 'Нажмите ось — вид с этой стороны. Тяните — вращать вид' });
   const col = h('div', { class: 'nav-col' });
   const iconBtn = (ic, title, fn, on) => { const b = h('button', { class: 'nav-btn' + (on ? ' active' : ''), title, onclick: fn }, icon(ic, 17)); return b; };
-  const shadeBtn = iconBtn('cube', 'Затенение граней', () => { app.shading = !app.shading; view.material.vertexColors = app.shading; view.material.needsUpdate = true; shadeBtn.classList.toggle('active', app.shading); redraw(); }, true);
+  const shadeBtn = iconBtn('cube', 'Затенение граней', () => { app.shading = !app.shading; for (const m of [view.material, view.glass]) { m.vertexColors = app.shading; m.needsUpdate = true; } shadeBtn.classList.toggle('active', app.shading); redraw(); }, true);
   const gridBtn = iconBtn('grid', 'Сетка пола', () => { grid.visible = north.visible = !grid.visible; gridBtn.classList.toggle('active', grid.visible); redraw(); }, true);
   const fxBtn = iconBtn('sparkle', 'Частицы, которые моб создаёт в игре во время анимации', () => { fx.enabled = !fx.enabled; store.set('fx.on', fx.enabled); fxBtn.classList.toggle('active', fx.enabled); redraw(); }, fx.enabled);
   col.append(iconBtn('fit', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }), shadeBtn, gridBtn, fxBtn);

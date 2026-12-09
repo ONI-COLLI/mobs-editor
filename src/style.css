@@ -353,27 +353,3 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .npc-shake { display: inline-block; animation: npc-shake .15s infinite alternate; }
 @keyframes npc-shake { from { transform: translate(-0.5px, 0.5px); } to { transform: translate(0.5px, -0.5px); } }
 @media (max-width: 760px) { .npc-player-top { flex-direction: column; align-items: center; } }
-
-/* Вкладка «Скины»: коллекции, примерка, косметика */
-.skins-wrap { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.3fr); gap: 12px; align-items: start; }
-.skins-left, .skins-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.skins-colls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.skins-coll { display: flex; gap: 5px; align-items: baseline; padding: 3px 8px; border: 1px solid var(--line2, #444); border-radius: 12px; background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
-.skins-coll small { color: var(--dim); }
-.skins-coll.active { border-color: var(--accent, #4aa3ff); background: rgba(74, 163, 255, .12); }
-.skins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 4px; }
-.skins-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line2, #444); border-radius: 5px; cursor: pointer; font-size: 11px; text-align: center; }
-.skins-tile:hover { border-color: #555; }
-.skins-tile.active { border-color: var(--accent, #4aa3ff); }
-.skins-tile img { width: 32px; height: 64px; image-rendering: pixelated; }
-.skins-x { position: absolute; top: 2px; right: 2px; padding: 1px; border: 0; background: transparent; color: var(--dim); cursor: pointer; }
-.skins-preview { display: flex; gap: 10px; align-items: flex-start; }
-.skins-stage { width: 220px; height: 220px; border-radius: 6px; flex: none; cursor: grab; touch-action: none; }
-.skins-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.skins-name { font-size: 14px; }
-.skins-cos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
-.skins-cos-item { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--line2, #444); border-radius: 5px; }
-.skins-cos-item.active { border-color: var(--accent, #4aa3ff); }
-.skins-cos-item input[type=color] { width: 22px; height: 20px; padding: 0; border: 0; background: none; }
-.skins-cos-item .chk { flex: 1; }
-@media (max-width: 760px) { .skins-wrap { grid-template-columns: 1fr; } .skins-preview { flex-direction: column; align-items: center; } }

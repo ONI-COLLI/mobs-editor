@@ -256,8 +256,8 @@ export function dialoguePlayer(ctx) {
       let t = (now - t0) / 1000;
       if (anim && anim.loop !== 'loop' && t > anim.length) { if (anim.loop === 'hold') t = anim.length; else { anim = base; t0 = now; t = 0; } }
       else if (anim && anim.loop === 'loop') t %= Math.max(0.05, anim.length);
-      const r = renderModel(m.doc, { yaw: 205, pitch: 80, size: SIZE, anim, time: t, frame });
-      if (!frame) { const idle = renderModel(m.doc, { yaw: 205, pitch: 80, size: SIZE }); frame = { ...idle.frame, k: idle.frame.k * 0.74, cy: idle.frame.cy + 6 }; }
+      const r = renderModel(m.doc, { yaw: 25, pitch: 80, size: SIZE, anim, time: t, frame });
+      if (!frame) { const idle = renderModel(m.doc, { yaw: 25, pitch: 80, size: SIZE }); frame = { ...idle.frame, k: idle.frame.k * 0.74, cy: idle.frame.cy + 6 }; }
       const img = new ImageData(new Uint8ClampedArray(r.data), r.width, r.height);
       const tmp = tick.c || (tick.c = document.createElement('canvas')); tmp.width = r.width; tmp.height = r.height; tmp.getContext('2d').putImageData(img, 0, 0);
       g.drawImage(tmp, 0, 0);

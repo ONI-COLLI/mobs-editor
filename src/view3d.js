@@ -10,6 +10,7 @@ import { setKey } from './anim.js';
 import { strokeBegin, strokeMove, strokeEnd, setHover } from './session.js';
 import { ParticleFX } from './particles.js';
 import { referenceLayer } from './reference.js';
+import { dialogueStage } from './dialoguestage.js';
 
 const DEG = 180 / Math.PI;
 
@@ -67,6 +68,8 @@ export function createView3D() {
   holder.append(navCanvas, col, status3d);
   referenceLayer(holder, col, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
   bar.remove();                                                    // старая полоса кнопок больше не нужна
+  // разговор с NPC на этой же сцене: модель редактора прячется, говорящие встают на её место
+  const stage = dialogueStage({ scene, orbit, holder, redraw: () => redraw(), editor: [view.group, outline, tcHelper, fx.group] });
   // оси: вид «с этой стороны» (камера на положительной/отрицательной полуоси)
   const AXES = [
     { v: new THREE.Vector3(1, 0, 0), c: '#e5484d', l: 'X', view: [Math.PI / 2, Math.PI / 2] }, { v: new THREE.Vector3(-1, 0, 0), c: '#e5484d', view: [-Math.PI / 2, Math.PI / 2] },
@@ -208,6 +211,7 @@ export function createView3D() {
   /* ----- указатель ----- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pick(ev) {
+    if (stage.active()) return null;
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -225,6 +229,7 @@ export function createView3D() {
   /* ----- растягивание граней по пикселю (инструмент «Размер»): тянем грань выделенного куба вдоль её нормали ----- */
   const FACE_AXIS = { east: [0, 1], west: [0, -1], up: [1, 1], down: [1, -1], south: [2, 1], north: [2, -1] };
   function pickFace(ev) {
+    if (stage.active()) return null;
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -343,7 +348,7 @@ export function createView3D() {
     if (d.mode === 'stretch') { stretchEnd(); drag = null; return; }
     drag = null;
     if (d.mode === 'paint') strokeEnd();
-    else if (d.mode === 'click' && d.moved < 4 && app.tab === 'mob') {
+    else if (d.mode === 'click' && d.moved < 4 && app.tab === 'mob' && !stage.active()) {
       app.doc.selected = d.hit ? d.hit.cube.id : null; bus.emit('select');
     }
   };
@@ -373,8 +378,8 @@ export function createView3D() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const doc = app.doc;
-    fx.update(doc.name, animOn() ? doc.anim : null, app.anim.time, dt);
-    if (fx.alive) dirty = true;
+    if (stage.update(dt)) dirty = true;
+    else { fx.update(doc.name, animOn() ? doc.anim : null, app.anim.time, dt); if (fx.alive) dirty = true; }
     if (!dirty || !canvas.clientWidth) return;
     dirty = false; orbit.apply(); camera.updateMatrixWorld();
     renderer.render(scene, camera); drawNav();

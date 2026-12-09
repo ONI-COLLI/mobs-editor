@@ -16,8 +16,8 @@ const NAME = /^[A-Za-z0-9_.-]+$/;
 export const COND_EXAMPLES = ['flag:met', '!flag:met', 'counter:visits>=3', 'item:ECHO_SHARD>=2', 'perm:moggers.vip'];
 export const ACTION_EXAMPLES = ['flag:met', 'unflag:met', 'counter:visits+1', 'counter:visits=0', 'give:ECHO_SHARD*2', 'take:ECHO_SHARD', 'sound:minecraft:block.note_block.bell/1.2', 'pose:wave', 'emotion:happy', 'command:say {player}', 'end'];
 
-const pickText = (t) => (t && typeof t === 'object' ? t.ru ?? t['*'] ?? t.en ?? Object.values(t)[0] ?? '' : t ?? '');
-const list = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(String);
+export const pickText = (t) => (t && typeof t === 'object' ? t.ru ?? t['*'] ?? t.en ?? Object.values(t)[0] ?? '' : t ?? '');
+export const list = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(String);
 const splitList = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
 /** Ошибки диалога — те же проверки, что у плагина при загрузке, плюс ссылки на узлы. */
@@ -37,6 +37,22 @@ export function dialogueProblems(id, d) {
     });
   }
   return out;
+}
+/** Условие узла или ответа при состоянии игрока { flags: Set, counters: {} }. item, perm и чужие условия — выполнены. */
+export function condOk(state, c) {
+  const raw = String(c).trim(), neg = raw.startsWith('!'), [kind, arg] = split(raw);
+  let r = true;
+  if (kind === 'flag') r = state.flags.has(arg);
+  else if (kind === 'counter') { const m = arg.match(COUNTER_TEST); if (!m) return false; const v = state.counters[m[1]] || 0, n = +m[3]; r = { '>=': v >= n, '<=': v <= n, '>': v > n, '<': v < n, '!=': v !== n, '=': v === n }[m[2]]; }
+  return neg !== r;
+}
+/** Применяет действие к состоянию (flag, unflag, counter); возвращает [вид, аргумент] — остальное решает вызывающий. */
+export function doAction(state, a) {
+  const [kind, arg] = split(String(a).trim());
+  if (kind === 'flag') state.flags.add(arg);
+  else if (kind === 'unflag') state.flags.delete(arg);
+  else if (kind === 'counter') { const m = arg.match(COUNTER_SET); if (m) { const v = state.counters[m[1]] || 0, n = +m[3]; state.counters[m[1]] = m[2] === '+' ? v + n : m[2] === '-' ? v - n : n; } }
+  return [kind, arg];
 }
 function split(s) { const c = s.replace(/^!/, '').trim(), i = c.indexOf(':'); return [i < 0 ? c : c.slice(0, i).toLowerCase(), i < 0 ? '' : c.slice(i + 1).trim()]; }
 function condError(raw) {

@@ -353,3 +353,21 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .npc-shake { display: inline-block; animation: npc-shake .15s infinite alternate; }
 @keyframes npc-shake { from { transform: translate(-0.5px, 0.5px); } to { transform: translate(0.5px, -0.5px); } }
 @media (max-width: 760px) { .npc-player-top { flex-direction: column; align-items: center; } }
+
+/* Разговор с NPC в 3D-виде */
+.ds-box { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(620px, calc(100% - 16px)); max-height: 55%; overflow: auto; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px; border-radius: 8px; background: rgba(12, 14, 18, .86); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 6px 24px rgba(0, 0, 0, .5); backdrop-filter: blur(3px); }
+.ds-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); }
+.ds-head .btn { padding: 2px 5px; }
+.ds-title { font-family: monospace; }
+.ds-name { font-size: 13px; }
+.ds-text { font-size: 14px; line-height: 1.4; min-height: 2.8em; white-space: pre-wrap; }
+.ds-caret { opacity: .6; animation: ds-blink .8s steps(1) infinite; }
+@keyframes ds-blink { 50% { opacity: 0; } }
+.ds-choices { display: flex; flex-direction: column; gap: 4px; }
+.ds-choices:empty { display: none; }
+.ds-choice { justify-content: flex-start; text-align: left; gap: 8px; }
+.ds-choice.on { border-color: var(--accent, #4aa3ff); }
+.ds-key { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, .1); font-size: 11px; text-align: center; }
+.ds-nav { display: flex; align-items: center; gap: 8px; }
+.ds-state { flex: 1; font-size: 11px; color: var(--dim); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-dialogue .tag { white-space: nowrap; }

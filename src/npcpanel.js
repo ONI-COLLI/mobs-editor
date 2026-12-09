@@ -4,7 +4,7 @@
 // Экспорт — архив с раскладкой папки плагина: MoggersNpc/bundles/<набор>.json + MoggersNpc/models/<модель>.bbmodel.
 // Плагин сам следит за этими папками: распакуйте архив в plugins/ — NPC появятся без рестарта,
 // новые модели он скопирует в BetterModel и перезагрузит его.
-import { app, store } from './state.js';
+import { app, store, bus } from './state.js';
 import { h, toast, download, pickFile, readText, loadImage } from './util.js';
 import { icon } from './icons.js';
 import { libTree, libFile } from './libapi.js';
@@ -215,7 +215,7 @@ export function npcPanel() {
   let sel = store.get(KEY + '.sel', null), lib = [];
   const nodeMode = new Set();   // диалоги, открытые в редакторе узлов (цепочка → ветки)
   const save = () => { store.set(KEY, B); store.set(KEY + '.sel', sel); };
-  const changed = (full = false) => { save(); if (full) render(); else { renderList(); renderWarn(); } };
+  const changed = (full = false) => { save(); bus.emit('npc:changed'); if (full) render(); else { renderList(); renderWarn(); } };
 
   const listEl = h('div', { class: 'npc-list' }), formEl = h('div', { class: 'npc-form' }), warnEl = h('div', { class: 'npc-warn' });
   const nameInp = h('input', { type: 'text', title: 'Имя файла набора: bundles/<имя>.json. Только a-z, 0-9 и _', onchange: () => { B.name = safeName(nameInp.value); nameInp.value = B.name; save(); } });
@@ -500,6 +500,13 @@ export function npcPanel() {
     if (!src) { const t = TEMPLATES.find((x) => x.id === cid); if (t && lib.some((f) => f.path === t.file)) src = t.file; }
     return { name: pick(c.name) || cid, color: c.color || '#ffffff', model: src && !(typeof src === 'object' && !src.skin) ? prepare(src) : null };
   }
+
+  // дерево «Проекты» и 3D-сцена разговора берут диалоги и говорящих отсюда
+  app.dialogues = {
+    list: () => [...Object.keys(B.dialogues).map((id) => ({ id, d: B.dialogues[id], plugin: PLUGIN_DIALOGUES.includes(id) })),
+      ...PLUGIN_DIALOGUES.filter((id) => !(id in B.dialogues)).map((id) => ({ id, d: PLUGIN_BUNDLE.dialogues[id], plugin: true, builtIn: true }))],
+    who,
+  };
 
   function dialogueForm(id) {
     const d = B.dialogues[id], lines = nodeMode.has(id) ? null : chain(d);

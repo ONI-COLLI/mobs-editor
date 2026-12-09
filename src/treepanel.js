@@ -65,6 +65,15 @@ export function projectTreePanel(host) {
     return true;
   }
   const stopAll = () => { playToken++; playingAll = null; };
+  let talking = null;
+  /** Разговор открывается в 3D-виде вкладки «Моб» (там же, где анимации). */
+  async function talk(dialogueId) {
+    stopAll();
+    if (talking !== dialogueId && app.tab !== 'mob') await host.setTab('mob');
+    bus.emit('dialogue:play', dialogueId);
+  }
+  bus.on('dialogue:state', (d) => { talking = d; render(); });
+  bus.on('npc:changed', () => render());
   function setAnim(name, play = true) {
     const doc = app.docs.mob, a = name ? doc.animations.find((x) => x.name === name) : null;
     doc.animId = a ? a.id : doc.animId; app.anim.time = 0; app.anim.on = !!a; app.anim.playing = !!a && play;
@@ -121,7 +130,20 @@ export function projectTreePanel(host) {
       }
       if (!f.anims.length) row(depth + 1, 'pt-empty', [h('span', { class: 'hint' }, 'анимаций пока нет')]);
     };
-    if (!data) return;
+    // диалоги NPC: ▶ — разговор прямо в 3D-виде, все говорящие со своими моделями и анимациями
+    const dl = app.dialogues ? app.dialogues.list() : [];
+    if (dl.length) {
+      const key = '#dialogues', isClosed = closed.has(key);
+      row(0, 'pt-folder', [h('span', { class: 'ic chev' + (isClosed ? ' closed' : '') }, icon('chevron', 12)), icon('npc', 14), h('b', null, 'Диалоги NPC'), h('span', { class: 'tag' }, String(dl.length))],
+        () => { isClosed ? closed.delete(key) : closed.add(key); persist(); render(); });
+      if (!isClosed) for (const x of dl) {
+        const on = talking === x.id, n = Object.keys(x.d.nodes || {}).length;
+        row(1, 'pt-file pt-dialogue' + (on ? ' cur' : ''), [h('span', { class: 'pt-thumb' }, icon('npc', 16)), h('b', null, x.id), h('span', { class: 'tag' }, `${n} реплик${x.builtIn ? ' · плагин' : ''}`),
+          h('button', { class: 'pt-act' + (on ? ' on' : ''), title: on ? 'Закончить разговор' : 'Поговорить: NPC в 3D-виде, листать реплики стрелками', onclick: (ev) => { ev.stopPropagation(); talk(x.id); } }, icon(on ? 'stop' : 'play', 11), on ? 'стоп' : 'плей')],
+          () => talk(x.id), 'Разговор в 3D-виде');
+      }
+    }
+    if (!data) { list.replaceChildren(...rows); return; }
     data.folders.forEach((n) => folder(n, 0)); data.files.forEach((f) => file(f, 0));
     list.replaceChildren(...rows);
     note.textContent = rows.length ? 'Клик по модели раскрывает её: внутри сама модель и анимации. Клик по анимации открывает моба и проигрывает её в 3D-виде и в предпросмотре.' : (isStatic() ? 'В опубликованной библиотеке пока ничего нет.' : 'Библиотека пуста. Сохраните работу на вкладке «Библиотека» внизу.');

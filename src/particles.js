@@ -407,6 +407,31 @@ EFFECTS.abyss_lich = {
   },
 };
 
+/* ----- Душа Бездны (abyss_soul): моб, которого призывает лич (soul_summon). Частицы придуманы под анимации ----- */
+EFFECTS.abyss_soul = {
+  idle(k, fx) { if (k % 4 === 0) fx.emit('soul_fire_flame', [0, 0.25, 0.05], 1, 0.05, 0.05, 0.05, 0.01); if (k % 10 === 0) fx.emit('sculk_soul', [0, 1.2, 0], 1, 0.2, 0.2, 0.2, 0.005); },
+  walk(k, fx) { if (k % 2 === 0) fx.emit('soul_fire_flame', [0, 0.35, 0.25], 2, 0.06, 0.06, 0.06, 0.01); },
+  spawn(k, fx) {
+    if (k === 0) { fx.emit('sculk_charge_pop', [0, 0.1, 0], 2, 0.2, 0, 0.2, 0); for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; fx.emit('soul_fire_flame', [Math.cos(a) * 0.4, 0.05, Math.sin(a) * 0.4], 0, 0, 1, 0, 0.08); } }
+    if (k < 8) fx.emit('block', [0, 0.1, 0], 2, 0.2, 0.05, 0.2, 0.05, { color: Math.random() < 0.5 ? '#0f4d55' : '#1a1a20' });
+    if (k === 9) fx.emit('soul', [0, 1, 0], 6, 0.2, 0.2, 0.2, 0.03);
+  },
+  attack(k, fx) {
+    if (k < 5) fx.emit('enchant', [0, 1.2, 0], 3, 0.2, 0.2, 0.2, 0.3);
+    if (k >= 5 && k <= 7) trail(fx, 'soul_fire_flame', [0, 1, 0.2], [0, 0.9, -0.8], 4);
+    if (k === 7) impact(fx, [0, 1, -1]);
+  },
+  wail(k, fx) {
+    if (k >= 8 && k <= 20 && k % 3 === 0) fx.emit('sonic_boom', [0, 1.2, -0.3], 1, 0, 0, 0, 0);
+    if (k >= 8 && k <= 20) fx.emit('white_ash', [0, 1.2, 0], 5, 0.4, 0.3, 0.4, 0.04);
+  },
+  death(k, fx) {
+    if (k < 6) fx.emit('crit', [0, 1, 0], 3, 0.2, 0.3, 0.2, 0.1);
+    if (k >= 6 && k < 20 && k % 2 === 0) fx.emit('soul', [0, 1 + k * 0.05, 0], 2, 0.2, 0.2, 0.2, 0.03);
+    if (k === 20) { fx.emit('sculk_charge_pop', [0, 2, 0], 1, 0, 0, 0, 0); fx.emit('soul_fire_flame', [0, 2, 0], 10, 0.2, 0.2, 0.2, 0.05); }
+  },
+};
+
 /**
  * Эмоции NPC (плагин MoggersNpc, NpcEmotions.java): эмоция реплики запускает жест с этим именем и частицы над головой,
  * пока NPC говорит, они повторяются каждые every тиков (0 — один раз). [частица, count, разброс, speed, every]

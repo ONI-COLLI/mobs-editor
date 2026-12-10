@@ -5,6 +5,7 @@
 // Каждая душа — своя кость (soul_r, soul_l) от root, пивот в центре головы: агент анимаций может их качать и кружить.
 // Запуск поверх готового лича: node tools/agent.mjs "library/Мобы/Лич.mob.json" --role textures --run styles/examples/abyss_lich_souls.mjs
 // Повторный запуск перерисовывает кубы душ, кости (и ключи анимаций на них) не трогает.
+// Повторный запуск только для новых душ: ONLY=soul_x7,... в process.env — остальные не трогаются
 const Y0 = 2;   // лич висит на 2 единицы над знаком
 const CORE = { W: '#c8fbff', c: '#71eef4', e: '#41b8e0', B: '#0c2430' };
 // ядро головы спереди 4×4: светлая макушка, два тёмных глаза, рот-провал
@@ -37,7 +38,9 @@ export default (editor) => editor.batch(() => {
   };
 
   // cx, cy, cz — центр низа ядра головы; lean — куда тянется хвост по X
+  const only = (globalThis.process?.env?.ONLY || '').split(',').filter(Boolean);
   const soul = (name, [cx, cy, cz], lean, seed) => {
+    if (only.length && !only.includes(name)) return;
     cy += Y0;
     if (!has(name)) editor.addBone({ name, parent: 'root', origin: [cx, cy + 2, cz] });
     const parts = [
@@ -68,5 +71,12 @@ export default (editor) => editor.batch(() => {
   soul('soul_x4', [12, -12, 0], 1, 131);
   soul('soul_x5', [-12, -12, 0], -1, 137);
   soul('soul_x6', [0, -12, 8], 1, 139);
+  // ещё шесть — для вихря soul_vortex (кольцо растёт с 3 до 15 душ); в остальных анимациях спрятаны
+  soul('soul_x7', [5, -12, -10], 1, 149);
+  soul('soul_x8', [-5, -12, -10], -1, 151);
+  soul('soul_x9', [10, -12, 8], 1, 157);
+  soul('soul_x10', [-10, -12, 8], -1, 163);
+  soul('soul_x11', [3, -12, 12], 1, 167);
+  soul('soul_x12', [-3, -12, -14], -1, 173);
   return editor.info().warnings;
 });

@@ -153,6 +153,17 @@ const arcAt = (fx, phi, R, y, sweep) => { const p = [R * Math.cos(phi), y, R * M
 const impact = (fx, at) => { fx.emit('crit', at, 14, 0.15, 0.15, 0.1, 0.35); fx.emit('enchanted_hit', at, 8, 0.1, 0.1, 0.1, 0.2); fx.emit('sculk_charge_pop', at, 0); };
 /** знак под ногами тлеет: язычки душевного пламени по кругу */
 const sigilGlow = (fx, k, every = 5, n = 2) => { if (k % every) return; for (let i = 0; i < n; i++) { const a = Math.random() * 2 * Math.PI, r = 0.45 + Math.random() * 0.3; fx.emit('soul_fire_flame', [Math.cos(a) * r, 0.05, Math.sin(a) * r], 0, 0, 1, 0, 0.02); } };
+// вихрь душ: копия VORTEX из abyss_lich_anims.mjs (кольцо 3 → 15 душ, радиус в пикселях модели)
+const VORTEX_FX = (() => {
+  const burst = 4.5, N = 15, PI = Math.PI, TAU = 2 * PI;
+  const arrive = (i) => (i < 3 ? 0 : 0.6 + 0.3 * (i - 3));
+  const count = (t) => { let n = 3; for (let k = 3; k < N; k++) n += smT(segT(t, arrive(k), arrive(k) + 0.3)); return n; };
+  const radius = (t) => 20 + 44 * smT(segT(t, 0.3, 4.2)) - 5 * Math.sin(PI * segT(t, 4.2, burst));
+  const spin = (t) => -TAU * (Math.min(t, burst) / 1.8 + 0.8 * eInT(segT(t, 0, burst)));
+  const angle = (t, i) => spin(Math.min(t, burst)) + (i * TAU) / Math.max(count(Math.min(t, burst)), i + 1);
+  const at = (t, i) => { const tt = Math.min(t, burst), a = angle(tt, i), R = radius(tt); return [R * Math.cos(a), 16 + 2 * Math.sin(2 * a + 3 * tt), R * Math.sin(a)]; };
+  return { burst, N, arrive, count, radius, angle, at };
+})();
 // поток душ: те же 18 выстрелов, что в анимации soul_stream (тот же генератор с тем же сидом)
 const STREAM_SHOTS = (() => {
   let seed = 0x50f1; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -308,15 +319,22 @@ EFFECTS.abyss_lich = {
       if (n === hits.length - 1 && t > h - 0.3 && t < h) fx.emit('enchant', U(0, 30, -31), 4, 0.2, 0.2, 0.2, 0.3);
     });
   },
-  // шесть душ кружат кольцом по спирали — пламя по кольцу, вихрь искр; кольцо рвётся — души разлетаются
+  // вихрь: кольцо душ растёт с 3 до 15 и с ~1.3 до ~4 блоков (те же формулы, что VORTEX в анимации) — пламя за каждой
+  // душой, вспышка, когда из знака встаёт новая; на разлёте — звуковое кольцо и души во все стороны
   soul_vortex(k, fx) {
-    const t = k * TICK, env = smT(segT(t, 0, 0.4));
-    if (k <= 46 && k % 2 === 0) for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 12 + (i * Math.PI) / 3 - 3 * 2 * Math.PI * eInT(segT(t, 0.2, 2.3)), R = (13 * env) / 16, y = (14 + 10 * Math.sin(Math.PI * segT(t, 0.2, 2.3))) / 16;
-      fx.emit('soul_fire_flame', [R * Math.cos(a), y, R * Math.sin(a)], 1, 0.04, 0.04, 0.04, 0.005);
+    const t = k * TICK, V = VORTEX_FX, n = V.count(t);
+    if (t <= V.burst) for (let i = 0; i < 15; i++) {
+      if (t < V.arrive(i)) continue;
+      const p = U(...V.at(t, i)); fx.emit('soul_fire_flame', p, 1, 0.04, 0.04, 0.04, 0.005);
+      if (Math.abs(t - V.arrive(i)) < 1e-6 && i >= 3) { fx.emit('sculk_charge_pop', [0, 0.1, 0], 0); fx.emit('soul', [0, 0.3, 0], 4, 0.2, 0.1, 0.2, 0.03); }
     }
-    if (k > 8 && k <= 46 && k % 3 === 0) fx.emit('white_ash', [0, 1.2, 0], 10, 0.6, 0.5, 0.6, 0.03);
-    if (k === 46) { fx.emit('sonic_boom', [0, 1.2, 0], 1, 0, 0, 0, 0); for (let i = 0; i < 18; i++) { const a = (i * Math.PI) / 9; fx.emit('sculk_soul', [0, 1.4, 0], 0, Math.cos(a), 0.1, Math.sin(a), 0.6); fx.emit('gust', [Math.cos(a) * 1.2, 1.4, Math.sin(a) * 1.2], 0, 0, 0, 0, 0); } }
+    if (t <= V.burst && k % 4 === 0) { const R = V.radius(t) / 16; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 + t; fx.emit('dust', [Math.cos(a) * R, 0.1, Math.sin(a) * R], 1, 0, 0, 0, 0, { color: TEAL, scale: 1 + n / 15 }); } }
+    if (k > 8 && t <= V.burst && k % 3 === 0) fx.emit('white_ash', [0, 1.2, 0], 6 + n, 0.6, 0.5, 0.6, 0.03);
+    if (k === Math.round(V.burst * 20)) {
+      fx.emit('sonic_boom', [0, 1.2, 0], 1, 0, 0, 0, 0); fx.emit('explosion', [0, 0.8, 0], 2, 0.4, 0.2, 0.4, 0);
+      for (let i = 0; i < 15; i++) { const a = V.angle(V.burst, i), p = U(...V.at(V.burst, i)); fx.emit('soul', p, 4, 0.1, 0.1, 0.1, 0.03); fx.emit('soul_fire_flame', p, 0, Math.cos(a), 0.3, Math.sin(a), 0.6); fx.emit('gust', p, 0, 0, 0, 0, 0); }
+    }
+    if (k > Math.round(V.burst * 20) && k < Math.round(V.burst * 20) + 8) for (let i = 0; i < 15; i++) { const a = V.angle(V.burst, i), q = (k - V.burst * 20) / 10, R = V.radius(V.burst) + 70 * q; fx.emit('soul_fire_flame', U(R * Math.cos(a), 16 + 24 * q, R * Math.sin(a)), 1, 0.05, 0.05, 0.05, 0.01); }
   },
   // души сливаются над головой (спираль, руны) → обрушиваются перед личем → ударная волна
   soul_crash(k, fx) {

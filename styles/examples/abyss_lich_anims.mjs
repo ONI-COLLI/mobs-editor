@@ -21,7 +21,7 @@
 // Души: по умолчанию три (soul_r, soul_l, soul_b); запасные soul_x1..x3 спрятаны под знаком (сжаты до нуля) и выходят
 // только в атаках. Пивот — центр головы души; движение — формулы времени. Атаки душами:
 //   soul_barrage — хватка: две нижние души вырастают и с двух сторон держат игрока, третья бьёт его — три удара и добивающий
-//   soul_vortex  — вихрь: из знака выходят ещё три, шесть душ кружат кольцом всё быстрее по спирали и разлетаются
+//   soul_vortex  — вихрь: кольцо душ вокруг лича — с 3 до 15 (из знака по одной), радиус растёт до ~4 блоков, в конце души разлетаются
 //   soul_crash   — удар: свои и три новые из знака сливаются над головой, кружась, и обрушиваются перед личем, как желе
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
 //   soul_wail    — вопль: встают перед лицом, сжимаются (вдох), раздуваются и дрожат в крике, лич запрокидывает голову
@@ -72,6 +72,13 @@ const SOULS = [
   { name: 'soul_x4', P: [12, -8, 0], s: 1, i: 6, extra: true, reserve: true },
   { name: 'soul_x5', P: [-12, -8, 0], s: -1, i: 7, extra: true, reserve: true },
   { name: 'soul_x6', P: [0, -8, 8], s: 1, i: 8, extra: true, reserve: true },
+  // ещё шесть — только для вихря soul_vortex (кольцо растёт до 15 душ); vortex: true — не участвуют в залпе и потоке
+  { name: 'soul_x7', P: [5, -8, -10], s: 1, i: 9, extra: true, reserve: true, vortex: true },
+  { name: 'soul_x8', P: [-5, -8, -10], s: -1, i: 10, extra: true, reserve: true, vortex: true },
+  { name: 'soul_x9', P: [10, -8, 8], s: 1, i: 11, extra: true, reserve: true, vortex: true },
+  { name: 'soul_x10', P: [-10, -8, 8], s: -1, i: 12, extra: true, reserve: true, vortex: true },
+  { name: 'soul_x11', P: [3, -8, 12], s: 1, i: 13, extra: true, reserve: true, vortex: true },
+  { name: 'soul_x12', P: [-3, -8, -14], s: -1, i: 14, extra: true, reserve: true, vortex: true },
 ];
 const HIDE = [0, 0, 0, 0, 0, 0, 0.01];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -102,6 +109,18 @@ const boneRot = (len, f) => ({ rotation: swordKeys(len, (t) => [0, 0, 0, ...f(t)
 const hover = (len) => swordKeys(len, (t) => [0, 1.2 * Math.sin((TAU * t) / len), 0, 3 * Math.sin((TAU * t) / len), 0, 0]);
 // запасная душа вылетает из знака: от покоя (под землёй) вверх к точке to, с «чпоком» размера; p — 0…1
 const riseFromSigil = (o, to, p) => { const e = eOut(p); return [...lerp3([0, 0, 0], to, e), 0, 0, 0, p <= 0 ? 0.01 : mix(0.01, 1, Math.min(1, e * 1.4))]; };
+
+/* вихрь душ: 3 → 15 душ по кругу, радиус растёт (пиксели модели, центр — ось лича), burst — разлёт */
+const VORTEX = (() => {
+  const len = 5.5, burst = 4.5, N = 15;
+  const arrive = (i) => (i < 3 ? 0 : 0.6 + 0.3 * (i - 3));                    // свои — сразу, запасные — по одной каждые 0.3 с
+  const count = (t) => 3 + Array.from({ length: N - 3 }, (_, k) => sm(seg(t, arrive(k + 3), arrive(k + 3) + 0.3))).reduce((a, b) => a + b, 0);
+  const radius = (t) => 20 + 44 * sm(seg(t, 0.3, 4.2)) - 5 * Math.sin(PI * seg(t, 4.2, burst));   // 1.25 → 4 блока, перед разлётом сжимается
+  const spin = (t) => -TAU * (Math.min(t, burst) / 1.8 + 0.8 * eIn(seg(t, 0, burst)));          // крутится всё быстрее
+  const angle = (t, i) => spin(Math.min(t, burst)) + (i * TAU) / Math.max(count(Math.min(t, burst)), i + 1);
+  const at = (t, i) => { const tt = Math.min(t, burst), a = angle(tt, i), R = radius(tt); return [R * Math.cos(a), 16 + 2 * Math.sin(2 * a + 3 * tt), R * Math.sin(a)]; };
+  return { len, burst, N, arrive, count, radius, angle, at };
+})();
 
 /* хватка: где стоит игрок (мир, ~3 блока впереди, на уровне груди) и когда бьёт третья душа */
 const BAR = { tgt: [0, 16, -44], hits: [0.95, 1.3, 1.65, 2.1], len: 2.8 };
@@ -208,20 +227,25 @@ const SOUL = {
     v = lerp3(v, [0, 0, 0], back);
     return [...v, rx * (1 - back), (ry + 360 * back) * 1, 0, sc * (1 - back) + back];
   }),
-  // вихрь: из знака выходят ещё три души, все шесть встают в кольцо и кружат всё быстрее по поднимающейся спирали,
-  // сжимая круг → срываются и разлетаются в стороны → свои возвращаются, новые улетают и тают
-  soul_vortex: soulKeys(3, (t, o) => {
-    const k = [0, 2, 4, 1, 3, 5][o.i] ?? 0, n = 6, ex = o.extra;   // свои три через 120°, запасные — между ними: шаг ровно 60°
-    const env = ex ? eOut(seg(t, 0.05 * o.i, 0.4 + 0.05 * o.i)) : sm(seg(t, 0, 0.4));
-    if (ex && t < 0.05 * o.i) return HIDE;
-    const a = mix(a0(o.P), ringAngle(o, k, n), env) - 3 * TAU * eIn(seg(t, 0.2, 2.3)), rel = eOut(seg(t, 2.3, 2.6)), back = ex ? 0 : sm(seg(t, 2.6, 3));
-    const R = mix(mix(ex ? 1 : r0(o.P), 13, env), 30, rel), y = mix(o.P[1], 14 + 3 * (k % 2 ? 1 : -1), env) - o.P[1];   // зубцы через одну по кольцу
-    const dy = y + 10 * Math.sin(PI * seg(t, 0.2, 2.3)) + 4 * rel;
-    const ry = -deg(a) * env;
-    const sc = ex ? (t < 2.4 ? mix(0.01, 1, Math.min(1, env * 1.4)) : mix(1.2, 0.01, seg(t, 2.4, 2.85))) : 1 + 0.2 * rel * (1 - back);
-    return [...lerp3([R * Math.cos(a) - o.P[0], dy, R * Math.sin(a) - o.P[2]], [0, 0, 0], back),
-      -30 * env * (1 - back), mix(ry, Math.round(ry / 360) * 360, back), 0, sc];
-  }),
+  // вихрь: кольцо душ вокруг лича — сначала свои три, потом из знака каждые 0.3 с встаёт ещё одна, до 15; кольцо
+  // крутится всё быстрее и растёт с ~1.3 до ~4 блоков, души всегда поровну по кругу и смотрят наружу → кольцо
+  // сжимается на миг и души разлетаются во все стороны и тают; свои три потом снова проявляются на местах
+  soul_vortex: soulKeys(VORTEX.len, (t, o) => {
+    const ta = VORTEX.arrive(o.i);
+    if (o.extra && t < ta) return HIDE;
+    const W = VORTEX.at(t, o.i), a = VORTEX.angle(t, o.i), out = [Math.cos(a), 0, Math.sin(a)];
+    const yaw = -deg(a) - 90, B0 = VORTEX.burst;
+    let v = sub(W, o.P), sc = 1, rx = 0;
+    if (o.extra) { const p = eOut(seg(t, ta, ta + 0.35)); v = lerp3([0, 0, 0], v, p); sc = mix(0.01, 1, Math.min(1, p * 1.4)); }
+    else { const p = sm(seg(t, 0, 0.5)); v = lerp3([0, 0, 0], v, p); }
+    if (t > B0) {                                                              // разлёт: наружу и вверх, тают
+      const q = eOut(seg(t, B0, B0 + 0.5));
+      v = add3(v, [out[0] * 70 * q, 24 * q, out[2] * 70 * q]); rx = -40 * q;
+      sc *= t < B0 + 0.25 ? 1 + 0.3 * q : mix(1.3, 0.01, seg(t, B0 + 0.25, B0 + 0.6));
+      if (!o.extra && t > B0 + 0.6) { const r = seg(t, B0 + 0.6, VORTEX.len); return [0, 0, 0, 0, 0, 0, r <= 0 ? 0.01 : mix(0.01, 1, eOut(r))]; }   // свои — снова на местах
+    }
+    return [...v, rx, yaw, 0, sc];
+  }, { reserve: true }),
   // удар: свои взлетают над головой, из знака поднимаются ещё три → все сливаются, кружась и набухая →
   // обрушиваются перед личем → расплющиваются и колышутся → свои назад, новые уходят в землю
   soul_crash: soulKeys(2.4, (t, o) => {
@@ -560,6 +584,7 @@ const RANGED = {
      к цели и дрожат; меч лича встаёт в центр веера; лич указывает рукой — души летят по одному, через сторону,
      далеко вперёд (~7 блоков) и тают. Свои три души остаются рядом и покачиваются */
   soul_volley: soulKeys(3, (t, o) => {
+    if (o.vortex) return null;
     if (!o.extra) return [0, 1.2 * Math.sin((TAU * t) / 1.5 + o.i) * seg(t, 0, 0.4) * (1 - seg(t, 2.6, 3)), 0, 0, 0, 0];
     const k = o.i - 3, a = ((-75 + 30 * k) * PI) / 180, S = [16 * Math.sin(a), 34 + 10 * Math.cos(a), 5];
     const T = [S[0] * 0.4, 14, -110], dir = norm3(sub(T, S)), yaw = deg(Math.atan2(-dir[0], -dir[2]));
@@ -578,6 +603,7 @@ const RANGED = {
      случайное отклонение от центра до STREAM.spread° (конус, сид постоянный — анимация одна и та же при каждом запуске).
      Душа проявляется с вращением, летит ~7.5 блока вперёд и тает. Свои три кружат у ладоней. */
   soul_stream: soulKeys(STREAM.len, (t, o) => {
+    if (o.vortex) return null;
     const S = STREAM.from;
     if (!o.extra) {
       const p = sm(seg(t, 0.3, 0.8)) * (1 - sm(seg(t, STREAM.len - 0.6, STREAM.len))), th = (o.i * TAU) / 3 + TAU * 1.6 * seg(t, 0.3, STREAM.len);
@@ -863,17 +889,17 @@ export default (editor) => editor.batch(() => {
     ...SOUL.soul_barrage,
   } });
 
-  /* ----- soul_vortex: вихрь душ 3 с — руки в стороны, лич поднимается, знак крутится ----- */
-  addAnim({ name: 'soul_vortex', length: 3, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(0.4, [0, 3, 0], 'smooth'), K(2.3, [0, 5, 0], 'smooth'), K(2.45, [0, 2, 0]), K(3, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.4, [5, 0, 0], 'smooth'), K(1.2, [5, -20, 0], 'smooth'), K(2.0, [5, 20, 0], 'smooth'), K(2.3, [8, 0, 0], 'smooth'), K(2.45, [-10, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [15, 0, 0], 'smooth'), K(2.3, [20, 0, 0]), K(2.45, [-10, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [-10, 0, 75], 'smooth'), K(2.3, [-5, 0, 70], 'smooth'), K(2.45, [-20, 0, 100]), K(3, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [-10, 0, -75], 'smooth'), K(2.3, [-5, 0, -70], 'smooth'), K(2.45, [-20, 0, -100]), K(3, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(0.4, [-15, 0, 0], 'smooth'), K(1.2, [-18, 0, 4], 'smooth'), K(2.0, [-18, 0, -4], 'smooth'), K(2.45, [-30, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(1.2, [-4, 0, 8], 'smooth'), K(2.0, [-4, 0, -8], 'smooth'), K(2.45, [-10, 0, 0]), K(3, [0, 0, 0], 'smooth')] },
-    sigil: { rotation: [K(0, [0, 0, 0]), K(2.6, [0, -360, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(0.4, [1.3, 1, 1.3], 'smooth'), K(2.3, [1.3, 1, 1.3]), K(2.45, [1.5, 1, 1.5]), K(3, [1, 1, 1], 'smooth')] },
-    sword: hover(3),
+  /* ----- soul_vortex: вихрь душ 5.5 с — руки в стороны, лич поднимается и медленно поворачивается, знак крутится ----- */
+  addAnim({ name: 'soul_vortex', length: VORTEX.len, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.5, [0, 3, 0], 'smooth'), K(4.2, [0, 6, 0], 'smooth'), K(4.5, [0, 3, 0], 'smooth'), K(4.6, [0, 7, 0]), K(5.5, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.5, [5, 0, 0], 'smooth'), K(1.6, [5, -20, 0], 'smooth'), K(2.7, [5, 20, 0], 'smooth'), K(3.8, [5, -15, 0], 'smooth'), K(4.4, [14, 0, 0], 'smooth'), K(4.6, [-14, 0, 0]), K(5.5, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.5, [15, 0, 0], 'smooth'), K(4.4, [22, 0, 0]), K(4.6, [-14, 0, 0]), K(5.5, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [-10, 0, 75], 'smooth'), K(4.2, [-5, 0, 70], 'smooth'), K(4.45, [40, 0, 30], 'smooth'), K(4.6, [-20, 0, 105]), K(5.5, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [-10, 0, -75], 'smooth'), K(4.2, [-5, 0, -70], 'smooth'), K(4.45, [40, 0, -30], 'smooth'), K(4.6, [-20, 0, -105]), K(5.5, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(0.5, [-15, 0, 0], 'smooth'), K(1.6, [-18, 0, 4], 'smooth'), K(2.7, [-18, 0, -4], 'smooth'), K(4.4, [-12, 0, 0], 'smooth'), K(4.6, [-34, 0, 0]), K(5.5, [0, 0, 0], 'smooth')] },
+    plume: { rotation: [K(0, [0, 0, 0]), K(1.6, [-4, 0, 8], 'smooth'), K(2.7, [-4, 0, -8], 'smooth'), K(4.6, [-12, 0, 0]), K(5.5, [0, 0, 0], 'smooth')] },
+    sigil: { rotation: [K(0, [0, 0, 0]), K(4.5, [0, -720, 0], 'smooth'), K(5.5, [0, -760, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(0.5, [1.3, 1, 1.3], 'smooth'), K(4.2, [2.2, 1, 2.2], 'smooth'), K(4.5, [1.8, 1, 1.8]), K(4.6, [2.6, 1, 2.6]), K(5.5, [1, 1, 1], 'smooth')] },
+    sword: hover(VORTEX.len),
     ...SOUL.soul_vortex,
   } });
 

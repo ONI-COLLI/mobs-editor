@@ -45,6 +45,10 @@ const RULES = [
   [/red/, 0xa02722], [/orange/, 0xe06100], [/yellow/, 0xf0c014], [/lime/, 0x5ea918], [/green/, 0x546d1b],
   [/cyan/, 0x158991], [/light_blue/, 0x3aafd9], [/blue/, 0x35399d], [/purple/, 0x7a2aac], [/magenta/, 0xa9309f], [/pink/, 0xed8dac],
   [/terracotta/, 0x985e43], [/flower_pot|decorated_pot/, 0x7c4536], [/bell/, 0xd9b12c],
+  [/^glass$/, 0xc8dce0], [/^lava$/, 0xd8641a], [/magma/, 0x8e3e1a], [/ancient_debris/, 0x5e4239], [/soul_soil/, 0x4c3a2e],
+  [/^mud$/, 0x3b363a], [/daylight_detector/, 0xb8a88c], [/iron_door/, 0xc2c2c2], [/lightning_rod/, 0xc06c50],
+  [/tripwire/, 0xd8d8d8], [/turtle_egg/, 0xe3e0c4], [/vault/, 0x3a4248], [/dead_bush/, 0x8a6a3a],
+  [/mangrove/, 0x773933],
 ];
 
 const DYE_TERRACOTTA = {white: 0xd1b2a1, light_gray: 0x876b62, gray: 0x392a24, black: 0x251610, brown: 0x4d3323, red: 0x8f3d2e,

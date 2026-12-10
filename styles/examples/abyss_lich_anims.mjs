@@ -21,6 +21,7 @@
 //   soul_bolt    — снаряд-душа: собирается в левой ладони, замах, бросок — летит ~6 блоков вперёд и тает
 //   soul_rain    — дождь душ: шесть душ кольцом высоко вверху, затем пикируют по одной в 3–4 блоках впереди
 //   soul_volley  — залп: лич призывает шесть новых душ веером над собой, они разворачиваются к цели и летят по одному ~7 блоков
+//   soul_stream  — поток: из сведённых ладоней одна за другой вылетают 18 душ, каждая со своим случайным отклонением до 10° от центра
 //   soul_beam    — луч: души кольцом перед ладонями, из кольца бьёт луч ~8 блоков, отдача отталкивает лича
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
 
@@ -87,6 +88,7 @@ const soulKeys = (len, f, opts = {}) => {
   }
   return out;
 };
+const swordKeysLike = (len, f) => ({ rotation: swordKeys(len, f).rotation });   // только поворот, ключи каждые 0.05 с
 const hover = (len) => swordKeys(len, (t) => [0, 1.2 * Math.sin((TAU * t) / len), 0, 3 * Math.sin((TAU * t) / len), 0, 0]);
 // запасная душа вылетает из знака: от покоя (под землёй) вверх к точке to, с «чпоком» размера; p — 0…1
 const riseFromSigil = (o, to, p) => { const e = eOut(p); return [...lerp3([0, 0, 0], to, e), 0, 0, 0, p <= 0 ? 0.01 : mix(0.01, 1, Math.min(1, e * 1.4))]; };
@@ -360,6 +362,19 @@ const boneKeys = (len, f, step = 0.05) => {
 };
 const hiddenProps = (len) => Object.fromEntries(PROPS.map((n) => [n, { position: [K(0, [0, 0, 0]), K(len, [0, 0, 0])], scale: [K(0, [0.01, 0.01, 0.01]), K(len, [0.01, 0.01, 0.01])] }]));
 
+/* поток душ: сколько душ (12–24, кратно 6), разброс в градусах, точка вылета (мир) */
+const STREAM = (() => {
+  const n = 18, spread = 10, t1 = 0.85, dt = 0.09, base = (-4 * PI) / 180;
+  let seed = 0x50f1;   // свой генератор: одинаковый разброс при каждой сборке
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const order = [0, 3, 1, 4, 2, 5], shots = [];
+  for (let i = 0; i < n; i++) {
+    const r = ((spread * PI) / 180) * Math.sqrt(rnd()), phi = TAU * rnd();
+    shots.push({ bone: order[i % 6], t: round(t1 + dt * i), yaw: r * Math.cos(phi), pitch: base + r * Math.sin(phi) });
+  }
+  return { n, spread, shots, from: [0, 21, -13], len: Math.ceil((t1 + dt * (n - 1) + 1.0) * 20) / 20 };
+})();
+
 const RANGED = {
   /* soul_bolt: в левой ладони из ничего собирается запасная душа (кружится, дрожит, растёт) → замах → бросок:
      душа летит по прямой далеко вперёд (~6 блоков) и тает; свои души тянутся к ладони и отшатываются при броске */
@@ -418,6 +433,27 @@ const RANGED = {
     v = add3(v, scl3(dir, 120 * q));
     const sc = t > tf + 0.22 ? mix(1.1, 0.01, seg(t, tf + 0.22, tf + 0.3)) : mix(0.01, 1, p) + 0.1 * q;
     return [...v, -35 * ap - 15 * q, yaw * ap + o.s * 360 * (1 - p), 0, sc + 0.04 * Math.sin(30 * t) * ap * (t < tf ? 1 : 0)];
+  }, { reserve: true }),
+  /* soul_stream: поток душ — лич сводит ладони перед собой, из точки между ними одна за другой вылетают души
+     (STREAM.n штук; шесть запасных костей стреляют по очереди, каждая по n/6 раз). У каждой души своё направление:
+     случайное отклонение от центра до STREAM.spread° (конус, сид постоянный — анимация одна и та же при каждом запуске).
+     Душа проявляется с вращением, летит ~7.5 блока вперёд и тает. Свои три кружат у ладоней. */
+  soul_stream: soulKeys(STREAM.len, (t, o) => {
+    const S = STREAM.from;
+    if (!o.extra) {
+      const p = sm(seg(t, 0.3, 0.8)) * (1 - sm(seg(t, STREAM.len - 0.6, STREAM.len))), th = (o.i * TAU) / 3 + TAU * 1.6 * seg(t, 0.3, STREAM.len);
+      const rp = sub(add3(S, [6 * Math.cos(th), 6 * Math.sin(th), 3]), o.P);
+      return [...scl3(rp, p), 0, 0, -deg(th) * p, 1 + 0.08 * Math.sin(25 * t) * p];
+    }
+    const k = o.i - 3;
+    for (const sh of STREAM.shots) {
+      if (sh.bone !== k || t < sh.t - 0.15 || t > sh.t + 0.38) continue;
+      const { yaw, pitch } = sh, d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+      if (t < sh.t) { const p = eOut(seg(t, sh.t - 0.15, sh.t)); return [...add3(sub(S, o.P), scl3(d, 2 * p)), deg(pitch) * p, deg(yaw) * p + 360 * (1 - p), 0, mix(0.01, 0.9, p)]; }
+      const q = eIn(seg(t, sh.t, sh.t + 0.35)), sc = t > sh.t + 0.28 ? mix(1, 0.01, seg(t, sh.t + 0.28, sh.t + 0.36)) : 0.9 + 0.1 * q;
+      return [...add3(sub(S, o.P), scl3(d, 2 + 118 * q)), deg(pitch) - 25 * q, deg(yaw), 0, sc];
+    }
+    return null;
   }, { reserve: true }),
   /* soul_beam: лич сводит руки перед собой, три души встают кольцом перед ладонями и раскручиваются →
      из кольца бьёт луч (~8 блоков), дрожит по толщине, лича отталкивает назад → луч гаснет, души возвращаются */
@@ -665,6 +701,24 @@ export default (editor) => editor.batch(() => {
     }),
     ...RANGED.soul_volley,
   } });
+
+  /* ----- soul_stream: поток душ — ладони сведены вперёд, каждый выстрел слегка толкает лича назад ----- */
+  {
+    const L = STREAM.len, t1 = STREAM.shots[0].t, tN = STREAM.shots.at(-1).t;
+    const kick = (t) => STREAM.shots.reduce((a, sh) => a + damp(t - sh.t, 30, 14), 0);
+    addAnim({ name: 'soul_stream', length: L, loop: 'once', bones: {
+      root: { position: [K(0, [0, 0, 0]), K(0.6, [0, 2, 0], 'smooth'), K(tN + 0.4, [0, 2, 1.5]), K(L, [0, 0, 0], 'smooth')] },
+      body: swordKeysLike(L, (t) => [0, 0, 0, -6 * sm(seg(t, 0, 0.6)) * (1 - sm(seg(t, L - 0.6, L))) + 3 * sm(seg(t, t1, t1 + 0.2)) * (1 - sm(seg(t, L - 0.6, L))) + 1.2 * kick(t), 0, 0]),
+      hi_head: { rotation: [K(0, [0, 0, 0]), K(0.6, [-8, 0, 0], 'smooth'), K(t1, [-6, 0, 0]), K(t1 + 0.15, [4, 0, 0]), K(tN + 0.4, [4, 0, 0]), K(L, [0, 0, 0], 'smooth')] },
+      right_arm: swordKeysLike(L, (t) => { const p = sm(seg(t, 0, 0.6)) * (1 - sm(seg(t, L - 0.6, L))); return [0, 0, 0, 88 * p + 4 * kick(t), 0, -14 * p]; }),
+      left_arm: swordKeysLike(L, (t) => { const p = sm(seg(t, 0, 0.6)) * (1 - sm(seg(t, L - 0.6, L))); return [0, 0, 0, 88 * p + 4 * kick(t), 0, 14 * p]; }),
+      mantle: { rotation: [K(0, [0, 0, 0]), K(t1, [-6, 0, 0], 'smooth'), K(t1 + 0.2, [-24, 0, 0]), K(tN + 0.4, [-22, 0, 0]), K(L, [0, 0, 0], 'smooth')] },
+      plume: { rotation: [K(0, [0, 0, 0]), K(t1, [0, 0, 0]), K(t1 + 0.2, [-10, 0, 0]), K(tN + 0.4, [-8, 0, 0]), K(L, [0, 0, 0], 'smooth')] },
+      sigil: { rotation: [K(0, [0, 0, 0]), K(L, [0, 720, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(0.6, [1.25, 1, 1.25], 'smooth'), K(tN + 0.4, [1.25, 1, 1.25]), K(L, [1, 1, 1], 'smooth')] },
+      sword: hover(L),
+      ...RANGED.soul_stream,
+    } });
+  }
 
   /* ----- soul_beam: луч душ 3.2 с — руки сведены вперёд, отдача отталкивает лича ----- */
   addAnim({ name: 'soul_beam', length: 3.2, loop: 'once', bones: {

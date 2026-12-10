@@ -130,7 +130,7 @@ export function hologramLines({ name, nameColor = 0xaaaaaa, chars = [], choices 
 /** Спрайт-голограмма. set(state) перерисовывает, если что-то поменялось. Низ спрайта — в точке привязки. */
 export function hologramSprite() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
-  const mk = () => { const t = new THREE.CanvasTexture(canvas); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const mk = () => { const t = new THREE.CanvasTexture(canvas); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t; };
   let tex = mk();
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   sprite.center.set(0.5, 0); sprite.renderOrder = 10;

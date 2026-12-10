@@ -1,5 +1,5 @@
 // Разговор с NPC прямо в 3D-виде: все говорящие диалога стоят на сцене со своими моделями и анимациями,
-// снизу — текст реплики в 2D-окне. Листать: «Дальше» / «Назад» (стрелки, пробел), ответы игрока — кнопками.
+// реплика — голограммой над NPC, как в игре (npchologram.js), снизу — 2D-окно с кнопками. Листать: «Дальше» / «Назад» (стрелки, пробел), ответы игрока — кнопками.
 // Ход диалога — как в плагине (NpcConversation): условия узла → else/next, действия, затем текст.
 // Диалоги и говорящих даёт вкладка «NPC» (app.dialogues), запуск — событие dialogue:play из дерева «Проекты».
 import * as THREE from 'three';
@@ -9,9 +9,9 @@ import { icon } from './icons.js';
 import { ModelView } from './modelview.js';
 import { ParticleFX, EMOTES, EMOTION_GESTURE } from './particles.js';
 import { END, condOk, doAction, list, pickText, richText } from './npcdialog.js';
+import { hologramSprite, layout, parse } from './npchologram.js';
 
 const GAP = 22;            // расстояние между говорящими, в пикселях модели (16 = блок)
-const TYPE_SPEED = 45;     // символов в секунду
 
 let focused = null;   // клавиши листают последнюю открытую сцену (их может быть две: 3D-вид и предпросмотр)
 
@@ -19,6 +19,7 @@ let focused = null;   // клавиши листают последнюю отк
 export function dialogueStage(ctx) {
   const root = new THREE.Group(); root.visible = false; ctx.scene.add(root);
   const fx = new ParticleFX(root);
+  const holo = hologramSprite(); holo.sprite.visible = false; root.add(holo.sprite);
   const nameEl = h('b', { class: 'ds-name' }), textEl = h('div', { class: 'ds-text' }), choicesEl = h('div', { class: 'ds-choices' });
   const countEl = h('span', { class: 'ds-count' }), titleEl = h('span', { class: 'ds-title' }), stateEl = h('div', { class: 'ds-state' });
   const backBtn = h('button', { class: 'btn', title: 'Предыдущая реплика (←)', onclick: () => back() }, icon('chevron', 12), 'Назад');
@@ -33,7 +34,12 @@ export function dialogueStage(ctx) {
   const me = {}; box.addEventListener('pointerdown', () => { focused = me; });
   backBtn.firstChild.style.transform = 'rotate(90deg)';
 
-  let D = null, id = null, actors = new Map(), hist = [], pos = -1, typed = 0, typing = '', token = 0;
+  let D = null, id = null, actors = new Map(), hist = [], pos = -1, token = 0;
+  // страницы текущей реплики (как в игре: 4 строки), время печати страницы, выбор ответа
+  let pages = [], pageIdx = 0, pageT = 0, choosing = false, sel = 0, clock = 0;
+  const page = () => pages[pageIdx] || { chars: [], end: 0 };
+  const typingNow = () => pageT < page().end;
+  const finishTyping = () => { pageT = page().end; };
   const active = () => !!D;
 
   /* ---------- сцена ---------- */
@@ -74,10 +80,12 @@ export function dialogueStage(ctx) {
     if (box3.isEmpty()) box3.set(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 32, 8));
     // модели — в верхней части кадра, над окном с текстом
     const size = box3.getSize(new THREE.Vector3()), c = box3.getCenter(new THREE.Vector3());
-    ctx.orbit.target.set(c.x, box3.min.y + size.y * 0.2, c.z);
-    ctx.orbit.dist = Math.max(40, Math.max(size.y * 2.6, size.x * 1.9)); ctx.orbit.theta = Math.PI + 0.25; ctx.orbit.phi = 1.42;
+    ctx.orbit.target.set(c.x, box3.min.y + size.y * 0.85, c.z);   // выше — голограмма над головой
+    // голограмма в игре до ~5.5 блока (≈ 95 ед.) шириной — камера отходит, чтобы она была видна целиком и в узком окне
+    const cam = ctx.orbit.cam, hfov = cam ? 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect) : 1;
+    ctx.orbit.dist = Math.max(size.y * 3.6, size.x * 2.2, Math.min(260, (Math.max(95, size.x) / 2 + 6) / Math.tan(hfov / 2))); ctx.orbit.theta = Math.PI + 0.25; ctx.orbit.phi = 1.42;
     if (!actors.size) toast('У говорящих этого диалога нет модели. Выберите модель или скин персонажу во вкладке NPC.');
-    if (pos >= 0) applyActors(hist[pos]);
+    if (pos >= 0) { applyActors(hist[pos]); boxText(); }
   }
   const actorOf = (sp) => actors.get(sp);
   function play(a, name) { const x = name && a.anims.find((y) => y.name === name); a.anim = x || a.talk || a.idle; a.t = 0; }
@@ -129,8 +137,14 @@ export function dialogueStage(ctx) {
   function push(step) { hist = hist.slice(0, pos + 1); hist.push(step); pos++; show(); }
   function next() {
     if (!D) return;
-    if (typed < typing.length) { typed = typing.length; return; }   // сначала дописать текст
     const cur = hist[pos];
+    if (cur && !cur.end) {
+      if (typingNow()) { finishTyping(); return; }                       // сначала дописать страницу
+      if (pageIdx < pages.length - 1) { pageIdx++; pageT = 0; return; }  // следующая страница
+      const ch = choicesOf(cur);
+      if (ch.length && !choosing) { choosing = true; drawChoices(); return; }   // как в игре: после текста — ответы
+      if (ch.length && choosing && !cur.chose) { go(ch[Math.min(sel, ch.length - 1)]); return; }
+    }
     if (pos < hist.length - 1 && (cur.end || !choicesOf(cur).length || cur.chose)) { pos++; show(); return; }
     if (cur.end) return;
     const ch = choicesOf(cur);
@@ -148,20 +162,51 @@ export function dialogueStage(ctx) {
     stateEl.textContent = [f && 'флаги: ' + f, c && 'счётчики: ' + c, st.log.length ? st.log.slice(-2).join(', ') : ''].filter(Boolean).join(' · ');
     applyActors(step);
     if (step.end) {
-      nameEl.textContent = ''; typing = ''; typed = 0; textEl.innerHTML = `<i>${step.end}</i>`;
+      nameEl.textContent = ''; pages = []; textEl.innerHTML = `<i>${step.end}</i>`; textEl.style.display = '';
       choicesEl.replaceChildren(h('button', { class: 'btn', onclick: () => restart() }, icon('refresh', 12), 'Сначала'));
       nextBtn.disabled = pos >= hist.length - 1; return;
     }
     const w = app.dialogues.who(id, step.speaker);
     nameEl.textContent = w.name || ''; nameEl.style.color = w.color || '#aaa';
-    typing = pickText(step.node.text); typed = 0; drawText();
+    pages = layout(parse(pickText(step.node.text))); pageIdx = 0; pageT = 0;
     const ch = choicesOf(step);
-    choicesEl.replaceChildren(...ch.map((c, i) => h('button', { class: 'btn ds-choice' + (step.chose === c ? ' on' : ''), onclick: () => { typed = typing.length; go(c); } },
-      h('span', { class: 'ds-key' }, String(i + 1)), h('span', { innerHTML: richText(pickText(c.text)) }))));
+    choosing = !!step.chose; sel = Math.max(0, ch.indexOf(step.chose));
+    if (choosing) { pageIdx = pages.length - 1; finishTyping(); }
+    // текст — на голограмме; в окне он остаётся, только если ставить голограмму некуда (нет модели)
+    boxText();
+    drawChoices();
     nextBtn.disabled = false;
-    nextBtn.textContent = ch.length && !step.chose ? 'Ответьте' : (!ch.length && (step.node.next || END) === END && pos === hist.length - 1) ? 'Закончить' : 'Дальше';
+    nextBtn.textContent = ch.length && !step.chose ? 'Ответить' : (!ch.length && (step.node.next || END) === END && pos === hist.length - 1) ? 'Закончить' : 'Дальше';
   }
-  function drawText() { textEl.innerHTML = richText(typing.slice(0, Math.floor(typed))) + (typed < typing.length ? '<span class="ds-caret">▌</span>' : ''); }
+  function boxText() {
+    const step = hist[pos]; if (!step || step.end) return;
+    const holoOn = !!anchorActor();
+    nameEl.style.display = textEl.style.display = holoOn ? 'none' : '';
+    if (!holoOn) textEl.innerHTML = richText(pickText(step.node.text));
+  }
+  function drawChoices() {
+    const step = hist[pos]; if (!step || step.end) return;
+    const ch = choicesOf(step);
+    choicesEl.replaceChildren(...(choosing ? ch : []).map((c, i) => h('button', { class: 'btn ds-choice' + (step.chose === c || (!step.chose && i === sel) ? ' on' : ''),
+      onmouseenter: () => { if (!step.chose) { sel = i; drawChoices(); } }, onclick: () => { choosing = true; go(c); } },
+      h('span', { class: 'ds-key' }, String(i + 1)), h('span', { innerHTML: richText(pickText(c.text)) }))));
+  }
+  /** Голограмма стоит над NPC разговора (в игре — над тем, с кем говорят, кто бы ни говорил реплику). */
+  function anchorActor() { return actors.get('npc') || actors.values().next().value || null; }
+  function drawHologram() {
+    const step = hist[pos], a = anchorActor();
+    holo.sprite.visible = !!(a && step && !step.end);
+    if (!holo.sprite.visible) return;
+    holo.sprite.position.set(a.holder.position.x, a.top + 4, a.holder.position.z);   // + 0.25 блока, как табличка с именем
+    const w = app.dialogues.who(id, step.speaker);
+    const name = step.speaker === 'narrator' ? '' : (w.name || '');
+    const nameColor = step.speaker === 'narrator' || step.speaker === 'player' ? 0xaaaaaa : parseInt(String(w.color || '#aaaaaa').replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+    const ch = choosing ? choicesOf(step).map((c) => pickText(c.text).replaceAll('{name}', 'Игрок').replace(/\{[^}]*\}/g, '')) : [];
+    const chars = page().chars.filter((c) => c.t <= pageT);
+    const waiting = !typingNow() && !choosing;
+    const selected = step.chose ? choicesOf(step).indexOf(step.chose) : sel;
+    holo.set({ name, nameColor, chars, choices: ch, selected, next: waiting && Math.floor(clock / 0.4) % 2 === 0 }, Math.floor(clock * 10));
+  }
 
   /* ---------- открыть / закрыть ---------- */
   function open(dialogueId) {
@@ -176,7 +221,7 @@ export function dialogueStage(ctx) {
   function close() {
     if (!D) return;
     token++; D = null; id = null; clearActors();
-    root.visible = false; box.style.display = 'none';
+    root.visible = false; box.style.display = 'none'; holo.sprite.visible = false;
     for (const o of ctx.editor) o.visible = true;
     if (focused === me) focused = null;
     ctx.redraw(); bus.emit('dialogue:state', { target: ctx.target, id: null });
@@ -192,13 +237,16 @@ export function dialogueStage(ctx) {
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
     else if (e.key === 'Escape') close();
-    else if (/^[1-9]$/.test(e.key)) { const cur = hist[pos]; const ch = cur && !cur.end ? choicesOf(cur) : []; const c = ch[+e.key - 1]; if (c) { typed = typing.length; go(c); } }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && choosing) { e.preventDefault(); const cur = hist[pos]; const n = cur && !cur.end ? choicesOf(cur).length : 0; if (n && !cur.chose) { sel = (sel + (e.key === 'ArrowUp' ? n - 1 : 1)) % n; drawChoices(); } }
+    else if (/^[1-9]$/.test(e.key)) { const cur = hist[pos]; const ch = cur && !cur.end ? choicesOf(cur) : []; const c = ch[+e.key - 1]; if (c) { choosing = true; go(c); } }
   });
 
   /** Каждый кадр из цикла 3D-вида. Возвращает true, пока сцена жива (нужна перерисовка). */
   function update(dt) {
     if (!D) return false;
-    if (typed < typing.length) { typed = Math.min(typing.length, typed + dt * TYPE_SPEED); drawText(); }
+    clock += dt;
+    if (typingNow()) pageT = Math.min(page().end, pageT + dt);
+    drawHologram();
     const now = performance.now() / 1000;
     for (const a of new Set(actors.values())) {
       a.t += dt;

@@ -5,7 +5,7 @@
 // Лич парит, меч (кость sword, пивот в центре меча, мир [9.5, 20, -2.5]) летает сам по себе — им правит магия.
 // idle — парение, меч покачивается рядом и раз в цикл делает оборот-флориш (как стойки персонажей в Genshin).
 // Атаки босса (запуск из MythicMobs: state{s=<имя>}):
-//   sword_throw — метание меча: летит копьём остриём вперёд, на дальней точке разворачивается и возвращается
+//   sword_throw — метание меча: сильный замах, меч летит копьём ~7 блоков к цели, вонзается, разворачивается и возвращается
 //   blade_fall  — падение клинка: меч взмывает над головой, вращается и обрушивается перед личем
 //   blade_orbit — вихрь: меч плашмя кружит вокруг лича двумя кругами
 //   soul_summon — призыв: меч вонзается в землю, три души ныряют в знак, вылетают шесть и кружат кольцом над головой
@@ -123,10 +123,10 @@ const SOUL = {
     return [sh + o.s * (o.i === 2 ? 4 : 8) * q, 22 * q + comp, (o.i === 2 ? 8 : 4) * q, -20 * q, o.s * 720 * q, -o.s * 30 * q, t < 1.6 ? 1 : mix(1, 0.01, eIn(seg(t, 1.6, 2.4)))];
   }),
   // отшатываются от броска и провожают меч взглядом
-  sword_throw: soulKeys(1.8, (t, o) => {
+  sword_throw: soulKeys(1.7, (t, o) => {
     if (o.extra) return null;
-    const e = sm(seg(t, 0.35, 0.6)) * (1 - sm(seg(t, 1.4, 1.8)));
-    return [o.s * 3 * e, 2 * e + 0.8 * Math.sin((TAU * t) / 1.8 + o.i), 2 * e, -10 * e, o.s * 25 * e, o.s * 8 * e, 1, 1 - 0.1 * e, 1];
+    const e = sm(seg(t, 0.45, 0.6)) * (1 - sm(seg(t, 1.3, 1.7))), w = sm(seg(t, 0, 0.45)) * (1 - seg(t, 0.45, 0.55));   // при замахе тянутся назад
+    return [o.s * 3 * e, 2 * e + 0.8 * Math.sin((TAU * t) / 1.7 + o.i), 2 * e + 3 * w, -10 * e, o.s * 25 * e, o.s * 8 * e, 1, 1 - 0.1 * e, 1];
   }),
   // поднимаются вихрем за мечом, удар о землю отбрасывает их в стороны и сплющивает
   blade_fall: soulKeys(2.2, (t, o) => {
@@ -288,25 +288,39 @@ const SW = {
   // (курс — по касательной к пути: X 90 кладёт остриё вперёд, Y поворачивает его по курсу; порядок Rz·Ry·Rx)
   // → на дальней точке разворачивается по дуге и возвращается остриём к личу → лич ловит, меч встаёт остриём вниз
   sword_throw: (() => {
-    const path = (s) => [-2 + 9 * Math.sin(TAU * s), 8 + 3 * Math.sin(PI * s), 5 - 51 * Math.sin(PI * s)];
+    // замах: меч уходит высоко за правое плечо, остриё вперёд и чуть вверх, дрожит от напряжения →
+    // бросок: по прямой ~7 блоков к цели за 0.3 с → вонзается и дрожит → разворот по дуге вправо, летит назад остриём к личу
+    const L = 1.7, TW = 0.5, TH = 0.8, TR = 0.95, TC = 1.45;
+    const COCK = [-5, 14, 17], HIT = [-1, -5, -112];
+    const out = (s) => lerp3(COCK, HIT, s);
+    const back = (u) => [mix(HIT[0], 0, u) + 16 * Math.sin(PI * u), mix(HIT[1], 0, u) + 6 * Math.sin(PI * u), mix(HIT[2], 0, sm(u))];
     let yawPrev = 0;
-    const heading = (s) => {                                   // угол Y, при котором остриё смотрит по ходу движения
-      const a = path(Math.max(0, s - 0.01)), b = path(Math.min(1, s + 0.01)), dx = b[0] - a[0], dz = b[2] - a[2];
-      let yaw = (Math.atan2(-dx, -dz) * 180) / PI;
+    const heading = (u) => {
+      const a = back(Math.max(0, u - 0.01)), b = back(Math.min(1, u + 0.01));
+      let yaw = (Math.atan2(-(b[0] - a[0]), -(b[2] - a[2])) * 180) / PI;
       while (yaw - yawPrev > 180) yaw -= 360;
       while (yaw - yawPrev < -180) yaw += 360;
       return (yawPrev = yaw);
     };
+    const pitchOut = (Math.atan2(HIT[1] - COCK[1], -(HIT[2] - COCK[2])) * 180) / PI;   // наклон носа на прямой к цели
     let yawEnd = 0;
-    return swordKeys(1.8, (t) => {
-      if (t <= 0.45) { yawPrev = 0; const p = sm(seg(t, 0, 0.45)); return [-2 * p, 8 * p, 5 * p, 90 * p, 0, 6 * p]; }
-      if (t <= 1.55) {
-        const s = seg(t, 0.45, 1.55), [x, y, z] = path(s), yaw = heading(s);
-        yawEnd = yaw;
-        return [x, y, z, 90 - 8 * Math.sin(PI * s), yaw, 6 * (1 - s) + 14 * Math.sin(TAU * s)];   // нос чуть приподнят, вираж на развороте
+    return swordKeys(L, (t) => {
+      if (t <= TW) {
+        const p = eOut(seg(t, 0, TW - 0.1)), tr = seg(t, TW - 0.15, TW) * Math.sin(70 * t);
+        return [...COCK.map((v) => v * p), 90 * p + 18 * p + 2 * tr, -10 * p, 10 * p + 2 * tr];   // остриё задрано вверх на 18°
       }
-      const p = sm(seg(t, 1.55, 1.8)), tau = t - 1.55, yawRest = Math.round(yawEnd / 360) * 360;
-      return [mix(-2, 0, p), mix(8, 0, p), mix(5, 0, p), mix(90, 0, p), mix(yawEnd, yawRest, p), 8 * damp(tau, 30, 8)];
+      if (t <= TH) {
+        const s = eOut(seg(t, TW, TH)) * 0.6 + 0.4 * seg(t, TW, TH);                              // резко срывается, почти без торможения
+        return [...out(s), mix(108, 90 + pitchOut, sm(seg(t, TW, TW + 0.1))), mix(-10, 0, seg(t, TW, TW + 0.1)), 10 * (1 - seg(t, TW, TW + 0.1))];
+      }
+      if (t <= TR) { yawPrev = 0; return [...HIT, 90 + pitchOut + 6 * damp(t - TH, 45, 10), 0, 7 * damp(t - TH, 40, 9)]; }    // вонзился — дрожит
+      if (t <= TC) {
+        const u = seg(t, TR, TC), [x, y, z] = back(u), yaw = heading(u);
+        yawEnd = yaw;
+        return [x, y, z, mix(90 + pitchOut, 90, sm(seg(t, TR, TR + 0.15))), yaw, -25 * Math.sin(PI * u)];   // вираж на развороте
+      }
+      const q = sm(seg(t, TC, L)), yawRest = Math.round(yawEnd / 360) * 360;
+      return [0, 0, 0, mix(90, 0, q), mix(yawEnd, yawRest, q), 8 * damp(t - TC, 30, 8)];
     });
   })(),
   // взлетает по спирали над головой, раскручиваясь с прецессией (как волчок) → целится → обрушивается → дрожит в земле → флориш назад
@@ -533,12 +547,14 @@ export default (editor) => editor.batch(() => {
     sigil: { scale: [K(0, [1, 1, 1]), K(1.8, [1, 1, 1]), K(2.2, [1.2, 1, 1.2], 'smooth'), K(3, [0.01, 1, 0.01], 'smooth')] },
   } });
 
-  /* ----- sword_throw: метание меча 1.8 с ----- */
-  addAnim({ name: 'sword_throw', length: 1.8, loop: 'once', bones: {
-    body: { rotation: [K(0, [0, 0, 0]), K(0.4, [6, -15, 0], 'smooth'), K(0.6, [-10, 12, 0]), K(1.4, [-4, 6, 0], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.4, [5, 10, 0], 'smooth'), K(0.6, [-5, -8, 0]), K(1.8, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [-50, 0, 25], 'smooth'), K(0.6, [80, 0, 10]), K(1.3, [70, 0, 10]), K(1.55, [40, 0, 20], 'smooth'), K(1.8, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.4, [20, 0, -20], 'smooth'), K(0.6, [-30, 0, -15]), K(1.8, [0, 0, 0], 'smooth')] },
+  /* ----- sword_throw: метание меча 1.7 с — сильный замах всем телом, бросок, ловит возвращающийся меч ----- */
+  addAnim({ name: 'sword_throw', length: 1.7, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.45, [0, 1, 3], 'smooth'), K(0.6, [0, 0, -3]), K(0.9, [0, 0, -2], 'smooth'), K(1.45, [0, 0, -1]), K(1.55, [0, 0, 1.5]), K(1.7, [0, 0, 0], 'smooth')] },
+    body: { rotation: [K(0, [0, 0, 0]), K(0.45, [12, -32, 4], 'smooth'), K(0.6, [-16, 22, -3]), K(0.9, [-10, 14, 0], 'smooth'), K(1.45, [-4, 4, 0]), K(1.55, [6, -4, 0]), K(1.7, [0, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.45, [8, 22, 0], 'smooth'), K(0.6, [-8, -16, 0]), K(0.9, [-4, -10, 0]), K(1.7, [0, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.45, [-140, 0, 35], 'smooth'), K(0.5, [-145, 0, 38]), K(0.6, [95, 0, 5]), K(0.9, [80, 0, 8], 'smooth'), K(1.3, [70, 0, 10]), K(1.45, [45, 0, 22], 'smooth'), K(1.7, [0, 0, 0], 'smooth')] },
+    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.45, [45, 0, -25], 'smooth'), K(0.6, [-45, 0, -20]), K(0.9, [-30, 0, -15], 'smooth'), K(1.7, [0, 0, 0], 'smooth')] },
+    mantle: { rotation: [K(0, [0, 0, 0]), K(0.45, [10, 0, 0], 'smooth'), K(0.6, [-28, 0, 0]), K(1.0, [-14, 0, 0], 'smooth'), K(1.7, [0, 0, 0], 'smooth')] },
     sword: SW.sword_throw,
     ...SOUL.sword_throw,
   } });

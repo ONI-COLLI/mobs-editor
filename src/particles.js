@@ -148,6 +148,8 @@ const groundHit = (fx, at, R = 3, big = true) => {
   for (let r = 1; r <= R; r++) for (let i = 0; i < r * 8; i++) { const a = (i * 2 * Math.PI) / (r * 8); fx.emit('block', [at[0] + Math.cos(a) * r * 0.6, 0.1, at[2] + Math.sin(a) * r * 0.6], 1, 0.08, 0.05, 0.08, 0, { color: Math.random() < 0.5 ? '#0f4d55' : '#1a1a20' }); }
   for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; fx.emit('cloud', [at[0], 0.15, at[2]], 0, Math.cos(a), 0.02, Math.sin(a), 0.3); }
 };
+/** точка дуги меча: центр меча на радиусе R (блоки) под углом phi, высота y; серп — через раз */
+const arcAt = (fx, phi, R, y, sweep) => { const p = [R * Math.cos(phi), y, R * Math.sin(phi)]; fx.emit('soul_fire_flame', p, 3, 0.08, 0.05, 0.08, 0.01); fx.emit('end_rod', [p[0] * 1.6, y, p[2] * 1.6], 1, 0.05, 0.05, 0.05, 0.01); if (sweep) fx.emit('sweep_attack', p, 1, 0, 0, 0, 0); };
 const impact = (fx, at) => { fx.emit('crit', at, 14, 0.15, 0.15, 0.1, 0.35); fx.emit('enchanted_hit', at, 8, 0.1, 0.1, 0.1, 0.2); fx.emit('sculk_charge_pop', at, 0); };
 /** знак под ногами тлеет: язычки душевного пламени по кругу */
 const sigilGlow = (fx, k, every = 5, n = 2) => { if (k % every) return; for (let i = 0; i < n; i++) { const a = Math.random() * 2 * Math.PI, r = 0.45 + Math.random() * 0.3; fx.emit('soul_fire_flame', [Math.cos(a) * r, 0.05, Math.sin(a) * r], 0, 0, 1, 0, 0.02); } };
@@ -198,6 +200,43 @@ EFFECTS.abyss_lich = {
     if (k > 16 && k < 19) fx.emit('crit', U(...HIT), 3, 0.1, 0.2, 0.1, 0.1);
     if (k > 19 && k <= 29) trail(fx, 'soul_fire_flame', at(t - TICK), at(t), 4);
     if (k === 29) fx.emit('enchanted_hit', U(...SWORD0), 10, 0.15, 0.3, 0.15, 0.2);
+  },
+  // ближний бой: дуга меча (центр на радиусе R вокруг лича, угол φ: 0 — справа, −90 — спереди) — серпы и пламя по дуге
+  slash(k, fx) {
+    const t = k * TICK;
+    if (k >= 6 && k <= 10) { const s = segT(t, 0.3, 0.48), phi = ((40 + (-215 - 40) * eInT(s)) * Math.PI) / 180; arcAt(fx, phi, 1.2, 1.25, k % 2 === 0); }
+    if (k === 9) { impact(fx, [-0.3, 1.25, -1.3]); fx.emit('gust', [0, 1.2, -1.2], 1, 0, 0, 0, 0); }
+  },
+  thrust(k, fx) {
+    if (k === 6) fx.emit('enchant', U(4, 24, 4), 6, 0.2, 0.2, 0.2, 0.3);
+    if (k >= 7 && k <= 8) trail(fx, 'soul_fire_flame', U(0, 22, -4), U(0, 22, -40), 8, 0.03);
+    if (k === 8) { impact(fx, U(0, 22, -42)); fx.emit('gust', U(0, 22, -38), 1, 0, 0, 0, 0); fx.emit('sweep_attack', U(0, 22, -36), 1, 0, 0, 0, 0); }
+  },
+  combo(k, fx) {
+    const t = k * TICK;
+    if (k >= 7 && k <= 9) { const phi = ((30 + (-200 - 30) * eInT(segT(t, 0.3, 0.45))) * Math.PI) / 180; arcAt(fx, phi, 1.2, 1.3, true); }
+    if (k === 9) impact(fx, [-0.4, 1.3, -1.2]);
+    if (k >= 15 && k <= 17) { const phi = ((-205 + (25 + 205) * eInT(segT(t, 0.7, 0.85))) * Math.PI) / 180; arcAt(fx, phi, 1.2, 1.0, true); }
+    if (k === 17) impact(fx, [0.4, 1.0, -1.2]);
+    if (k >= 21 && k < 25) fx.emit('enchant', U(0, 50, 0), 5, 0.3, 0.3, 0.3, 0.4);
+    if (k >= 26 && k <= 28) trail(fx, 'soul_fire_flame', U(0, 46, -4), U(0, 4, -18), 8, 0.05);
+    if (k === 28) { groundHit(fx, U(0, 0, -18), 2, false); fx.emit('explosion', U(0, 4, -18), 1, 0, 0, 0, 0); fx.emit('sweep_attack', U(0, 6, -18), 1, 0, 0, 0, 0); }
+  },
+  // сплэш: искры и души стягиваются к личу → меч вонзается — взрыв душ кольцом на ~3 блока
+  soul_nova(k, fx) {
+    if (k < 11) for (let i = 0; i < 6; i++) { const a = Math.random() * 2 * Math.PI, r = 2 + Math.random(), p = [Math.cos(a) * r, 0.4 + Math.random() * 1.6, Math.sin(a) * r]; fx.emit('end_rod', p, 0, -p[0], 1.2 - p[1], -p[2], 0.1); }
+    if (k < 11 && k % 3 === 0) fx.emit('sculk_soul', [0, 1.2, 0], 3, 0.3, 0.3, 0.3, 0.01);
+    if (k === 12) {
+      const at = U(0, 4, -8);
+      fx.emit('sonic_boom', [0, 0.6, 0], 1, 0, 0, 0, 0); fx.emit('explosion', [0, 0.6, 0], 3, 0.6, 0.2, 0.6, 0); fx.emit('sculk_charge_pop', at, 4, 0.2, 0, 0.2, 0);
+      for (let i = 0; i < 32; i++) { const a = (i * Math.PI) / 16, o = [Math.cos(a), 0, Math.sin(a)];
+        fx.emit('soul_fire_flame', [o[0] * 0.5, 0.5, o[2] * 0.5], 0, o[0], 0.05, o[2], 0.55);
+        fx.emit('soul', [o[0] * 0.5, 1, o[2] * 0.5], 0, o[0], 0.15, o[2], 0.4);
+        fx.emit('cloud', [o[0] * 0.6, 0.15, o[2] * 0.6], 0, o[0], 0.02, o[2], 0.45); }
+      for (let r = 1; r <= 3; r++) for (let i = 0; i < r * 8; i++) { const a = (i * 2 * Math.PI) / (r * 8); fx.emit('block', [Math.cos(a) * r, 0.1, Math.sin(a) * r], 1, 0.08, 0.05, 0.08, 0, { color: Math.random() < 0.5 ? '#0f4d55' : '#1a1a20' }); }
+      fx.emit('white_ash', [0, 1, 0], 80, 1.5, 0.8, 1.5, 0.03);
+    }
+    if (k > 12 && k < 22 && k % 2 === 0) for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6 + k, r = 0.3 * (k - 12); fx.emit('soul_fire_flame', [Math.cos(a) * r, 0.1, Math.sin(a) * r], 0, 0, 1, 0, 0.03); }
   },
   // меч встаёт поперёк груди (искры сходятся к клинку) → удар: искры, вспышка, кольцо на знаке
   block(k, fx) {

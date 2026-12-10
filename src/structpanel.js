@@ -9,7 +9,7 @@ import { store } from './state.js';
 import { h, toast } from './util.js';
 import { icon } from './icons.js';
 import { colorOf, parseState, shapeOf, NATURAL, TRANSPARENT, GLOW } from './structblocks.js';
-import { buildAtlas, downloadClient, savedAtlas, saveAtlas, forgetAtlas } from './structatlas.js';
+import { buildAtlas, webAssets, savedAtlas, saveAtlas, forgetAtlas } from './structatlas.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 /** Подземные постройки: порода вокруг скрыта сразу. */
@@ -552,32 +552,26 @@ export function structurePanel() {
       h('button', { class: 'btn small', onclick: async () => { await forgetAtlas(); loadAtlas(); } }, 'Убрать'));
     else texNote.replaceChildren(
       'Блоки — приблизительными цветами: текстуры Minecraft сайт не хранит. ',
-      h('button', { class: 'btn small', onclick: fromMojang }, 'Загрузить текстуры Minecraft'),
-      ' — браузер скачает официальный клиент игры с серверов Mojang (~30 МБ) и соберёт текстуры у вас; они останутся только в этом браузере. '
-        + 'Или выберите свой клиент — ',
+      h('button', { class: 'btn small', onclick: fromWeb }, 'Загрузить текстуры Minecraft'),
+      ' — браузер возьмёт нужные файлы блоков последней версии игры из открытого зеркала ресурсов (misode/mcmeta на GitHub, ~1–2 МБ) '
+        + 'и соберёт текстуры у вас; они останутся только в этом браузере. Или выберите свой клиент — ',
       h('code', null, '.minecraft/versions/<версия>/<версия>.jar'), ' ',
       h('button', { class: 'btn small', onclick: () => pickJar.click() }, 'Свой .jar…'), pickJar);
   }
-  async function fromMojang() {
-    let file;
-    try {
-      setBusy('Скачивание клиента Minecraft…');
-      file = await downloadClient((got, all) => setBusy(`Скачивание клиента Minecraft: ${Math.round(got / 1e6)} / ${Math.round(all / 1e6)} МБ`));
-    } catch (e) {
-      setBusy('');
-      toast('Серверы Mojang недоступны из браузера (' + e.message + '). Выберите свой .jar кнопкой «Свой .jar…».');
-      return;
-    }
-    await fromJar(file);
+  async function fromWeb() {
+    let src;
+    try { setBusy('Текстуры Minecraft…'); src = await webAssets(); }
+    catch (e) { setBusy(''); toast('Зеркало ресурсов недоступно (' + e.message + '). Выберите свой .jar кнопкой «Свой .jar…».'); return; }
+    await fromJar(src);
   }
   async function fromJar(file) {
     if (!index) return;
     try {
       setBusy('Текстуры из игры…');
-      const a = await buildAtlas(file, index.blocks, (done, all) => setBusy(`Текстуры из игры: ${done} / ${all}`));
+      const a = await buildAtlas(file, index.blocks, (done, all) => setBusy(`Текстуры Minecraft: ${Math.round((100 * done) / all)}%`));
       await saveAtlas(a);
       await loadAtlas();
-      toast(`Текстуры из ${file.name}: ${Object.keys(a.meta.blocks).length} блоков`);
+      toast(`Текстуры — ${a.meta.source}: ${Object.keys(a.meta.blocks).length} блоков`);
     } catch (e) {
       toast('Не удалось взять текстуры: ' + e.message);
     } finally { setBusy(''); }

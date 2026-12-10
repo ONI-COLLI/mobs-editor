@@ -190,11 +190,11 @@ const SOUL = {
   // вихрь: из знака выходят ещё три души, все шесть встают в кольцо и кружат всё быстрее по поднимающейся спирали,
   // сжимая круг → срываются и разлетаются в стороны → свои возвращаются, новые улетают и тают
   soul_vortex: soulKeys(3, (t, o) => {
-    const k = [0, 3, 1.5, 4.5, 1, 2.5][o.i] ?? 0, n = 6, ex = o.extra;
+    const k = [0, 2, 4, 1, 3, 5][o.i] ?? 0, n = 6, ex = o.extra;   // свои три через 120°, запасные — между ними: шаг ровно 60°
     const env = ex ? eOut(seg(t, 0.05 * o.i, 0.4 + 0.05 * o.i)) : sm(seg(t, 0, 0.4));
     if (ex && t < 0.05 * o.i) return HIDE;
     const a = mix(a0(o.P), ringAngle(o, k, n), env) - 3 * TAU * eIn(seg(t, 0.2, 2.3)), rel = eOut(seg(t, 2.3, 2.6)), back = ex ? 0 : sm(seg(t, 2.6, 3));
-    const R = mix(mix(ex ? 1 : r0(o.P), 13, env), ex ? 34 : 26, rel), y = mix(o.P[1], 14 + 3 * (o.i % 2 ? 1 : -1), env) - o.P[1];
+    const R = mix(mix(ex ? 1 : r0(o.P), 13, env), 30, rel), y = mix(o.P[1], 14 + 3 * (k % 2 ? 1 : -1), env) - o.P[1];   // зубцы через одну по кольцу
     const dy = y + 10 * Math.sin(PI * seg(t, 0.2, 2.3)) + 4 * rel;
     const ry = -deg(a) * env;
     const sc = ex ? (t < 2.4 ? mix(0.01, 1, Math.min(1, env * 1.4)) : mix(1.2, 0.01, seg(t, 2.4, 2.85))) : 1 + 0.2 * rel * (1 - back);

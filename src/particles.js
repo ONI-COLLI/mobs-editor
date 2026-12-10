@@ -256,15 +256,18 @@ EFFECTS.abyss_lich = {
     if (k === 9) { fx.emit('soul', hit, 12, 0.25, 0.25, 0.25, 0.04); fx.emit('dust', hit, 16, 0.3, 0.3, 0.3, 0, { color: '#5b2a7a', scale: 1.5 }); fx.emit('sculk_charge_pop', hit, 0); }
     if (k > 9 && k < 14) fx.emit('dust', hit, 4, 0.3, 0.3, 0.3, 0, { color: '#3a1a52', scale: 1.2 });
   },
-  // три души по очереди бросаются вперёд — каждый бросок след и вспышка; в конце залп всех шести
+  // хватка: две души летят к игроку (~3 блока впереди) и держат его — пламя и пепел вокруг; третья бьёт —
+  // искры на каждом ударе, добивающий — вспышка и кольцо
   soul_barrage(k, fx) {
-    const dashes = [[0.3, 1.1], [0.7, 1.5], [0.5, 1.3]];
-    SOUL_P.forEach((P, i) => {
-      const to = [P[0] * 0.45, P[1] + (i === 2 ? -6 : 4), P[2] - 24];
-      for (const t0 of [...dashes[i], 1.95]) { const k0 = Math.round(t0 * 20); if (k >= k0 && k < k0 + 3) trail(fx, 'soul_fire_flame', U(...P), U(...to), 4); if (k === k0 + 3) fx.emit('enchanted_hit', U(...to), 6, 0.15, 0.15, 0.15, 0.15); }
+    const T = U(0, 16, -44), t = k * TICK, hits = [0.95, 1.3, 1.65, 2.1];
+    if (k < 9) for (const [i, x] of [[0, 12], [1, -12]]) fx.emit('soul_fire_flame', lerpP(U(...SOUL_P[i]), U(x, 16, -44), k / 9), 2, 0.05, 0.05, 0.05, 0.01);
+    if (k >= 9 && k < 47) { for (const x of [12, -12]) fx.emit('soul_fire_flame', U(x * 0.7, 16, -44), 1, 0.08, 0.3, 0.15, 0.01); if (k % 3 === 0) fx.emit('sculk_soul', T, 2, 0.2, 0.4, 0.2, 0.005); }
+    if (k === 12) fx.emit('sculk_charge_pop', T, 2, 0.1, 0.2, 0.1, 0);
+    hits.forEach((h, n) => {
+      const kh = Math.round((h + 0.08) * 20), at = U(0, 22, -40);
+      if (k === kh) { impact(fx, at); if (n === hits.length - 1) { fx.emit('sonic_boom', at, 1, 0, 0, 0, 0); fx.emit('explosion', at, 1, 0, 0, 0, 0); fx.emit('soul', T, 12, 0.3, 0.4, 0.3, 0.05); } }
+      if (n === hits.length - 1 && t > h - 0.3 && t < h) fx.emit('enchant', U(0, 30, -31), 4, 0.2, 0.2, 0.2, 0.3);
     });
-    if (k >= 30 && k < 36) fx.emit('sculk_soul', [0, 0.2, 0], 2, 0.4, 0.1, 0.4, 0.02);              // из знака встают новые
-    if (k >= 39 && k < 46) for (const x of [0, 7, -7]) trail(fx, 'soul_fire_flame', U(x, 16, -6 - (k - 39) * 5), U(x, 17, -11 - (k - 39) * 5), 2);
   },
   // шесть душ кружат кольцом по спирали — пламя по кольцу, вихрь искр; кольцо рвётся — души разлетаются
   soul_vortex(k, fx) {

@@ -16,7 +16,7 @@
 //   curse       — проклятие: левая рука выбрасывается вперёд, левая душа бросается к цели
 // Души: по умолчанию три (soul_r, soul_l, soul_b); запасные soul_x1..x3 спрятаны под знаком (сжаты до нуля) и выходят
 // только в атаках. Пивот — центр головы души; движение — формулы времени. Атаки душами:
-//   soul_barrage — шквал: три души по очереди бросаются вперёд; из знака встают ещё три, в конце летят все шесть
+//   soul_barrage — хватка: две нижние души вырастают и с двух сторон держат игрока, третья бьёт его — три удара и добивающий
 //   soul_vortex  — вихрь: из знака выходят ещё три, шесть душ кружат кольцом всё быстрее по спирали и разлетаются
 //   soul_crash   — удар: свои и три новые из знака сливаются над головой, кружась, и обрушиваются перед личем, как желе
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
@@ -93,9 +93,13 @@ const soulKeys = (len, f, opts = {}) => {
   return out;
 };
 const swordKeysLike = (len, f) => ({ rotation: swordKeys(len, f).rotation });   // только поворот, ключи каждые 0.05 с
+const boneRot = (len, f) => ({ rotation: swordKeys(len, (t) => [0, 0, 0, ...f(t)]).rotation });   // поворот кости по формуле
 const hover = (len) => swordKeys(len, (t) => [0, 1.2 * Math.sin((TAU * t) / len), 0, 3 * Math.sin((TAU * t) / len), 0, 0]);
 // запасная душа вылетает из знака: от покоя (под землёй) вверх к точке to, с «чпоком» размера; p — 0…1
 const riseFromSigil = (o, to, p) => { const e = eOut(p); return [...lerp3([0, 0, 0], to, e), 0, 0, 0, p <= 0 ? 0.01 : mix(0.01, 1, Math.min(1, e * 1.4))]; };
+
+/* хватка: где стоит игрок (мир, ~3 блока впереди, на уровне груди) и когда бьёт третья душа */
+const BAR = { tgt: [0, 16, -44], hits: [0.95, 1.3, 1.65, 2.1], len: 2.8 };
 
 const SOUL = {
   // три души покачиваются со сдвигом фаз и дышат, как желе; раз в цикл каждая делает оборот (вслед за флоришем меча)
@@ -175,23 +179,29 @@ const SOUL = {
   }),
 
   /* ---------- атаки душами ---------- */
-  // шквал: три души по очереди бросаются вперёд (замах назад → рывок → возврат с оборотом); тем временем из знака
-  // поднимаются три новые, и в конце все шесть летят разом — свои возвращаются, новые улетают и тают
-  soul_barrage: soulKeys(2.4, (t, o) => {
-    if (o.extra) {
-      const k = o.i - 3, F = sub([[0, 7, -7][k], 15 + 3 * (k === 0), -6], o.P);
-      if (t < 1.5) return HIDE;
-      if (t < 1.8) return riseFromSigil(o, F, seg(t, 1.5, 1.8));
-      if (t < 1.95) { const w = Math.sin(PI * seg(t, 1.8, 1.95)); return [...add3(F, [0, 0, 2 * w]), 12 * w, 0, 0, 1]; }
-      const p = eIn(seg(t, 1.95, 2.3));
-      return [...add3(F, [0, 2 * p, -36 * p]), -50 * p, 0, 0, mix(1.1, 0.01, seg(t, 2.1, 2.35))];
+  // хватка: две нижние души летят к игроку (~3 блока впереди), вырастают вдвое и держат его с боков, сжимая;
+  // третья встаёт перед ним и бьёт — три удара и добивающий с оборотом; держащие вздрагивают от каждого удара → все назад
+  soul_barrage: soulKeys(BAR.len, (t, o) => {
+    if (o.extra) return null;
+    const back = sm(seg(t, 2.35, 2.8)), shake = BAR.hits.reduce((a, h) => a + damp(t - h - 0.08, 32, 9) * (h === BAR.hits.at(-1) ? 1.8 : 1), 0);
+    if (o.i < 2) {                                                      // держат: правая душа справа от игрока, левая — слева
+      const side = o.i === 0 ? 1 : -1, spot = sub([side * 12, BAR.tgt[1], BAR.tgt[2]], o.P);
+      const go = eOut(seg(t, 0, 0.45)), grow = sm(seg(t, 0.3, 0.6)), sq = Math.sin(TAU * 1.5 * t) * seg(t, 0.6, 0.8);   // сжимают ритмично
+      let v = lerp3([0, 0, 0], spot, go); v = add3(v, [0, 3 * Math.sin(PI * go), 0]); v[0] -= side * (0.6 * sq + 0.8 * shake);
+      v = lerp3(v, [0, 0, 0], back);
+      const sc = mix(1, 2, grow) * (1 - back) + back, w = 0.06 * sq + 0.08 * shake;
+      return [...v, -10 * grow * (1 - back), side * 90 * go * (1 - back) + side * 360 * back, side * 8 * shake, sc * (1 - w), sc * (1 + w), sc * (1 + w)];
     }
-    let L = 0, W = 0, spin = 0;
-    for (const t0 of [[0.3, 1.1, 1.95], [0.7, 1.5, 1.95], [0.5, 1.3, 1.95]][o.i]) {
-      const out = eOut(seg(t, t0, t0 + 0.15)), back = sm(seg(t, t0 + 0.2, t0 + 0.45));
-      L += out * (1 - back); W += Math.sin(PI * seg(t, t0 - 0.15, t0)); spin += back;
-    }
-    return [-o.P[0] * 0.55 * L, (4 - (o.i === 2 ? 10 : 0)) * L, -24 * L + 3 * W, -45 * L + 12 * W, o.s * 360 * spin, 0, 1 + 0.12 * L, 1 + 0.12 * L - 0.1 * W, 1 + 0.12 * L];
+    // бьющая: встаёт перед игроком, лицом к нему, замах назад-вверх → удар → отскок
+    const HOV = sub([0, 26, BAR.tgt[2] + 13], o.P), go = eOut(seg(t, 0.1, 0.6));
+    let v = lerp3([0, 0, 0], HOV, go), rx = 0, ry = 0, sc = 1;
+    BAR.hits.forEach((h, n) => {
+      const big = n === BAR.hits.length - 1, wind = sm(seg(t, h - (big ? 0.3 : 0.15), h)) * (1 - seg(t, h, h + 0.06)), hit = eIn(seg(t, h, h + 0.08)) * (1 - sm(seg(t, h + 0.1, h + 0.3)));
+      v = add3(v, [0, (big ? 6 : 3) * wind - 2 * hit, (big ? 6 : 3) * wind - 9 * hit]);
+      rx += 25 * wind - 50 * hit; if (big) { ry += 360 * sm(seg(t, h - 0.3, h)); sc += 0.4 * wind + 0.2 * hit; }
+    });
+    v = lerp3(v, [0, 0, 0], back);
+    return [...v, rx * (1 - back), (ry + 360 * back) * 1, 0, sc * (1 - back) + back];
   }),
   // вихрь: из знака выходят ещё три души, все шесть встают в кольцо и кружат всё быстрее по поднимающейся спирали,
   // сжимая круг → срываются и разлетаются в стороны → свои возвращаются, новые улетают и тают
@@ -720,14 +730,19 @@ export default (editor) => editor.batch(() => {
   } });
 
   /* ========== атаки душами ========== */
-  /* ----- soul_barrage: шквал душ 2.4 с — руки по очереди толкают души вперёд ----- */
-  addAnim({ name: 'soul_barrage', length: 2.4, loop: 'once', bones: {
-    body: { rotation: [K(0, [0, 0, 0]), K(0.35, [-6, 12, 0], 'smooth'), K(0.75, [-6, -12, 0], 'smooth'), K(1.15, [-6, 12, 0], 'smooth'), K(1.55, [-6, -12, 0], 'smooth'), K(2.0, [-10, 0, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [-6, 0, 0], 'smooth'), K(2.0, [-8, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.2, [-20, 0, 15], 'smooth'), K(0.35, [85, 0, 5]), K(0.65, [10, 0, 10], 'smooth'), K(1.0, [-20, 0, 15], 'smooth'), K(1.15, [85, 0, 5]), K(1.5, [10, 0, 10], 'smooth'), K(1.85, [-25, 0, 20], 'smooth'), K(2.0, [90, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [-20, 0, -15], 'smooth'), K(0.75, [85, 0, -5]), K(1.05, [10, 0, -10], 'smooth'), K(1.4, [-20, 0, -15], 'smooth'), K(1.55, [85, 0, -5]), K(1.85, [-25, 0, -20], 'smooth'), K(2.0, [90, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(0.35, [-10, 0, 2], 'smooth'), K(1.15, [-10, 0, -2], 'smooth'), K(2.0, [-16, 0, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
-    sword: hover(2.4),
+  /* ----- soul_barrage: хватка 2.8 с — руки вперёд, кулаки сжаты (держат), правая рука дёргается за каждым ударом ----- */
+  addAnim({ name: 'soul_barrage', length: BAR.len, loop: 'once', bones: {
+    root: { position: [K(0, [0, 0, 0]), K(0.5, [0, 1, -2], 'smooth'), K(2.35, [0, 1, -2]), K(2.8, [0, 0, 0], 'smooth')] },
+    body: boneRot(BAR.len, (t) => { const e = sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 2.35, 2.8))); return [-10 * e + BAR.hits.reduce((a, h) => a + 4 * damp(t - h, 30, 8), 0), 0, 0]; }),
+    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.45, [-10, 0, 0], 'smooth'), K(2.0, [-10, 0, 0]), K(2.15, [4, 0, 0]), K(2.35, [-8, 0, 0], 'smooth'), K(2.8, [0, 0, 0], 'smooth')] },
+    left_arm: boneRot(BAR.len, (t) => { const e = sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 2.35, 2.8))), sq = Math.sin(TAU * 1.5 * t) * seg(t, 0.6, 0.8); return [85 * e + 3 * sq * e, 0, 35 * e - 4 * sq * e]; }),
+    right_arm: boneRot(BAR.len, (t) => {
+      const e = sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 2.35, 2.8)));
+      const pump = BAR.hits.reduce((a, h, n) => a + (n === BAR.hits.length - 1 ? 1.6 : 1) * (-25 * sm(seg(t, h - 0.15, h)) * (1 - seg(t, h, h + 0.05)) + 30 * Math.sin(PI * seg(t, h, h + 0.2))), 0);
+      return [85 * e + pump * e, 0, -35 * e];
+    }),
+    mantle: { rotation: [K(0, [0, 0, 0]), K(0.45, [-12, 0, 0], 'smooth'), K(2.1, [-12, 0, 0]), K(2.2, [-22, 0, 0]), K(2.8, [0, 0, 0], 'smooth')] },
+    sword: hover(BAR.len),
     ...SOUL.soul_barrage,
   } });
 

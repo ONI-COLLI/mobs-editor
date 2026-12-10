@@ -154,6 +154,26 @@ const impact = (fx, at) => { fx.emit('crit', at, 14, 0.15, 0.15, 0.1, 0.35); fx.
 /** знак под ногами тлеет: язычки душевного пламени по кругу */
 const sigilGlow = (fx, k, every = 5, n = 2) => { if (k % every) return; for (let i = 0; i < n; i++) { const a = Math.random() * 2 * Math.PI, r = 0.45 + Math.random() * 0.3; fx.emit('soul_fire_flame', [Math.cos(a) * r, 0.05, Math.sin(a) * r], 0, 0, 1, 0, 0.02); } };
 // вихрь душ: копия VORTEX из abyss_lich_anims.mjs (кольцо 3 → 15 душ, радиус в пикселях модели)
+// blade_orbit — копия ORB из styles/examples/abyss_lich_anims.mjs: меч в системе root, root крутится на −720°
+const ORBIT_FX = (() => {
+  const TAU = 2 * Math.PI, mix = (a, b, p) => a + (b - a) * p, l3 = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
+  const PS = [9.5, 20, -2.5], H = [3, 46, -3], C = [17, 22, -1];
+  const spinEnv = (t) => smT(segT(t, 0.55, 0.9)) * (1 - smT(segT(t, 2.2, 2.55)));
+  const rootYaw = (t) => 25 * smT(segT(t, 0, 0.5)) * (1 - smT(segT(t, 0.5, 0.75))) - 720 * smT(segT(t, 0.55, 2.4));
+  const spin = (t) => 1080 * eInT(segT(t, 0, 0.55)) + 2520 * segT(t, 0.55, 2.15) + 300 * eOutT(segT(t, 2.15, 2.45));
+  const rise = (t) => 4 * smT(segT(t, 0, 0.5)) * (1 - smT(segT(t, 2.45, 2.8))) + 1.5 * Math.sin(TAU * 2 * t) * spinEnv(t);
+  const toWorld = (p, t) => { const a = (rootYaw(t) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c + p[2] * s, p[1] + rise(t), -p[0] * s + p[2] * c]; };
+  /** концы клинка и центр в блоках (мир) */
+  const blade = (t) => {
+    const w = smT(segT(t, 0, 0.45)), o = eOutT(segT(t, 0.5, 0.75)), c = smT(segT(t, 2.15, 2.45));
+    const phi = (-18 * o * (1 - c) * Math.PI) / 180, R = 34 + 8 * smT(segT(t, 0.8, 1.6)) * (1 - smT(segT(t, 1.9, 2.15))) + 2 * Math.sin(TAU * 2 * t);
+    const ctr = l3(l3(l3(PS, H, w), [R * Math.cos(phi), 19 + 2.5 * Math.sin(TAU * 1.2 * t), R * Math.sin(phi)], o), C, c);
+    const th = (spin(t) * Math.PI) / 180, d = [-Math.sin(th) * 14, 0, -Math.cos(th) * 14];
+    const W = (p) => U(...toWorld(p, t));
+    return { c: W(ctr), a: W(ctr.map((v, i) => v + d[i])), b: W(ctr.map((v, i) => v - d[i])), R };
+  };
+  return { spinEnv, blade };
+})();
 const VORTEX_FX = (() => {
   const burst = 4.5, N = 15, PI = Math.PI, TAU = 2 * PI;
   const arrive = (i) => (i < 3 ? 0 : 0.6 + 0.3 * (i - 3));
@@ -279,14 +299,19 @@ EFFECTS.abyss_lich = {
     if (k === 29) groundHit(fx, U(0, 0, -20.5), 3);
     if (k > 29 && k < 40 && k % 3 === 0) fx.emit('campfire_cosy_smoke', U(0, 0, -20.5), 2, 0.3, 0.05, 0.3, 0.02);
   },
-  // меч плашмя кружит вокруг лича: серп рассекает воздух, по следу — пламя
+  // пила: над головой меч раскручивается в вихре искр → срыв с хлопком → концы клинка режут круги пламенем,
+  // под кругом поднимается пыль скалка → меч возвращается в руку со звоном
   blade_orbit(k, fx) {
-    const t = k * TICK; if (t < 0.2 || t > 2.2) return;
-    const env = smT(segT(t, 0, 0.35)) * (1 - smT(segT(t, 2.05, 2.4))), s = smT(segT(t, 0.2, 2.2)), th = ((-14.7 + 720 * s) * Math.PI) / 180, R = (9.8 + (16 - 9.8) * env) / 16;
-    const p = [R * Math.cos(th), (20 - 2 + 3 * Math.sin(2 * th)) / 16, R * Math.sin(th)];
-    fx.emit('soul_fire_flame', p, 3, 0.06, 0.06, 0.06, 0.01);
-    if (k % 3 === 0) fx.emit('sweep_attack', p, 1, 0, 0, 0, 0);
-    if (k % 2 === 0) fx.emit('end_rod', p, 1, 0.1, 0.05, 0.1, 0.01);
+    const t = k * TICK, B = ORBIT_FX.blade(t), e = ORBIT_FX.spinEnv(t);
+    if (t < 0.5) { fx.emit('enchant', B.c, 3, 0.3, 0.1, 0.3, 0.4); if (k % 2 === 0) { fx.emit('end_rod', B.a, 1, 0.02, 0.02, 0.02, 0.01); fx.emit('end_rod', B.b, 1, 0.02, 0.02, 0.02, 0.01); } }
+    if (k === 11) { fx.emit('sweep_attack', B.c, 2, 0.3, 0.1, 0.3, 0); fx.emit('soul', B.c, 10, 0.3, 0.2, 0.3, 0.05); fx.emit('sculk_charge_pop', B.c, 0); }
+    if (e > 0.3) {
+      for (const p of [B.a, B.b]) fx.emit('soul_fire_flame', p, 2, 0.04, 0.04, 0.04, 0.005);
+      if (k % 3 === 0) fx.emit('sweep_attack', B.c, 1, 0, 0, 0, 0);
+      if (k % 2 === 0) fx.emit('end_rod', B.a, 1, 0.05, 0.02, 0.05, 0.01);
+      if (k % 4 === 0) { const g = [B.c[0], 0.05, B.c[2]]; fx.emit('block', g, 3, 0.25, 0.02, 0.25, 0.04, { color: '#0f4d55' }); fx.emit('sculk_soul', g, 1, 0.2, 0, 0.2, 0.01); }
+    }
+    if (k === 49) { impact(fx, B.c); fx.emit('soul_fire_flame', B.c, 8, 0.15, 0.1, 0.15, 0.03); }
   },
   // меч вонзается перед личем → души ныряют в знак → шесть душ вырываются и кружат над головой
   soul_summon(k, fx) {

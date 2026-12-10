@@ -7,7 +7,8 @@
 // Атаки босса (запуск из MythicMobs: state{s=<имя>}):
 //   sword_throw — метание меча: сильный замах, меч летит копьём ~7 блоков к цели, вонзается, разворачивается и возвращается
 //   blade_fall  — падение клинка: меч взмывает над головой, вращается и обрушивается перед личем
-//   blade_orbit — вихрь: меч плашмя кружит вокруг лича двумя кругами
+//   blade_orbit — пила: меч раскручивается над головой, срывается и, вращаясь, режет два широких круга (~2.5 блока);
+//                  лич крутится вслед за ним, как метатель молота, и ловит меч рукой
 //   soul_summon — призыв: меч вонзается в землю, три души ныряют в знак, вылетают шесть и кружат кольцом над головой
 //   slash       — ближний: меч плашмя рассекает полукругом перед личем справа налево (~1.5 блока)
 //   thrust      — ближний: выпад — меч отходит назад и колет вперёд (~2 блока)
@@ -125,6 +126,32 @@ const VORTEX = (() => {
 /* хватка: где стоит игрок (мир, ~3 блока впереди, на уровне груди) и когда бьёт третья душа */
 const BAR = { tgt: [0, 16, -44], hits: [0.95, 1.3, 1.65, 2.1], len: 2.8 };
 
+/* ----- blade_orbit: всё в системе root — root крутится на −720°, меч держится у вытянутой правой руки ----- */
+const ORB = (() => {
+  const len = 2.8, PS = [9.5, 20, -2.5], H = [3, 46, -3], C = [17, 22, -1];
+  const spinEnv = (t) => sm(seg(t, 0.55, 0.9)) * (1 - sm(seg(t, 2.2, 2.55)));
+  const out = (t) => eOut(seg(t, 0.5, 0.75)), catchP = (t) => sm(seg(t, 2.15, 2.45)), rest = (t) => sm(seg(t, 2.45, 2.8));
+  const rootYaw = (t) => 25 * sm(seg(t, 0, 0.5)) * (1 - sm(seg(t, 0.5, 0.75))) - 720 * sm(seg(t, 0.55, 2.4));
+  // собственное вращение меча (пила): разгон над головой, быстро на круге, гаснет к поимке
+  const spin = (t) => 1080 * eIn(seg(t, 0, 0.55)) + 2520 * seg(t, 0.55, 2.15) + 300 * eOut(seg(t, 2.15, 2.45));
+  const swordLocal = (t) => {   // [позиция центра в системе root, угол φ, радиус]
+    const w = sm(seg(t, 0, 0.45)), o = out(t), c = catchP(t);
+    const phi = (-18 * o * (1 - c) * PI) / 180, R = 34 + 8 * sm(seg(t, 0.8, 1.6)) * (1 - sm(seg(t, 1.9, 2.15))) + 2 * Math.sin(TAU * 2 * t);
+    const O = [R * Math.cos(phi), 19 + 2.5 * Math.sin(TAU * 1.2 * t), R * Math.sin(phi)];
+    return lerp3(lerp3(lerp3(PS, H, w), O, o), C, c);
+  };
+  const sword = (t) => {
+    const r = rest(t), c = catchP(t), w = sm(seg(t, 0, 0.45));
+    const p = lerp3(sub(swordLocal(t), PS), [0, 0, 0], r);
+    const sp = spin(t), caught = -90 + Math.round(sp / 360) * 360;   // поймана: остриё вдоль руки (+X)
+    let ry = mix(sp, caught, c), rx = 90 * w;
+    const rz = 10 * Math.sin(TAU * 1.3 * t) * spinEnv(t) + 6 * damp(t - 2.45, 32, 8);
+    ry = mix(ry, Math.round(caught / 360) * 360, r); rx = mix(rx, 0, r);
+    return [...p, rx, ry, rz];
+  };
+  return { len, spinEnv, rootYaw, swordLocal, sword };
+})();
+
 const SOUL = {
   // три души покачиваются со сдвигом фаз и дышат, как желе; раз в цикл каждая делает оборот (вслед за флоришем меча)
   idle: soulKeys(4, (t, o) => {
@@ -168,10 +195,11 @@ const SOUL = {
       -10 * kick, o.s * 360 * eIn(seg(t, 0, 1.3)), -o.s * 35 * kick, 1 + 0.2 * kick, 1 - 0.3 * kick, 1 + 0.2 * kick];
   }),
   // встают поровну в кольцо и кружат ближе к личу навстречу мечу
-  blade_orbit: soulKeys(2.4, (t, o) => {
+  // души отбрасывает наружу центробежной силой, они клонятся по ходу вращения (крутятся вместе с root)
+  blade_orbit: soulKeys(ORB.len, (t, o) => {
     if (o.extra) return null;
-    const env = sm(seg(t, 0, 0.35)) * (1 - sm(seg(t, 2.05, 2.4))), a = mix(a0(o.P), ringAngle(o, o.i, 3), env) - TAU * sm(seg(t, 0.2, 2.2)), R = mix(r0(o.P), 9, env);
-    return [R * Math.cos(a) - o.P[0], (16 - o.P[1] + 2 * Math.sin(2 * a)) * env, R * Math.sin(a) - o.P[2], -20 * env, -deg(a - a0(o.P)) * env, 8 * Math.sin(3 * a) * env];
+    const e = ORB.spinEnv(t), a = a0(o.P), wob = Math.sin(TAU * 1.5 * t + o.i);
+    return [7 * Math.cos(a) * e, (3 + wob) * e, 7 * Math.sin(a) * e, -12 * e, 0, -o.s * 18 * e, 1 + 0.08 * e];
   }),
   // три души ныряют в знак у клинка → из знака вылетают все шесть и кружат кольцом над головой →
   // свои три возвращаются на места, запасные уходят обратно в знак
@@ -376,13 +404,8 @@ const SW = {
     const rx = A * Math.sin(ph) + 20 * aim * (1 - back) + 3 * damp(tau, 35, 8), ry = 1080 * eIn(sp) + 360 * back, rz = A * Math.cos(ph) + 6 * damp(tau, 40, 8);
     return [x, y, z, rx, ry, rz];
   }),
-  // плашмя кружит вокруг лича двумя кругами: радиус «дышит», меч то ныряет, то взмывает, клинок по касательной
-  blade_orbit: swordKeys(2.4, (t) => {
-    const env = sm(seg(t, 0, 0.35)) * (1 - sm(seg(t, 2.05, 2.4))), s = sm(seg(t, 0.2, 2.2));
-    const th = A0 + 720 * s, a = (th * PI) / 180, R = mix(Math.hypot(R0[0], R0[1]), 16 + 2 * Math.sin(4 * PI * s), env);
-    return [R * Math.cos(a) - R0[0], (-2 + 3 * Math.sin(2 * a)) * env, R * Math.sin(a) - R0[1],
-      15 * Math.sin(2 * a) * env, -(th - A0), 90 * env + 10 * Math.sin(3 * a) * env];
-  }),
+  // пила: над головой плашмя раскручивается → срывается на ~2.5 блока и режет круги, вращаясь вокруг себя → тянется к руке → в покой
+  blade_orbit: swordKeys(ORB.len, (t) => ORB.sword(t)),
   // встаёт перед личем, гаснущим вращением → вонзается → гудит (дрожь) и медленно проворачивается → выдёргивается и возвращается дугой
   soul_summon: swordKeys(2.6, (t) => {
     const p = eOut(seg(t, 0, 0.6)), d = eIn(seg(t, 0.6, 0.8)), ch = seg(t, 0.8, 2.2), back = sm(seg(t, 2.2, 2.6)), tau = t - 0.8;
@@ -830,18 +853,26 @@ export default (editor) => editor.batch(() => {
     ...SOUL.blade_fall,
   } });
 
-  /* ----- blade_orbit: вихрь — меч плашмя кружит вокруг лича 2.4 с ----- */
-  addAnim({ name: 'blade_orbit', length: 2.4, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(0.3, [0, 3, 0], 'smooth'), K(2.1, [0, 3, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.3, [4, 0, 0], 'smooth'), K(1.2, [4, -20, 0], 'smooth'), K(2.1, [4, 20, 0], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [10, 0, 0], 'smooth'), K(2.1, [10, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [0, 0, 70], 'smooth'), K(2.1, [0, 0, 75]), K(2.4, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [0, 0, -70], 'smooth'), K(2.1, [0, 0, -75]), K(2.4, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(0.3, [-15, 0, 0], 'smooth'), K(2.1, [-18, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(0.3, [-4, 0, 8], 'smooth'), K(2.1, [-4, 0, -8]), K(2.4, [0, 0, 0], 'smooth')] },
-    sword: SW.blade_orbit,
-    ...SOUL.blade_orbit,
-  } });
+  /* ----- blade_orbit: пила — меч режет круги, лич крутится за ним 2.8 с ----- */
+  {
+    const L = ORB.len, e = (t) => ORB.spinEnv(t), up = (t) => sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 0.5, 0.75)));
+    const fin = (t) => sm(seg(t, 2.45, 2.8)), jolt = (t) => damp(t - 2.45, 30, 8);   // поймал меч — рывок
+    const rootRot = boneRot(L, (t) => [0, ORB.rootYaw(t), 0]).rotation;
+    rootRot[rootRot.length - 1] = [L, 0, 0, 0, 'step'];   // −720° и 0 — одна и та же поза: в конце без раскрутки назад
+    addAnim({ name: 'blade_orbit', length: L, loop: 'once', bones: {
+      root: { rotation: rootRot, ...bonePos(L, (t) => [0, 4 * sm(seg(t, 0, 0.5)) * (1 - fin(t)) + 1.5 * Math.sin(TAU * 2 * t) * e(t), 0]) },
+      body: boneRot(L, (t) => [-6 * up(t) + 8 * e(t) + 3 * jolt(t), 0, 9 * e(t)]),
+      hi_head: boneRot(L, (t) => [14 * up(t) + 10 * e(t), -12 * e(t), 0]),
+      right_arm: boneRot(L, (t) => { const a = sm(seg(t, 0, 0.4)) * (1 - sm(seg(t, 0.5, 0.7))), s_ = Math.max(e(t), sm(seg(t, 0.5, 0.7)) * (1 - fin(t))); return [168 * a + 6 * Math.sin(TAU * 1.2 * t) * e(t), 0, 12 * a + 84 * s_ * (1 - a) - 5 * jolt(t)]; }),
+      left_arm: boneRot(L, (t) => [30 * up(t), 0, -20 * up(t) - 62 * e(t)]),
+      mantle: boneRot(L, (t) => [-8 * up(t) - 32 * e(t) + 4 * Math.sin(TAU * 3 * t) * e(t), 0, 10 * e(t)]),
+      plume: boneRot(L, (t) => [-10 * e(t), 0, 22 * e(t)]),
+      right_leg: boneRot(L, (t) => [-12 * e(t), 0, 14 * e(t)]),
+      left_leg: boneRot(L, (t) => [-8 * e(t), 0, 18 * e(t)]),
+      sword: SW.blade_orbit,
+      ...SOUL.blade_orbit,
+    } });
+  }
 
   /* ----- soul_summon: призыв душ 2.6 с ----- */
   addAnim({ name: 'soul_summon', length: 2.6, loop: 'once', bones: {

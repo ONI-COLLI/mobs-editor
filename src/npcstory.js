@@ -1,6 +1,6 @@
-// Сюжетные NPC MoggersAbyss — копия MoggersNpc/src/main/resources/npc/defaults/bundles/story.json:
-// путники, проводники по подземельям и секретные NPC, которые по цепочке флагов раскрывают лор
-// (Хранители Глубин, сеть Эха, мастер Тарен, Иара, приказ капитана). Ставятся в мир через /npc spawn <id>.
+// Сюжетные NPC MoggersAbyss — копия MoggersNpc/src/main/resources/npc/defaults/bundles/story.json (генерируются вместе).
+// Маршрут: сохранившаяся деревня → заброшенная шахта → кладбище хранителей → Резонансный страж → станция «Узел» →
+// Бирюзовый ключ Хранителей за 15 волн. В мир их ставит MoggersAbyss (AbyssStoryNpcs), каждого в своей постройке.
 export const STORY_BUNDLE = {
  "characters": {
   "vesta": {
@@ -281,6 +281,422 @@ export const STORY_BUNDLE = {
     "scared"
    ],
    "idle-every": 12
+  },
+  "elder": {
+   "name": {
+    "ru": "Староста Горан",
+    "en": "Elder Goran"
+   },
+   "color": "#e8d9a8",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/0a72790b06f74bda9b0b5eb99e91c6cc",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.bass",
+    "pitch": 0.95,
+    "variance": 0.04,
+    "every": 3,
+    "volume": 0.55
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "elder_road",
+   "idle-lines": [
+    {
+     "ru": "Площадь пуста… а раньше тут шумел рынок.",
+     "en": "The square is empty… it used to be a busy market."
+    },
+    {
+     "ru": "Ещё один путник с поверхности. Хорошо.",
+     "en": "Another traveller from the surface. Good."
+    },
+    {
+     "ru": "{c:#29dfd6}Узел{/c} всё ещё гудит. Слышишь?",
+     "en": "The {c:#29dfd6}Node{/c} still hums. Hear it?"
+    }
+   ],
+   "idle-poses": [
+    "hands_behind",
+    "look_around",
+    "sigh"
+   ],
+   "idle-every": 16
+  },
+  "brann": {
+   "name": {
+    "ru": "Бранн, кузнец",
+    "en": "Brann the Smith"
+   },
+   "color": "#e07a3a",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/6aeaedb223eb4a619467fa7741f68332",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.basedrum",
+    "pitch": 1.0,
+    "variance": 0.05,
+    "every": 2,
+    "volume": 0.6
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "brann_forge",
+   "idle-lines": [
+    {
+     "ru": "Тук…{p:6} тук…{p:6} эхо-металл не любит спешки.",
+     "en": "Clang…{p:6} clang…{p:6} echo metal hates haste."
+    },
+    {
+     "ru": "Хорошая кирка — половина пути.",
+     "en": "A good pick is half the way."
+    },
+    {
+     "ru": "Принесёшь пластины стража — сделаю из тебя крепость.",
+     "en": "Bring the guardian's plates and I'll make a fortress of you."
+    }
+   ],
+   "idle-poses": [
+    "rub_hands",
+    "stretch",
+    "look_around"
+   ],
+   "idle-every": 14
+  },
+  "node_keeper": {
+   "name": {
+    "ru": "Смотритель Узла",
+    "en": "Keeper of the Node"
+   },
+   "color": "#7fd1ff",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/84f3292c7b1b4ac8890d25c84cc9d356",
+   "slim": true,
+   "voice": {
+    "sound": "minecraft:block.note_block.xylophone",
+    "pitch": 1.2,
+    "variance": 0.06,
+    "every": 2,
+    "volume": 0.5
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "node_keeper",
+   "idle-lines": [
+    {
+     "ru": "Реактор держится. Пока.",
+     "en": "The reactor holds. For now."
+    },
+    {
+     "ru": "Ядро слышит шаги. Не шуми у гермодвери.",
+     "en": "The core hears footsteps. Don't make noise by the blast door."
+    },
+    {
+     "ru": "Четыре реле, пятнадцать волн, один ключ.",
+     "en": "Four relays, fifteen waves, one key."
+    }
+   ],
+   "idle-poses": [
+    "look_around",
+    "tap_foot",
+    "read_map"
+   ],
+   "idle-every": 14
+  },
+  "villager_baker": {
+   "name": {
+    "ru": "Пекарь Мира",
+    "en": "Mira the Baker"
+   },
+   "color": "#f0c27a",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/409f15dd6ef44380ad9a36c2e6332dd3",
+   "slim": true,
+   "voice": {
+    "sound": "minecraft:block.note_block.bell",
+    "pitch": 1.3,
+    "variance": 0.05,
+    "every": 3,
+    "volume": 0.4
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_baker",
+   "idle-lines": [
+    {
+     "ru": "Хлеб из грибной муки. Не морщись.",
+     "en": "Bread from mushroom flour. Don't wince."
+    },
+    {
+     "ru": "Свежий! Ну… почти.",
+     "en": "Fresh! Well… almost."
+    }
+   ],
+   "idle-poses": [
+    "rub_hands",
+    "yawn"
+   ],
+   "idle-every": 18
+  },
+  "villager_weaver": {
+   "name": {
+    "ru": "Ткачиха Ольда",
+    "en": "Olda the Weaver"
+   },
+   "color": "#c79bd8",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/ad67910044254c06bda95e4bd8a94149",
+   "slim": true,
+   "voice": {
+    "sound": "minecraft:block.note_block.harp",
+    "pitch": 1.25,
+    "variance": 0.05,
+    "every": 2,
+    "volume": 0.4
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_weaver",
+   "idle-lines": [
+    {
+     "ru": "Нитка за ниткой…",
+     "en": "Thread by thread…"
+    },
+    {
+     "ru": "Шерсти нет — ткём из паутины.",
+     "en": "No wool — we weave from cobwebs."
+    }
+   ],
+   "idle-poses": [
+    "look_up",
+    "scratch_head"
+   ],
+   "idle-every": 18
+  },
+  "villager_farmer": {
+   "name": {
+    "ru": "Земледелец Тис",
+    "en": "Tis the Farmer"
+   },
+   "color": "#9ccf6b",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/e1721_4493ac4e798ca844a23de8f57fa9c6038ebe0e66.png",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.banjo",
+    "pitch": 1.0,
+    "variance": 0.05,
+    "every": 2,
+    "volume": 0.45
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_farmer",
+   "idle-lines": [
+    {
+     "ru": "Грибы растут — и то хорошо.",
+     "en": "The mushrooms grow — that's something."
+    },
+    {
+     "ru": "Скалк на грядке — к беде.",
+     "en": "Sculk in the beds means trouble."
+    }
+   ],
+   "idle-poses": [
+    "look_around",
+    "stretch"
+   ],
+   "idle-every": 18
+  },
+  "villager_hunter": {
+   "name": {
+    "ru": "Охотник Ярг",
+    "en": "Yarg the Hunter"
+   },
+   "color": "#b08d57",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/c27e7d2047aa44879635e0b14cee3f1d",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.cow_bell",
+    "pitch": 0.9,
+    "variance": 0.05,
+    "every": 3,
+    "volume": 0.45
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_hunter",
+   "idle-lines": [
+    {
+     "ru": "Тш. Слышишь щелчки? Сенсор.",
+     "en": "Shh. Hear the clicks? A sensor."
+    },
+    {
+     "ru": "Крадись. Всегда крадись.",
+     "en": "Sneak. Always sneak."
+    }
+   ],
+   "idle-poses": [
+    "look_around",
+    "tap_foot"
+   ],
+   "idle-every": 18
+  },
+  "villager_herbalist": {
+   "name": {
+    "ru": "Травница Лея",
+    "en": "Leya the Herbalist"
+   },
+   "color": "#7fcf9f",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/ad67910044254c06bda95e4bd8a94149",
+   "slim": true,
+   "voice": {
+    "sound": "minecraft:block.note_block.chime",
+    "pitch": 1.4,
+    "variance": 0.05,
+    "every": 2,
+    "volume": 0.4
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_herbalist",
+   "idle-lines": [
+    {
+     "ru": "Этот корень лечит. Этот — убивает.",
+     "en": "This root heals. This one kills."
+    },
+    {
+     "ru": "Пахнет дождём. Здесь не бывает дождя.",
+     "en": "Smells like rain. It never rains here."
+    }
+   ],
+   "idle-poses": [
+    "read_map",
+    "sigh"
+   ],
+   "idle-every": 18
+  },
+  "villager_mason": {
+   "name": {
+    "ru": "Каменотёс Дуг",
+    "en": "Dug the Mason"
+   },
+   "color": "#a8a8a8",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/6aeaedb223eb4a619467fa7741f68332",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.basedrum",
+    "pitch": 0.8,
+    "variance": 0.04,
+    "every": 3,
+    "volume": 0.55
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_mason",
+   "idle-lines": [
+    {
+     "ru": "Камень помнит, кто его клал.",
+     "en": "Stone remembers who laid it."
+    },
+    {
+     "ru": "Эта стена пустая. Слышишь звук?",
+     "en": "This wall is hollow. Hear the sound?"
+    }
+   ],
+   "idle-poses": [
+    "scratch_head",
+    "rub_hands"
+   ],
+   "idle-every": 18
+  },
+  "villager_guard": {
+   "name": {
+    "ru": "Стражник Вел",
+    "en": "Vel the Guard"
+   },
+   "color": "#8fa3b8",
+   "skin": "https://skinsmc.s3.us-east-2.amazonaws.com/8df283373ff24f3ab62c1e8d93fbced6",
+   "slim": false,
+   "voice": {
+    "sound": "minecraft:block.note_block.snare",
+    "pitch": 1.0,
+    "variance": 0.05,
+    "every": 2,
+    "volume": 0.5
+   },
+   "poses": {
+    "idle": "idle",
+    "talk": "talk"
+   },
+   "interaction": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "dialogue": "villager_guard",
+   "idle-lines": [
+    {
+     "ru": "Пост сдал — пост принял. Некому сдавать.",
+     "en": "Post handed over — post taken. No one to hand it to."
+    },
+    {
+     "ru": "Из руин ночью идут… шаги.",
+     "en": "Footsteps come from the ruins at night."
+    }
+   ],
+   "idle-poses": [
+    "look_around",
+    "tap_foot",
+    "yawn"
+   ],
+   "idle-every": 18
   }
  },
  "dialogues": {
@@ -319,8 +735,8 @@ export const STORY_BUNDLE = {
      "choices": [
       {
        "text": {
-        "ru": "Что за деревни под землёй?",
-        "en": "What are the villages down here?"
+        "ru": "Куда идти дальше?",
+        "en": "Where to next?"
        },
        "next": "village"
       },
@@ -350,8 +766,8 @@ export const STORY_BUNDLE = {
     "village": {
      "pose": "point",
      "text": {
-      "ru": "{c:gold}Древние поселения{/c}. На каждом доме табличка: «ГИЛЬДИЯ» — кузнецы, ткачи, писцы, травники…{page}Гильдии прятали лучшее в тайниках. Ищи там, где пол звучит пусто.",
-      "en": "{c:gold}Ancient settlements{/c}. Every house has a sign: \"GUILD\" — smiths, weavers, scribes, herbalists…{page}The guilds hid their best in caches. Look where the floor sounds hollow."
+      "ru": "Ты в {c:gold}Древнем поселении{/c}, в Древних глубинах. Здесь безопасно — пока.{page}Дальше: {c:gold}шахты{/c} — в верхних пещерах Древних глубин, Тихих пещер и Скалкового леса. {c:#9fb8c8}Кладбище хранителей{/c} — в скалковых пустошах. {c:#29dfd6}Узел{/c} — в Эхо-пропасти, самой тихой части Бездны.",
+      "en": "You are in the {c:gold}Ancient Settlement{/c}, in the Ancient Depths. It's safe here — for now.{page}Next: the {c:gold}mines{/c} — in the upper caves of the Ancient Depths, the Silent Caverns and the Sculk Forest. The {c:#9fb8c8}Keepers' Graveyard{/c} — in the sculk wastes. The {c:#29dfd6}Node{/c} — in the Echo Chasm, the quietest part of the Abyss."
      },
      "next": "ask"
     },
@@ -451,8 +867,8 @@ export const STORY_BUNDLE = {
      "emotion": "thinking",
      "pose": "scratch_head",
      "text": {
-      "ru": "Ищи {c:gold}резной камень{/c} у перегородки — за ним пусто.{page}Но запомни: не всякий тайник для тебя. Некоторые оставили, чтобы ловить жадных.",
-      "en": "Look for the {c:gold}carved stone{/c} by the partition — it's hollow behind.{page}But remember: not every cache is meant for you. Some were left to catch the greedy."
+      "ru": "Ищи {c:gold}резной камень{/c} у перегородки — за ним пусто. В глубоких тайниках бывают {c:gold}обломки незерита{/c} и осколки эха — Бранну они пригодятся.{page}Но запомни: не всякий тайник для тебя. Некоторые оставили, чтобы ловить жадных.",
+      "en": "Look for the {c:gold}carved stone{/c} by the partition — it's hollow behind. Deep caches hold {c:gold}netherite scrap{/c} and echo shards — Brann will want them.{page}But remember: not every cache is meant for you. Some were left to catch the greedy."
      },
      "next": "ask"
     },
@@ -470,8 +886,8 @@ export const STORY_BUNDLE = {
     },
     "bye": {
      "text": {
-      "ru": "И ты. Если увидишь мою кирку — не бери. Она ещё работает.",
-      "en": "You too. If you see my pick — leave it. It's still working."
+      "ru": "Дальше — на {c:#9fb8c8}кладбище хранителей{/c}, в пустоши. Спроси там Неллу: она знает, зачем всё это копают.{p:10} И не бери мою кирку.",
+      "en": "Next — the {c:#9fb8c8}Keepers' Graveyard{/c} in the wastes. Ask Nella there: she knows why all this is being dug.{p:10} And leave my pick."
      },
      "next": "end"
     }
@@ -500,6 +916,13 @@ export const STORY_BUNDLE = {
         "en": "What is under the graves?"
        },
        "next": "under"
+      },
+      {
+       "text": {
+        "ru": "Где первый ключ?",
+        "en": "Where is the first key?"
+       },
+       "next": "key"
       },
       {
        "text": {
@@ -548,6 +971,17 @@ export const STORY_BUNDLE = {
       "en": "You didn't. Nobody has made noise here in a long time."
      },
      "next": "end"
+    },
+    "key": {
+     "emotion": "thinking",
+     "actions": [
+      "flag:knows_node"
+     ],
+     "text": {
+      "ru": "Хранители спрятали его в {c:#29dfd6}Узле{/c}. Ядро отдаст ключ тому, кто его защитит, — это была их последняя воля.{page}Но сначала найди {c:#29dfd6}Резонансного стража{/c} в Древних глубинах. Без его брони Узел тебя не выпустит.",
+      "en": "The Keepers hid it in the {c:#29dfd6}Node{/c}. The core gives the key to whoever defends it — that was their last will.{page}But first find the {c:#29dfd6}Resonant Guardian{/c} in the Ancient Depths. Without its armour the Node won't let you out."
+     },
+     "next": "hello"
     }
    }
   },
@@ -573,10 +1007,7 @@ export const STORY_BUNDLE = {
         "ru": "Кто такой мастер Тарен?",
         "en": "Who was Master Taren?"
        },
-       "next": "taren",
-       "if": [
-        "flag:lore_echo_memory"
-       ]
+       "next": "taren"
       },
       {
        "text": {
@@ -710,8 +1141,8 @@ export const STORY_BUNDLE = {
       "sound:minecraft:entity.warden.heartbeat/0.9"
      ],
      "text": {
-      "ru": "Насосы встали. Сеть перегрелась. Город умирал.{page}И капитан цитадели отдал ядру приказ. Один. Эхо его запомнило — и вплело в голоса мёртвых.{page}Если хочешь знать слова — спроси того, кто первым их услышал. Его эхо бродит у сгоревшей станции.",
-      "en": "The pumps stopped. The network overheated. The city was dying.{page}And the citadel captain gave the core an order. Just one. The Echo remembered it — and wove it into the voices of the dead.{page}If you want the words — ask the one who heard them first. His echo wanders near the burnt station."
+      "ru": "Насосы встали. Сеть перегрелась. Город умирал.{page}И капитан цитадели отдал ядру приказ. Один. Эхо его запомнило — и вплело в голоса мёртвых.{page}Если хочешь знать слова — спроси того, кто первым их услышал. Его эхо бродит внутри {c:#29dfd6}Узла{/c}.",
+      "en": "The pumps stopped. The network overheated. The city was dying.{page}And the citadel captain gave the core an order. Just one. The Echo remembered it — and wove it into the voices of the dead.{page}If you want the words — ask the one who heard them first. His echo wanders inside the {c:#29dfd6}Node{/c}."
      },
      "next": "ask"
     },
@@ -792,8 +1223,8 @@ export const STORY_BUNDLE = {
      "emotion": "thinking",
      "pose": "think",
      "text": {
-      "ru": "Мы пробовали перезапустить ядро. Здесь.{p:15} Видишь, что осталось от станции?{page}Нужен был чертёж, сердечник, печать Иары… и три сигнала, которые сеть примет за живые. У нас не хватило времени.{p:10} У тебя — может быть.",
-      "en": "We tried to restart the core. Here.{p:15} See what is left of the station?{page}It needed a blueprint, a core, Iara's seal… and three signals the network would take for living ones. We ran out of time.{p:10} You might not."
+      "ru": "Мы пробовали перезапустить ядро. Здесь, в Узле.{p:15} Не успели: Бездна пришла раньше.{page}Нужны были чертёж, сердечник, печать Иары… и три сигнала, которые сеть примет за живые. Удержишь ядро — и пульт отдаст тебе первый ключ. Это начало.",
+      "en": "We tried to restart the core. Here, in the Node.{p:15} We ran out of time: the Abyss came first.{page}It needed a blueprint, a core, Iara's seal… and three signals the network would take for living ones. Hold the core — and the console will give you the first key. It's a start."
      },
      "next": "farewell"
     },
@@ -814,16 +1245,647 @@ export const STORY_BUNDLE = {
      "next": "end"
     }
    }
+  },
+  "elder_road": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "if": [
+      "flag:abyss_station_won"
+     ],
+     "else": "quest",
+     "emotion": "happy",
+     "pose": "cheer",
+     "text": {
+      "ru": "Ты удержал Узел!{p:10} Первый ключ Хранителей у тебя. Значит, Бездну ещё можно уговорить.{page}Остальные два ключа спят где-то глубже. Когда найдут их следы — я пошлю за тобой.",
+      "en": "You held the Node!{p:10} The first Keepers' key is yours. So the Abyss can still be persuaded.{page}The other two keys sleep somewhere deeper. When their trail is found, I'll send for you."
+     },
+     "next": "end"
+    },
+    "quest": {
+     "if": [
+      "flag:quest_started"
+     ],
+     "else": "first",
+     "text": {
+      "ru": "С чего начать, {name}?",
+      "en": "Where do we start, {name}?"
+     },
+     "next": "ask"
+    },
+    "first": {
+     "emotion": "thinking",
+     "actions": [
+      "flag:quest_started"
+     ],
+     "text": {
+      "ru": "Добро пожаловать в {c:gold}Древнее поселение{/c}. Мы живём тут, пока Бездна позволяет.{page}Слушай. Хранители Глубин оставили три ключа. {c:#29dfd6}Первый{/c} спрятан в станции {c:#29dfd6}«Узел»{/c} в Эхо-пропасти: пульт реактора отдаст его тому, кто удержит ядро до конца.{page}Голыми руками там не выстоять. Путь такой: шахта, кладбище, охота на стража — и только потом Узел.",
+      "en": "Welcome to the {c:gold}Ancient Settlement{/c}. We live here while the Abyss allows.{page}Listen. The Keepers of the Deep left three keys. The {c:#29dfd6}first{/c} is hidden in the {c:#29dfd6}\"Node\"{/c} station in the Echo Chasm: the reactor console gives it to whoever holds the core to the end.{page}You won't last there bare-handed. The way is: the mine, the graveyard, the hunt for the guardian — and only then the Node."
+     },
+     "next": "ask"
+    },
+    "ask": {
+     "choices": [
+      {
+       "text": {
+        "ru": "Куда идти сначала?",
+        "en": "Where do I go first?"
+       },
+       "next": "route"
+      },
+      {
+       "text": {
+        "ru": "Чем вооружиться?",
+        "en": "How do I gear up?"
+       },
+       "next": "gear"
+      },
+      {
+       "text": {
+        "ru": "Что случилось с этим местом?",
+        "en": "What happened to this place?"
+       },
+       "next": "story"
+      },
+      {
+       "text": {
+        "ru": "Я готов.",
+        "en": "I'm ready."
+       },
+       "next": "bye"
+      }
+     ],
+     "text": {
+      "ru": "Спрашивай.",
+      "en": "Ask."
+     }
+    },
+    "route": {
+     "pose": "point",
+     "text": {
+      "ru": "1. {c:gold}Заброшенная шахта{/c} — в верхних пещерах. Там старатель {c:#d9a05b}Хорст{/c}: алмазы, осколки эха, обломки незерита.{page}2. {c:#9fb8c8}Кладбище хранителей{/c} в скалковых пустошах — сундук в склепе и ответы у {c:#9fb8c8}Неллы{/c}.{page}3. {c:#29dfd6}Резонансный страж{/c} бродит здесь, в Древних глубинах: его пластины и сердце — лучшая броня.{page}4. Узел в Эхо-пропасти. Дорогу лучше всех знает картограф {c:#e0c48a}Веста{/c} — она у въезда.",
+      "en": "1. The {c:gold}Abandoned Mine{/c} — in the upper caves. Horst the prospector is there: diamonds, echo shards, netherite scrap.{page}2. The {c:#9fb8c8}Keepers' Graveyard{/c} in the sculk wastes — a chest in the crypt and answers from {c:#9fb8c8}Nella{/c}.{page}3. The {c:#29dfd6}Resonant Guardian{/c} roams here, in the Ancient Depths: its plates and heart make the best armour.{page}4. The Node in the Echo Chasm. Vesta the cartographer knows the way best — she is by the entrance."
+     },
+     "next": "ask"
+    },
+    "gear": {
+     "text": {
+      "ru": "Иди к кузнецу {c:#e07a3a}Бранну{/c}, у гильдии кузнецов. Он объяснит про эхо-снаряжение и про броню стража.",
+      "en": "Go to Brann the smith by the smiths' guild. He'll explain echo gear and the guardian's armour."
+     },
+     "next": "ask"
+    },
+    "story": {
+     "emotion": "sad",
+     "pose": "sigh",
+     "text": {
+      "ru": "Хранители строили всё вокруг сети {c:#29dfd6}Эха{/c}. Она хранила голоса умерших — и однажды стала повторять один приказ вместо живых.{page}Подробнее расскажет писец {c:#b5d68a}Орвин{/c}. Он копается в старых записях.",
+      "en": "The Keepers built everything around the {c:#29dfd6}Echo{/c} network. It kept the voices of the dead — and one day began repeating a single order instead of the living.{page}Orvin the scribe can tell you more. He digs through the old records."
+     },
+     "next": "ask"
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Возвращайся живым. И с ключом.",
+      "en": "Come back alive. And with the key."
+     },
+     "next": "end"
+    }
+   }
+  },
+  "brann_forge": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "pose": "nod",
+     "text": {
+      "ru": "Железо, алмаз, незерит, эхо, страж. По порядку, {name}. Что объяснить?",
+      "en": "Iron, diamond, netherite, echo, guardian. In order, {name}. What should I explain?"
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Эхо-снаряжение",
+        "en": "Echo gear"
+       },
+       "next": "echo"
+      },
+      {
+       "text": {
+        "ru": "Снаряжение стража",
+        "en": "Guardian gear"
+       },
+       "next": "guardian"
+      },
+      {
+       "text": {
+        "ru": "Где брать незерит?",
+        "en": "Where do I get netherite?"
+       },
+       "next": "netherite"
+      },
+      {
+       "text": {
+        "ru": "Спасибо.",
+        "en": "Thanks."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "echo": {
+     "pose": "think",
+     "text": {
+      "ru": "{c:#29dfd6}Эхо-руда{/c} лежит глубоко — от -55 до -20. Бери алмазной киркой, не хуже: выпадут {c:#29dfd6}самородки эха{/c}.{page}Восемь самородков вокруг компаса восстановления — {c:#29dfd6}заряженный осколок эха{/c}.{page}На кузнечном столе: шаблон улучшения незерита, незеритовая вещь и заряженный осколок. Получишь эхо-вещь.",
+      "en": "{c:#29dfd6}Echo ore{/c} lies deep — from -55 to -20. Mine it with a diamond pick or better: it drops {c:#29dfd6}echo nuggets{/c}.{page}Eight nuggets around a recovery compass make a {c:#29dfd6}charged echo shard{/c}.{page}At the smithing table: netherite upgrade template, a netherite item and a charged shard. You get an echo item."
+     },
+     "next": "hello"
+    },
+    "guardian": {
+     "emotion": "surprised",
+     "text": {
+      "ru": "Броня стража — из того, что носил {c:#29dfd6}Резонансный страж{/c}. Он бродит по Древним глубинам — редко, один на много сотен блоков.{page}С него — 4–6 {c:#29dfd6}пластин резонансного панциря{/c} и {c:#29dfd6}сердце резонанса{/c}. Четыре пластины крестом вокруг сердца — {c:gold}слиток стража{/c}.{page}Слиток и четыре заряженных осколка — {c:gold}катализатор резонанса{/c}. Эхо-вещь плюс катализатор на кузнечном столе — и вот она, вещь стража.",
+      "en": "Guardian armour is made from what the {c:#29dfd6}Resonant Guardian{/c} wore. It roams the Ancient Depths — rarely, one per many hundred blocks.{page}It drops 4–6 {c:#29dfd6}resonant carapace plates{/c} and a {c:#29dfd6}resonance heart{/c}. Four plates in a cross around the heart make a {c:gold}guardian ingot{/c}.{page}The ingot and four charged shards make a {c:gold}resonance catalyst{/c}. An echo item plus the catalyst at the smithing table — and there it is, guardian gear."
+     },
+     "next": "hello"
+    },
+    "netherite": {
+     "text": {
+      "ru": "{c:gold}Обломки незерита{/c} — в глубоких тайниках шахт и в сундуке кладбища хранителей. Шахтёры прятали лучшее за тайными стенами.",
+      "en": "{c:gold}Netherite scrap{/c} — in the deep mine caches and in the Keepers' graveyard chest. The miners hid the best behind secret walls."
+     },
+     "next": "hello"
+    },
+    "bye": {
+     "text": {
+      "ru": "Не благодари. Принеси пластины.",
+      "en": "Don't thank me. Bring plates."
+     },
+     "next": "end"
+    }
+   }
+  },
+  "node_keeper": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "if": [
+      "flag:abyss_station_won"
+     ],
+     "else": "brief",
+     "emotion": "happy",
+     "pose": "salute",
+     "text": {
+      "ru": "Ядро выстояло, {name}. {c:#29dfd6}Бирюзовый ключ Хранителей{/c} — твой.{page}Это первый из трёх. Янтарный и фиолетовый станция не хранит: их след ведёт глубже, туда, где Эхо ещё громче.",
+      "en": "The core held, {name}. The {c:#29dfd6}Turquoise Keepers' key{/c} is yours.{page}It is the first of three. The station keeps neither the amber nor the violet: their trail leads deeper, where the Echo is louder still."
+     },
+     "next": "end"
+    },
+    "brief": {
+     "emotion": "thinking",
+     "text": {
+      "ru": "Пришёл за ключом? Его отдаст пульт реактора — тому, кто удержит ядро все {c:#29dfd6}пятнадцать волн{/c}.",
+      "en": "Here for the key? The reactor console gives it — to whoever holds the core for all {c:#29dfd6}fifteen waves{/c}."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Как идёт оборона?",
+        "en": "How does the defence go?"
+       },
+       "next": "raid"
+      },
+      {
+       "text": {
+        "ru": "Я готов?",
+        "en": "Am I ready?"
+       },
+       "next": "ready"
+      },
+      {
+       "text": {
+        "ru": "Что это за станция?",
+        "en": "What is this station?"
+       },
+       "next": "what"
+      },
+      {
+       "text": {
+        "ru": "Позже.",
+        "en": "Later."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "raid": {
+     "pose": "point",
+     "text": {
+      "ru": "Нажми кнопку у реактора — и Бездна пойдёт на штурм. Держи {c:#29dfd6}четыре реле{/c}: пульт, холодильник, коммутатор, радиорубку.{page}На 5-й и 10-й волне будет передышка — чини, ешь, точи. На последних волнах приходят {c:#29dfd6}капитаны осады{/c}.",
+      "en": "Press the button by the reactor — and the Abyss storms in. Hold the {c:#29dfd6}four relays{/c}: control, cold room, switchboard, radio.{page}After waves 5 and 10 there is a breather — repair, eat, sharpen. The siege captains come in the last waves."
+     },
+     "next": "brief"
+    },
+    "ready": {
+     "text": {
+      "ru": "Эхо-снаряжение — минимум. Броня стража — лучше. Еда, стрелы, тотем. И друзья: в одиночку реле не удержать.",
+      "en": "Echo gear at least. Guardian armour is better. Food, arrows, a totem. And friends: you can't hold the relays alone."
+     },
+     "next": "brief"
+    },
+    "what": {
+     "emotion": "sad",
+     "text": {
+      "ru": "Узел связывал сеть Эха. Здесь пытались перезапустить ядро — и не успели. Внутри ещё бродит эхо того, кто пробовал.",
+      "en": "The Node bound the Echo network. Here they tried to restart the core — and ran out of time. The echo of the one who tried still wanders inside."
+     },
+     "next": "brief"
+    },
+    "bye": {
+     "text": {
+      "ru": "Гермодверь не закрывай.",
+      "en": "Leave the blast door open."
+     },
+     "next": "end"
+    }
+   }
+  },
+  "villager_baker": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Голодный? В Бездне без еды долго не протянешь.",
+      "en": "Hungry? You won't last long in the Abyss without food."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Что взять в дорогу?",
+        "en": "What should I take on the road?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Побольше еды на Узел: на штурме не до охоты. И помни — {c:gold}сон в Бездне не даёт отдыха{/c}, восстанавливайся едой.",
+      "en": "Plenty of food for the Node: no hunting during the siege. And remember — {c:gold}sleep in the Abyss brings no rest{/c}, heal with food."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_weaver": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Осторожно, не наступи на пряжу.",
+      "en": "Careful, don't step on the yarn."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Откуда паутина?",
+        "en": "Where do you get cobwebs?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Из шахт. Там пауки-проводники плетут сети по старым кабелям. Близко не подходи — они кусаются ядом.",
+      "en": "From the mines. Guide spiders weave nets along the old cables. Keep away — their bite is poison."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_farmer": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Тише, тише… грибница не любит шума.",
+      "en": "Quiet, quiet… the mycelium hates noise."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Что растёт в Бездне?",
+        "en": "What grows in the Abyss?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Грибы, мох, корни. В {c:#29dfd6}Скалковом лесу{/c} грибы с дом размером — бывшие сады Хранителей. Сады пережили садовников.",
+      "en": "Mushrooms, moss, roots. In the {c:#29dfd6}Sculk Forest{/c} the mushrooms are as big as houses — the Keepers' old gardens. The gardens outlived the gardeners."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_hunter": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Ходишь громко, {name}. Это плохо.",
+      "en": "You walk loudly, {name}. That's bad."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Как не разбудить скалк?",
+        "en": "How not to wake the sculk?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Где стража искать?",
+        "en": "Where to find the guardian?"
+       },
+       "next": "a1"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Крадись у сенсоров, не бей по шрикерам. Шерсть глушит шаги. И не бегай по бирюзовому — там слушают.",
+      "en": "Sneak near sensors, don't hit the shriekers. Wool muffles footsteps. And don't run on teal — something listens there."
+     },
+     "next": "hello"
+    },
+    "a1": {
+     "text": {
+      "ru": "Резонансный страж ходит по Древним глубинам, один на округу. Сначала услышишь — земля гудит. Не дерись с ним в первой броне.",
+      "en": "The Resonant Guardian walks the Ancient Depths, one per area. You hear it first — the ground hums. Don't fight it in your first armour."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_herbalist": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Ранен? Покажи.",
+      "en": "Hurt? Show me."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Как лечиться в Бездне?",
+        "en": "How do I heal in the Abyss?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Еда и зелья. Кровать здесь не поможет: спишь — а сил не прибавляется. Бери зелья лечения на Узел.",
+      "en": "Food and potions. A bed won't help here: you sleep, but no strength returns. Take healing potions to the Node."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_mason": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Ищешь работу или тайники?",
+      "en": "Looking for work or caches?"
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Как найти тайную стену?",
+        "en": "How do I find a secret wall?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Шахтёры клали {c:gold}резной камень{/c} у перегородки. Где резьба — там ход. Но если тайник слишком лёгкий — это приманка.",
+      "en": "The miners put a {c:gold}carved stone{/c} by the partition. Where there's carving, there's a passage. But if a cache comes too easy — it's bait."
+     },
+     "next": "hello"
+    }
+   }
+  },
+  "villager_guard": {
+   "start": "hello",
+   "nodes": {
+    "hello": {
+     "text": {
+      "ru": "Стой. А, живой. Проходи.",
+      "en": "Halt. Oh, a living one. Pass."
+     },
+     "choices": [
+      {
+       "text": {
+        "ru": "Есть ли другие деревни?",
+        "en": "Are there other villages?"
+       },
+       "next": "a0"
+      },
+      {
+       "text": {
+        "ru": "Бывай.",
+        "en": "See you."
+       },
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "pose": "nod",
+     "text": {
+      "ru": "Ступай осторожно.",
+      "en": "Walk carefully."
+     },
+     "next": "end"
+    },
+    "a0": {
+     "text": {
+      "ru": "Есть. Но треть из них — {c:#29dfd6}скалковые руины{/c}. Там никто не живёт. Там только слушают.",
+      "en": "Yes. But a third of them are {c:#29dfd6}sculk ruins{/c}. Nobody lives there. Only listening."
+     },
+     "next": "hello"
+    }
+   }
   }
  }
 };
 
-/** Где ставить каждого (подсказка во вкладке NPC). */
+/** Где появляется каждый NPC и его роль в сюжете: [место, роль]. */
 export const STORY_PLACES = {
- "vesta": "путница: у входа в Бездну, на дорогах между биомами",
- "horst": "подземелье: заброшенная шахта (каморка у лифта)",
- "nella": "подземелье: кладбище хранителей, у центрального кольца",
- "orvin": "древнее поселение: гильдия писцов, сидит (sit_block)",
- "hermit": "секрет: Эхо-пропасть; говорит, только если у игрока есть осколок эха",
- "taren_echo": "секрет: у сгоревшей станции в Void Deltas; полный разговор — после флагов lore_iara и lore_taren"
+ "elder": [
+  "Сохранившаяся деревня — центральная площадь",
+  "Начало пути: даёт цель (первый ключ в Узле) и маршрут шахта → кладбище → страж → Узел; после победы на станции благодарит"
+ ],
+ "brann": [
+  "Сохранившаяся деревня — у гильдии кузнецов",
+  "Прокачка: эхо-руда, заряженный осколок, эхо-вещи, слиток стража, катализатор резонанса"
+ ],
+ "orvin": [
+  "Сохранившаяся деревня — у гильдии писцов",
+  "Лор: записи мастеров, мастер Тарен (флаг lore_taren), тайник гильдии"
+ ],
+ "vesta": [
+  "Сохранившаяся деревня — у въезда",
+  "Проводник: где шахты, кладбище и Узел; намёк на Отшельника"
+ ],
+ "villager_baker": [
+  "Деревня — у гильдии пекарей",
+  "Житель: еда в дорогу, сон в Бездне не лечит"
+ ],
+ "villager_weaver": [
+  "Деревня — у гильдии ткачей",
+  "Житель: пауки-проводники в шахтах"
+ ],
+ "villager_farmer": [
+  "Деревня — у гильдии земледельцев",
+  "Житель: Скалковый лес — бывшие сады Хранителей"
+ ],
+ "villager_hunter": [
+  "Деревня — у гильдии охотников",
+  "Житель: как не будить скалк, где искать Резонансного стража"
+ ],
+ "villager_herbalist": [
+  "Деревня — у гильдии алхимиков",
+  "Житель: лечение едой и зельями"
+ ],
+ "villager_mason": [
+  "Деревня — у гильдии каменотёсов",
+  "Житель: резной камень и тайники-приманки в шахтах"
+ ],
+ "villager_guard": [
+  "Деревня — у площади",
+  "Житель: треть деревень — скалковые руины"
+ ],
+ "horst": [
+  "Заброшенная шахта — у входа",
+  "Шаг 1: тайники, алмазы, осколки эха, обломки незерита; приказ, по которому копают скалк-шахтёры; ведёт на кладбище"
+ ],
+ "nella": [
+  "Кладбище хранителей — у входа в склеп",
+  "Шаг 2: сеть Эха хранила голоса мёртвых (lore_echo_memory); говорит, что первый ключ в Узле, и посылает за стражем"
+ ],
+ "node_keeper": [
+  "Станция «Узел» — снаружи, у гермодвери",
+  "Шаг 4: как удержать реактор 15 волн; после победы — первый ключ (флаг abyss_station_won)"
+ ],
+ "taren_echo": [
+  "Станция «Узел» — внутри, у входа",
+  "Секрет: при lore_iara и lore_taren — приказ «Сохранить город любой ценой» и неудачный перезапуск ядра"
+ ],
+ "hermit": [
+  "Эхо-пропасть — в 24 блоках от станции",
+  "Секрет: говорит только с осколком эха; Иара, гибель города, башня, которую Эхо не помнит"
+ ]
 };

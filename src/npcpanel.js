@@ -14,7 +14,6 @@ import { playerModel } from './model.js';
 import { renderModel } from './render.js';
 import { BASE_POSES, GESTURES, IDLE_GESTURES, withRoot, playerPoseAnims, looksLikePlayer } from './npcposes.js';
 import { nodeEditor, dialoguePlayer, dialogueProblems, pickText } from './npcdialog.js';
-import { PLUGIN_BUNDLE } from './npctemplates.js';
 import { STORY_BUNDLE, STORY_PLACES } from './npcstory.js';
 
 const KEY = 'npc.bundle';
@@ -39,11 +38,10 @@ async function isSlim(dataURL) {
 }
 const VOICES = ['bit', 'hat', 'xylophone', 'bass', 'harp', 'pling', 'bell', 'chime', 'flute', 'guitar', 'iron_xylophone', 'cow_bell', 'didgeridoo', 'banjo', 'basedrum', 'snare'].map((s) => 'minecraft:block.note_block.' + s);
 // Диалоги из встроенных шаблонов плагина (npc/defaults/bundles/templates.json) — на них можно ссылаться, не описывая
-// всё, что встроено в плагин: шаблоны (templates.json) и сюжетные NPC (story.json)
-const BUILTIN = { characters: { ...PLUGIN_BUNDLE.characters, ...STORY_BUNDLE.characters }, dialogues: { ...PLUGIN_BUNDLE.dialogues, ...STORY_BUNDLE.dialogues } };
+// что встроено в плагин: сюжетные NPC (story.json). Тестовые шаблоны лаборатории (templates.json) сюда не входят
+const BUILTIN = STORY_BUNDLE;
 const PLUGIN_DIALOGUES = Object.keys(BUILTIN.dialogues);
 const PLUGIN_CHARACTERS = Object.keys(BUILTIN.characters);
-const TEMPLATE_DIALOGUES = Object.keys(PLUGIN_BUNDLE.dialogues);
 // Скины людей по теме Бездны (скалк, чумные доктора и аптекари, археологи древних городов) — работы авторов SkinsMC.
 // Картинки в репозиторий не копируются: редактор и плагин берут их по ссылке (у хранилища открыт CORS).
 const SKIN_HOST = 'https://skinsmc.s3.us-east-2.amazonaws.com/';
@@ -442,6 +440,7 @@ export function npcPanel() {
     return [
       h('div', { class: 'npc-title' }, icon('npc', 15), ' Персонаж'),
       idRow('character', id),
+      STORY_PLACES[id] ? h('div', { class: 'hint' }, h('b', null, 'Где появляется: '), STORY_PLACES[id][0], h('br'), h('b', null, 'Роль в сюжете: '), STORY_PLACES[id][1]) : null,
       row('Имя (рус.)', txt(c.name, 'ru', () => changed())),
       row('Имя (англ.)', txt(c.name, 'en', () => changed())),
       row('Цвет имени', h('input', { type: 'color', value: c.color || '#ffffff', onchange: (e) => { c.color = e.target.value; changed(); } })),
@@ -611,24 +610,6 @@ export function npcPanel() {
     if (c && !c.dialogue) c.dialogue = id;
     sel = { kind: 'dialogue', id }; changed(true);
   }
-  function addTemplates() {
-    let n = 0;
-    for (const t of TEMPLATES) {
-      const pc = PLUGIN_BUNDLE.characters[t.id];
-      if (pc && pc.skin) {   // в плагине шаблоны — люди в скинах по ссылке
-        B.characters[t.id] = JSON.parse(JSON.stringify({ ...pc, dialogue: t.id + '_demo' }));
-        B.sources[t.id] = { skin: pc.skin, slim: !!pc.slim }; n++; continue;
-      }
-      if (!lib.some((f) => f.path === t.file)) continue;
-      const [s, pitch, variance, every, volume] = t.voice;
-      B.characters[t.id] = { name: { ru: t.ru, en: t.en }, color: t.color, model: 'npc_' + t.id, voice: { sound: 'minecraft:block.note_block.' + s, pitch, variance, every, volume }, interaction: { width: 0.9, height: t.hit }, dialogue: t.id + '_demo' };
-      B.sources[t.id] = t.file; n++;
-    }
-    if (!n) return toast('В библиотеке нет папки NPC с шаблонами');
-    sel = { kind: 'character', id: TEMPLATES[0].id }; changed(true);
-    toast(`Добавлено персонажей: ${n}. Диалоги *_demo — из шаблонов плагина`);
-  }
-
   /* ---------- импорт и экспорт ---------- */
   const bundleJSON = () => {
     const out = { characters: {}, dialogues: B.dialogues, npcs: B.npcs };
@@ -654,13 +635,6 @@ export function npcPanel() {
     }
     sel = null; changed(true); toast('Набор загружен');
   }
-  function addPluginDialogues() {
-    const taken = TEMPLATE_DIALOGUES.filter((d) => d in B.dialogues);
-    if (taken.length && !confirm(`В наборе уже есть ${taken.join(', ')}. Заменить их текстами из плагина?`)) return;
-    for (const [id, d] of Object.entries(PLUGIN_BUNDLE.dialogues)) B.dialogues[id] = JSON.parse(JSON.stringify(d));
-    sel = { kind: 'dialogue', id: TEMPLATE_DIALOGUES[0] }; changed(true);
-    toast(`Диалоги плагина: ${TEMPLATE_DIALOGUES.join(', ')}. Правки заменят встроенные, когда архив распакуют на сервер`);
-  }
   /** Сюжетные NPC плагина (story.json): персонажи со скинами, диалоги, фразы и позы покоя — в набор, чтобы править и ставить. */
   function addStory() {
     const ids = Object.keys(STORY_BUNDLE.characters), taken = ids.filter((c) => c in B.characters);
@@ -672,7 +646,7 @@ export function npcPanel() {
     }
     for (const [id, d] of Object.entries(STORY_BUNDLE.dialogues)) B.dialogues[id] = JSON.parse(JSON.stringify(d));
     sel = { kind: 'character', id: ids[0] }; changed(true);
-    toast('Сюжетные NPC: ' + ids.map((id) => `${pick(STORY_BUNDLE.characters[id].name)} — ${STORY_PLACES[id]}`).join('; '));
+    toast(`Сюжетные NPC: ${ids.length}. Где появляется каждый и его роль — в карточке персонажа.`);
   }
   function newBundle() { if (!confirm('Начать новый набор NPC? Текущий будет очищен (скачайте его, если нужен).')) return; B = empty(); sel = null; changed(true); }
 
@@ -703,8 +677,6 @@ export function npcPanel() {
     h('div', { class: 'row' }, h('label', null, 'Набор'), nameInp,
       btn(icon('plus', 13), 'Новый набор', newBundle),
       btn([icon('up', 13), 'Импорт'], 'Загрузить бандл .json (например, экспорт редактора диалогов или templates.json плагина)', importBundle),
-      btn([icon('library', 13), 'Мобы-шаблоны'], 'Добавить четырёх NPC-мобов из library/NPC (Алхимик, Ловец, Вызыватель, Резонатор)', addTemplates),
-      btn([icon('film', 13), 'Диалоги плагина'], 'Загрузить диалоги, встроенные в плагин (alchemist_demo, trapper_demo, evoker_demo, resonator_demo): реплики, эмоции, позы, ответы и условия', addPluginDialogues),
       btn([icon('npc', 13), 'Сюжетные NPC'], 'Шесть NPC по сюжету Бездны: картограф Веста, старатель Хорст (шахта), Нелла (кладбище хранителей), писец Орвин (поселение) и два секретных — Отшельник тишины и Эхо мастера Тарена. Со скинами, диалогами, фразами и позами покоя', addStory),
       btn(icon('refresh', 13), 'Перечитать библиотеку', loadLib)),
     h('div', { class: 'npc-grid' }, listEl, formEl),

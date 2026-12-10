@@ -160,3 +160,28 @@ async function tx(mode, fn) {
 export const savedAtlas = () => tx('readonly', (s) => s.get('atlas')).catch(() => null);
 export const saveAtlas = (a) => tx('readwrite', (s) => s.put(a, 'atlas'));
 export const forgetAtlas = () => tx('readwrite', (s) => s.delete('atlas'));
+
+// ---------- клиент с серверов Mojang ----------
+const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
+
+/**
+ * Официальный client.jar последнего релиза прямо с серверов Mojang (сайт его не хранит и не пересылает):
+ * File для buildAtlas. `progress(получено, всего)` в байтах. Если браузер не пускает запрос (CORS, сеть) — ошибка.
+ */
+export async function downloadClient(progress = () => {}) {
+  const manifest = await (await fetch(MANIFEST)).json();
+  const id = manifest.latest.release;
+  const version = await (await fetch(manifest.versions.find((v) => v.id === id).url)).json();
+  const { url, size } = version.downloads.client;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('сервер Mojang ответил ' + res.status);
+  const reader = res.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    progress(got, size);
+  }
+  return new File(parts, `minecraft-${id}-client.jar`);
+}

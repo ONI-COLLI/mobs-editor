@@ -9,7 +9,7 @@ import { store } from './state.js';
 import { h, toast } from './util.js';
 import { icon } from './icons.js';
 import { colorOf, parseState, shapeOf, NATURAL, TRANSPARENT, GLOW } from './structblocks.js';
-import { buildAtlas, savedAtlas, saveAtlas, forgetAtlas } from './structatlas.js';
+import { buildAtlas, downloadClient, savedAtlas, saveAtlas, forgetAtlas } from './structatlas.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 /** Подземные постройки: порода вокруг скрыта сразу. */
@@ -548,13 +548,27 @@ export function structurePanel() {
     }
     const pickJar = h('input', { type: 'file', accept: '.jar,.zip', hidden: true, onchange: () => pickJar.files[0] && fromJar(pickJar.files[0]) });
     if (atlasFrom === 'local') texNote.replaceChildren(`Текстуры блоков — из клиента Minecraft (${atlas.source}), только на этом компьютере.`);
-    else if (atlasFrom === 'device') texNote.replaceChildren(`Текстуры — из вашего ${atlas.source}, хранятся только в этом браузере. `,
+    else if (atlasFrom === 'device') texNote.replaceChildren(`Текстуры — из ${atlas.source}, хранятся только в этом браузере. `,
       h('button', { class: 'btn small', onclick: async () => { await forgetAtlas(); loadAtlas(); } }, 'Убрать'));
     else texNote.replaceChildren(
-      'Блоки — приблизительными цветами: текстуры Minecraft сайт не хранит. Чтобы были текстуры игры, выберите свой клиент — файл ',
-      h('code', null, '.minecraft/versions/<версия>/<версия>.jar'),
-      '. Атлас соберётся прямо в браузере и останется только у вас. ',
-      h('button', { class: 'btn small', onclick: () => pickJar.click() }, 'Текстуры из игры…'), pickJar);
+      'Блоки — приблизительными цветами: текстуры Minecraft сайт не хранит. ',
+      h('button', { class: 'btn small', onclick: fromMojang }, 'Загрузить текстуры Minecraft'),
+      ' — браузер скачает официальный клиент игры с серверов Mojang (~30 МБ) и соберёт текстуры у вас; они останутся только в этом браузере. '
+        + 'Или выберите свой клиент — ',
+      h('code', null, '.minecraft/versions/<версия>/<версия>.jar'), ' ',
+      h('button', { class: 'btn small', onclick: () => pickJar.click() }, 'Свой .jar…'), pickJar);
+  }
+  async function fromMojang() {
+    let file;
+    try {
+      setBusy('Скачивание клиента Minecraft…');
+      file = await downloadClient((got, all) => setBusy(`Скачивание клиента Minecraft: ${Math.round(got / 1e6)} / ${Math.round(all / 1e6)} МБ`));
+    } catch (e) {
+      setBusy('');
+      toast('Серверы Mojang недоступны из браузера (' + e.message + '). Выберите свой .jar кнопкой «Свой .jar…».');
+      return;
+    }
+    await fromJar(file);
   }
   async function fromJar(file) {
     if (!index) return;

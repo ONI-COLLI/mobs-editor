@@ -63,7 +63,12 @@ export function createView3D() {
   const shadeBtn = iconBtn('cube', 'Затенение граней', () => { app.shading = !app.shading; for (const m of [view.material, view.glass]) { m.vertexColors = app.shading; m.needsUpdate = true; } shadeBtn.classList.toggle('active', app.shading); redraw(); }, true);
   const gridBtn = iconBtn('grid', 'Сетка пола', () => { grid.visible = north.visible = !grid.visible; gridBtn.classList.toggle('active', grid.visible); redraw(); }, true);
   const fxBtn = iconBtn('sparkle', 'Частицы, которые моб создаёт в игре во время анимации', () => { fx.enabled = !fx.enabled; store.set('fx.on', fx.enabled); fxBtn.classList.toggle('active', fx.enabled); redraw(); }, fx.enabled);
-  col.append(iconBtn('fit', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }), shadeBtn, gridBtn, fxBtn);
+  // кости, которые idle сжимает до нуля (запасные души, снаряды): в покое их не видно, кнопка показывает — чтобы править
+  let showSpares = store.get('view.spares', false);
+  const sparesBtn = iconBtn(showSpares ? 'eye' : 'eyeOff', 'Спрятанные кости: души и снаряды, которые анимация idle сжимает до нуля (в игре в покое их не видно). Нажмите — показать для правки', () => {
+    showSpares = !showSpares; store.set('view.spares', showSpares); sparesBtn.classList.toggle('active', showSpares); sparesBtn.replaceChildren(icon(showSpares ? 'eye' : 'eyeOff', 17)); pose(); updateSelection(); redraw();
+  }, showSpares);
+  col.append(iconBtn('fit', 'Показать модель целиком', () => { orbit.frame(view.bounds()); redraw(); }), shadeBtn, gridBtn, fxBtn, sparesBtn);
   const status3d = h('div', { class: 'nav-status' });
   holder.append(navCanvas, col, status3d);
   referenceLayer(holder, col, '3d', { onUnder: (on) => { renderer.setClearAlpha(on ? 0 : 1); redraw(); } });
@@ -109,7 +114,7 @@ export function createView3D() {
     updateSelection(); redraw();
   }
   const animOn = () => app.tab === 'mob' && app.anim.on && !!app.doc.anim;
-  function pose() { view.applyPose(animOn() ? app.doc.anim : null, app.anim.time); }
+  function pose() { view.applyPose(animOn() ? app.doc.anim : null, app.anim.time, showSpares); }
   function updateSelection() { tc.detach(); drawOutline(true); }
   function drawOutline(gizmo) {
     outline.clear();

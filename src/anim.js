@@ -27,6 +27,22 @@ export function sample(track, t, ch = 'rotation') {
   }
   return last.v;
 }
+/**
+ * Кости, спрятанные в покое: те, что анимация idle (или первая, если idle нет) в начале сжимает почти до нуля —
+ * запасные души, снаряды, луч. Модель держит их где-нибудь в стороне (например, под полом), а в игре их никогда
+ * не видно: BetterModel всегда что-то играет. В позе покоя редактор их не рисует (если не включено «показать»).
+ */
+export function restHidden(doc) {
+  const out = new Set(), list = doc.animations || [];
+  const a = list.find((x) => x.name === 'idle') || list[0];
+  if (!a) return out;
+  for (const [id, tr] of Object.entries(a.bones || {})) {
+    if (!tr.scale || !tr.scale.length) continue;
+    const v = sample(tr.scale, 0, 'scale');
+    if (v.every((x) => Math.abs(x) < 0.05)) out.add(id);
+  }
+  return out;
+}
 export function setKey(anim, boneId, ch, t, v, e) {
   t = snapT(t);
   const tracks = (anim.bones[boneId] ||= {}), track = (tracks[ch] ||= []);

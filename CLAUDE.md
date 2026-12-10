@@ -158,7 +158,7 @@ editor.setKey('walk', 'head', 'rotation', 0.5, [4, 0, 0], 'smooth');   // точ
 | `src/doc.js` | `Doc`: дерево модели, текстура (`img` — источник истины, `flush()` после правок), история, `allocUV` |
 | `src/anim.js` | ключи, интерполяция, заготовки анимаций, конвертация в/из Blockbench |
 | `src/paint.js`, `src/session.js` | кисти и мазки для интерфейса |
-| `src/render.js` | программный рендер (для агента и CLI) |
+| `src/render.js` | программный рендер (для агента и CLI). В позе покоя (без `anim`) не рисует кости, которые idle сжимает до нуля (`restHidden` в `anim.js`: запасные души, снаряды) — так же 3D-вид и предпросмотр; кнопка с глазом в 3D-виде показывает их для правки, `render({showSpares: true})` — в рендере |
 | `src/api.js` | API агента — добавляй новые возможности сюда, они появятся и в браузере, и в CLI |
 | `src/bbmodel.js` | экспорт/импорт `.bbmodel`, YAML MythicMobs |
 | `src/modelview.js`, `view3d.js`, `view2d.js`, `preview.js` | three.js-сцена и виды |

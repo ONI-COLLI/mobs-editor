@@ -1,7 +1,7 @@
 // Программный рендер модели в RGBA-буфер (ортографическая проекция, z-буфер).
 // Не зависит от браузера и WebGL — им пользуются API агента и консольная утилита, чтобы «увидеть» результат.
 import { cubeQuads, FACE_SHADE } from './model.js';
-import { sample } from './anim.js';
+import { sample, restHidden } from './anim.js';
 import { parseHex } from './util.js';
 
 const RAD = Math.PI / 180;
@@ -26,11 +26,11 @@ const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 export const VIEWS = { front: [180, 90], back: [0, 90], right: [90, 90], left: [-90, 90], top: [180, 1], bottom: [180, 179], iso: [215, 65], iso_back: [35, 65] };
 
 /** Мировые четырёхугольники всех видимых кубов в позе анимации. */
-export function worldQuads(doc, anim, time) {
-  const out = [];
+export function worldQuads(doc, anim, time, showSpares = false) {
+  const out = [], spares = anim || showSpares ? null : restHidden(doc);   // в покое — без спрятанных костей
   const walk = (list, parentM, po) => {
     for (const n of list) {
-      if (n.visible === false) continue;
+      if (n.visible === false || spares?.has(n.id)) continue;
       let rot = n.rotation, pos = [n.origin[0] - po[0], n.origin[1] - po[1], n.origin[2] - po[2]], sc = [1, 1, 1];
       const tr = n.type === 'bone' && anim && anim.bones[n.id];
       if (tr) {
@@ -61,7 +61,7 @@ export function renderModel(doc, opts = {}) {
   const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const r = norm(cross(f, up)), u = cross(r, f);
-  const quads = worldQuads(doc, opts.anim || null, opts.time || 0);
+  const quads = worldQuads(doc, opts.anim || null, opts.time || 0, !!opts.showSpares);
   const data = new Uint8ClampedArray(W * H * 4);
   const bg = opts.background ? parseHex(opts.background) : null;
   if (bg) for (let i = 0; i < W * H; i++) { data[i * 4] = bg.r; data[i * 4 + 1] = bg.g; data[i * 4 + 2] = bg.b; data[i * 4 + 3] = 255; }

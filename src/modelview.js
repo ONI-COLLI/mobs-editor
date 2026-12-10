@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { app } from './state.js';
 import { cubeQuads, FACE_SHADE } from './model.js';
-import { sample } from './anim.js';
+import { sample, restHidden } from './anim.js';
 
 const RAD = Math.PI / 180;
 const INSET = 0.02;
@@ -74,24 +74,27 @@ export class ModelView {
       }
     };
     add(doc.children, this.group, [0, 0, 0], true);
+    this.spares = restHidden(doc);   // спрятаны в покое (см. restHidden)
   }
-  /** Ставит кости в позу анимации на момент t (anim=null — исходная поза). */
-  applyPose(anim, t) {
+  /** Ставит кости в позу анимации на момент t (anim=null — исходная поза; кости, спрятанные в покое, не видны, если не showSpares). */
+  applyPose(anim, t, showSpares = false) {
     for (const [id, g] of this.objs) {
       const n = g.userData.node; if (n.type !== 'bone') continue;
       g.rotation.copy(g.userData.base); g.position.copy(g.userData.basePos); g.scale.set(1, 1, 1);
+      g.visible = n.visible !== false && (anim || showSpares || !this.spares?.has(id));
       const tr = anim && anim.bones[id]; if (!tr) continue;
       if (tr.scale) { const v = sample(tr.scale, t, 'scale'); g.scale.set(v[0], v[1], v[2]); }
       if (tr.rotation) { const v = sample(tr.rotation, t); g.rotation.x += v[0] * RAD; g.rotation.y += v[1] * RAD; g.rotation.z += v[2] * RAD; }
       if (tr.position) { const v = sample(tr.position, t); g.position.x += v[0]; g.position.y += v[1]; g.position.z += v[2]; }
     }
   }
-  pickables() { return this.meshes.filter((m) => m.userData.pick); }
+  pickables() { return this.meshes.filter((m) => { if (!m.userData.pick) return false; let v = true; m.traverseAncestors((o) => { if (!o.visible) v = false; }); return v; }); }
   touch() { if (this.texture) this.texture.needsUpdate = true; }
   bounds() {
     const box = new THREE.Box3();
     this.group.updateMatrixWorld(true);
-    for (const m of this.meshes) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+    const shown = (m) => { let v = true; m.traverseAncestors((o) => { if (!o.visible) v = false; }); return v && m.visible; };
+    for (const m of this.meshes) { if (!shown(m)) continue; m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
     if (box.isEmpty()) box.set(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 16, 8));
     return box;
   }

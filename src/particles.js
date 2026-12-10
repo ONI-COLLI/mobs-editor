@@ -136,7 +136,7 @@ const lerpP = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p);
 const cl01 = (v) => Math.max(0, Math.min(1, v));
 const segT = (t, a, b) => cl01((t - a) / (b - a));
 const smT = (p) => p * p * (3 - 2 * p), eInT = (p) => p * p, eOutT = (p) => 1 - (1 - p) * (1 - p);
-const SWORD0 = [9.5, 20, -2.5], SOUL_P = [[15, 12, -2], [-14, 9, -1], [-11, 26, 6]];
+const SWORD0 = [9.5, 20, -2.5], SOUL_P = [[15, 12, -2], [-14, 11, -1], [-11, 26, 6]];
 const TEAL = '#2fd6d6', DEEP = '#0b5b66';
 /** след: n частиц по отрезку a→b (в блоках) */
 const trail = (fx, kind, a, b, n, sp = 0.03, o) => { for (let i = 0; i < n; i++) fx.emit(kind, lerpP(a, b, (i + Math.random()) / n), 1, sp, sp, sp, 0.005, o); };

@@ -58,7 +58,7 @@ public final class StructureExport {
         graveyard();
         mine();
         mineRooms();
-        tower();
+
         station();
         altar();
         gateway();

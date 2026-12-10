@@ -10,6 +10,8 @@
 //   blade_orbit — вихрь: меч плашмя кружит вокруг лича двумя кругами
 //   soul_summon — призыв: меч вонзается в землю, три души ныряют в знак, вылетают шесть и кружат кольцом над головой
 //   block       — блок: меч встаёт плашмя поперёк груди, души сходятся щитом, удар встряхивает лича и меч
+//   block_hold  — блок, который держится (цикл): меч поперёк груди, дыхание, души у клинка; снимается сменой состояния
+//   block_hit   — удар по блоку (0.5 с): начинается и кончается в позе block_hold — играть поверх неё при каждом попадании
 //   parry       — парирование: меч резко отбивает удар взмахом снизу вверх справа налево, отскок, оборот и обратно
 //   curse       — проклятие: левая рука выбрасывается вперёд, левая душа бросается к цели
 // Души: по умолчанию три (soul_r, soul_l, soul_b); запасные soul_x1..x3 спрятаны под знаком (сжаты до нуля) и выходят
@@ -415,6 +417,26 @@ const DEF = {
     const tau = t - 0.27, kick = damp(tau, 32, 9), back = sm(seg(t, 0.45, 0.9));
     return [mix(-13, 0, back) + 1.5 * kick, mix(9, 0, back) + kick, mix(-9, 0, back), mix(15, 0, back) + 8 * kick, mix(-20, 0, back) + 360 * back, mix(120, 0, back) + 6 * kick];
   }),
+  // держит блок: всё в позе блока, лёгкое дыхание и дрожь клинка, души покачиваются (первый и последний ключ равны)
+  sword_hold: swordKeys(1.6, (t) => {
+    const b = Math.sin((TAU * t) / 1.6), w = Math.sin((2 * TAU * t) / 1.6);
+    return [GUARD[0], GUARD[1] + 0.5 * b, GUARD[2], 8 + 1.5 * w, 0, 90 + 1.2 * b];
+  }),
+  soul_hold: soulKeys(1.6, (t, o) => {
+    if (o.extra) return null;
+    const spot = [[12, 22, -12], [-12, 22, -12], [0, 14, -12]][o.i], b = Math.sin((TAU * t) / 1.6 + (o.i * TAU) / 3);
+    return [...add3(sub(spot, o.P), [0, 0.8 * b, 0]), 0, 10 * b, 0, 1 - 0.04 * b, 1 + 0.06 * b, 1 - 0.04 * b];
+  }),
+  // удар по блоку: из позы блока — толчок, дрожь, назад в позу
+  sword_hit: swordKeys(0.5, (t) => {
+    const hit = damp(t, 38, 8), pu = Math.sin(PI * seg(t, 0, 0.35));
+    return [GUARD[0], GUARD[1] + 0.6 * hit, GUARD[2] + 2 * pu, 8 + 6 * hit, 0, 90 + 4 * hit];
+  }),
+  soul_hit: soulKeys(0.5, (t, o) => {
+    if (o.extra) return null;
+    const spot = [[12, 22, -12], [-12, 22, -12], [0, 14, -12]][o.i], j = jel(t, 7, 18), pu = Math.sin(PI * seg(t, 0, 0.35));
+    return [...add3(sub(spot, o.P), [0, 0, 1.5 * pu]), 0, 0, 0, 1 + 0.35 * j, 1 - 0.3 * j, 1 - 0.4 * j];
+  }),
   soul_parry: soulKeys(0.9, (t, o) => {
     if (o.extra) return null;
     const e = Math.sin(PI * seg(t, 0.2, 0.55));
@@ -603,6 +625,32 @@ export default (editor) => editor.batch(() => {
     sigil: { scale: [K(0, [1, 1, 1]), K(0.45, [1, 1, 1]), K(0.52, [1.3, 1, 1.3]), K(1.2, [1, 1, 1], 'smooth')] },
     sword: DEF.sword_block,
     ...DEF.soul_block,
+  } });
+
+  /* ----- block_hold: блок держится (цикл 1.6 с) ----- */
+  addAnim({ name: 'block_hold', length: 1.6, loop: 'loop', bones: {
+    root: { position: [K(0, [0, -1, 0]), K(0.8, [0, -0.6, 0], 'smooth'), K(1.6, [0, -1, 0], 'smooth')] },
+    body: { rotation: [K(0, [10, 0, 0]), K(0.8, [9, 0, 0], 'smooth'), K(1.6, [10, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [-12, 0, 0]), K(0.8, [-10, 2, 0], 'smooth'), K(1.6, [-12, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [70, 0, -40]), K(0.8, [72, 0, -39], 'smooth'), K(1.6, [70, 0, -40], 'smooth')] },
+    left_arm: { rotation: [K(0, [75, 0, 40]), K(0.8, [77, 0, 39], 'smooth'), K(1.6, [75, 0, 40], 'smooth')] },
+    mantle: { rotation: [K(0, [4, 0, 0]), K(0.8, [6, 0, 0], 'smooth'), K(1.6, [4, 0, 0], 'smooth')] },
+    sigil: { rotation: [K(0, [0, 0, 0]), K(1.6, [0, 90, 0])], scale: [K(0, [1.1, 1, 1.1]), K(1.6, [1.1, 1, 1.1])] },
+    sword: DEF.sword_hold,
+    ...DEF.soul_hold,
+  } });
+
+  /* ----- block_hit: удар по блоку 0.5 с — из позы блока и обратно в неё ----- */
+  addAnim({ name: 'block_hit', length: 0.5, loop: 'once', bones: {
+    root: { position: [K(0, [0, -1, 0]), K(0.07, [0, -1.5, 3]), K(0.5, [0, -1, 0], 'smooth')] },
+    body: { rotation: [K(0, [10, 0, 0]), K(0.07, [-6, 0, 0]), K(0.25, [13, 0, 0], 'smooth'), K(0.5, [10, 0, 0], 'smooth')] },
+    hi_head: { rotation: [K(0, [-12, 0, 0]), K(0.07, [6, 0, 0]), K(0.25, [-14, 0, 0], 'smooth'), K(0.5, [-12, 0, 0], 'smooth')] },
+    right_arm: { rotation: [K(0, [70, 0, -40]), K(0.07, [58, 0, -35]), K(0.25, [72, 0, -40], 'smooth'), K(0.5, [70, 0, -40], 'smooth')] },
+    left_arm: { rotation: [K(0, [75, 0, 40]), K(0.07, [62, 0, 35]), K(0.25, [77, 0, 40], 'smooth'), K(0.5, [75, 0, 40], 'smooth')] },
+    mantle: { rotation: [K(0, [4, 0, 0]), K(0.07, [16, 0, 0]), K(0.5, [4, 0, 0], 'smooth')] },
+    sigil: { scale: [K(0, [1.1, 1, 1.1]), K(0.07, [1.35, 1, 1.35]), K(0.5, [1.1, 1, 1.1], 'smooth')] },
+    sword: DEF.sword_hit,
+    ...DEF.soul_hit,
   } });
 
   /* ----- parry: парирование 0.9 с — правая рука ведёт меч взмахом снизу вверх, отскок, оборот ----- */

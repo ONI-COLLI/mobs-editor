@@ -852,10 +852,14 @@ export const STORY_BUNDLE = {
      "else": "next_s",
      "emotion": "thinking",
      "text": {
-      "ru": "Пора на охоту: {c:#29dfd6}Резонансный страж{/c} бродит по Древним глубинам. Сначала услышишь гул. Его пластины и сердце неси кузнецу Бранну.",
-      "en": "Time to hunt: the {c:#29dfd6}Resonant Guardian{/c} roams the Ancient Depths. You'll hear the hum first. Bring its plates and heart to Brann the smith."
+      "ru": "Пора на охоту. Иди в {c:#29dfd6}скалковые руины{/c} — заброшенную деревню. На площади стоит {c:#29dfd6}Резонансный крикун{/c}: потопчись рядом, не крадучись, — на четвёртый крик из земли поднимется {c:#29dfd6}Резонансный страж{/c}.{page}Его пластины и сердце неси кузнецу Бранну.",
+      "en": "Time to hunt. Go to the {c:#29dfd6}sculk ruins{/c} — an abandoned village. On its square stands the {c:#29dfd6}Resonant Shrieker{/c}: walk near it without sneaking, and on the fourth shriek the {c:#29dfd6}Resonant Guardian{/c} rises from the ground.{page}Bring its plates and heart to Brann the smith."
      },
-     "next": "ask"
+     "next": "ask",
+     "actions": [
+      "command:abyss guide {player} ruins"
+     ],
+     "pose": "point"
     },
     "next_s": {
      "if": [
@@ -1063,11 +1067,12 @@ export const STORY_BUNDLE = {
     "key": {
      "emotion": "thinking",
      "actions": [
-      "flag:knows_node"
+      "flag:knows_node",
+      "command:abyss guide {player} ruins"
      ],
      "text": {
-      "ru": "Хранители спрятали его в {c:#29dfd6}Узле{/c}. Ядро отдаст ключ тому, кто его защитит, — это была их последняя воля.{page}Но сначала найди {c:#29dfd6}Резонансного стража{/c} в Древних глубинах. Без его брони Узел тебя не выпустит.",
-      "en": "The Keepers hid it in the {c:#29dfd6}Node{/c}. The core gives the key to whoever defends it — that was their last will.{page}But first find the {c:#29dfd6}Resonant Guardian{/c} in the Ancient Depths. Without its armour the Node won't let you out."
+      "ru": "Хранители спрятали его в {c:#29dfd6}Узле{/c}. Ядро отдаст ключ тому, кто его защитит, — это была их последняя воля.{page}Но сначала добудь броню {c:#29dfd6}Резонансного стража{/c}. Его зовёт крикун на площади {c:#29dfd6}скалковых руин{/c}. Без этой брони Узел тебя не выпустит.",
+      "en": "The Keepers hid it in the {c:#29dfd6}Node{/c}. The core gives the key to whoever defends it — that was their last will.{page}But first get the armour of the {c:#29dfd6}Resonant Guardian{/c}. The shrieker on the square of the {c:#29dfd6}sculk ruins{/c} calls it. Without that armour the Node won't let you out."
      },
      "next": "hello"
     }
@@ -1496,10 +1501,14 @@ export const STORY_BUNDLE = {
      "else": "next_s",
      "emotion": "thinking",
      "text": {
-      "ru": "Пора на охоту: {c:#29dfd6}Резонансный страж{/c} бродит по Древним глубинам. Сначала услышишь гул. Его пластины и сердце неси кузнецу Бранну.",
-      "en": "Time to hunt: the {c:#29dfd6}Resonant Guardian{/c} roams the Ancient Depths. You'll hear the hum first. Bring its plates and heart to Brann the smith."
+      "ru": "Пора на охоту. Иди в {c:#29dfd6}скалковые руины{/c} — заброшенную деревню. На площади стоит {c:#29dfd6}Резонансный крикун{/c}: потопчись рядом, не крадучись, — на четвёртый крик из земли поднимется {c:#29dfd6}Резонансный страж{/c}.{page}Его пластины и сердце неси кузнецу Бранну.",
+      "en": "Time to hunt. Go to the {c:#29dfd6}sculk ruins{/c} — an abandoned village. On its square stands the {c:#29dfd6}Resonant Shrieker{/c}: walk near it without sneaking, and on the fourth shriek the {c:#29dfd6}Resonant Guardian{/c} rises from the ground.{page}Bring its plates and heart to Brann the smith."
      },
-     "next": "ask"
+     "next": "ask",
+     "actions": [
+      "command:abyss guide {player} ruins"
+     ],
+     "pose": "point"
     },
     "next_s": {
      "if": [
@@ -1577,8 +1586,8 @@ export const STORY_BUNDLE = {
     "guardian": {
      "emotion": "surprised",
      "text": {
-      "ru": "Броня стража — из того, что носил {c:#29dfd6}Резонансный страж{/c}. Он бродит по Древним глубинам — редко, один на много сотен блоков.{page}С него — 4–6 {c:#29dfd6}пластин резонансного панциря{/c} и {c:#29dfd6}сердце резонанса{/c}. Четыре пластины крестом вокруг сердца — {c:gold}слиток стража{/c}.{page}Слиток и четыре заряженных осколка — {c:gold}катализатор резонанса{/c}. Эхо-вещь плюс катализатор на кузнечном столе — и вот она, вещь стража.",
-      "en": "Guardian armour is made from what the {c:#29dfd6}Resonant Guardian{/c} wore. It roams the Ancient Depths — rarely, one per many hundred blocks.{page}It drops 4–6 {c:#29dfd6}resonant carapace plates{/c} and a {c:#29dfd6}resonance heart{/c}. Four plates in a cross around the heart make a {c:gold}guardian ingot{/c}.{page}The ingot and four charged shards make a {c:gold}resonance catalyst{/c}. An echo item plus the catalyst at the smithing table — and there it is, guardian gear."
+      "ru": "Броня стража — из того, что носил {c:#29dfd6}Резонансный страж{/c}. Его зовёт {c:#29dfd6}Резонансный крикун{/c} на площади скалковых руин — четыре крика, и он здесь. Крикуну потом надо отдохнуть.{page}Со стража — 4–6 {c:#29dfd6}пластин резонансного панциря{/c} и {c:#29dfd6}сердце резонанса{/c}. Четыре пластины крестом вокруг сердца — {c:gold}слиток стража{/c}.{page}Слиток и четыре заряженных осколка — {c:gold}катализатор резонанса{/c}. Эхо-вещь плюс катализатор на кузнечном столе — и вот она, вещь стража.",
+      "en": "Guardian armour is made from what the {c:#29dfd6}Resonant Guardian{/c} wore. The {c:#29dfd6}Resonant Shrieker{/c} on the square of the sculk ruins calls it — four shrieks and it's here. The shrieker needs rest afterwards.{page}It drops 4–6 {c:#29dfd6}resonant carapace plates{/c} and a {c:#29dfd6}resonance heart{/c}. Four plates in a cross around the heart make a {c:gold}guardian ingot{/c}.{page}The ingot and four charged shards make a {c:gold}resonance catalyst{/c}. An echo item plus the catalyst at the smithing table — and there it is, guardian gear."
      },
      "next": "hello"
     },
@@ -1648,10 +1657,14 @@ export const STORY_BUNDLE = {
      "else": "next_s",
      "emotion": "thinking",
      "text": {
-      "ru": "Пора на охоту: {c:#29dfd6}Резонансный страж{/c} бродит по Древним глубинам. Сначала услышишь гул. Его пластины и сердце неси кузнецу Бранну.",
-      "en": "Time to hunt: the {c:#29dfd6}Resonant Guardian{/c} roams the Ancient Depths. You'll hear the hum first. Bring its plates and heart to Brann the smith."
+      "ru": "Пора на охоту. Иди в {c:#29dfd6}скалковые руины{/c} — заброшенную деревню. На площади стоит {c:#29dfd6}Резонансный крикун{/c}: потопчись рядом, не крадучись, — на четвёртый крик из земли поднимется {c:#29dfd6}Резонансный страж{/c}.{page}Его пластины и сердце неси кузнецу Бранну.",
+      "en": "Time to hunt. Go to the {c:#29dfd6}sculk ruins{/c} — an abandoned village. On its square stands the {c:#29dfd6}Resonant Shrieker{/c}: walk near it without sneaking, and on the fourth shriek the {c:#29dfd6}Resonant Guardian{/c} rises from the ground.{page}Bring its plates and heart to Brann the smith."
      },
-     "next": "hello"
+     "next": "hello",
+     "actions": [
+      "command:abyss guide {player} ruins"
+     ],
+     "pose": "point"
     },
     "next_s": {
      "if": [
@@ -1774,8 +1787,8 @@ export const STORY_BUNDLE = {
       "flag:step_station"
      ],
      "text": {
-      "ru": "Стой. В такой броне ты не дотянешь и до пятой волны.{page}Сначала — {c:#29dfd6}Резонансный страж{/c} в Древних глубинах. Из его пластин кузнец Бранн сделает броню. Потом приходи.",
-      "en": "Stop. In that armour you won't last to the fifth wave.{page}First — the {c:#29dfd6}Resonant Guardian{/c} in the Ancient Depths. Brann the smith makes armour from its plates. Then come back."
+      "ru": "Стой. В такой броне ты не дотянешь и до пятой волны.{page}Сначала — {c:#29dfd6}Резонансный страж{/c}: его зовёт крикун в скалковых руинах. Из его пластин кузнец Бранн сделает броню. Потом приходи.",
+      "en": "Stop. In that armour you won't last to the fifth wave.{page}First — the {c:#29dfd6}Resonant Guardian{/c}: the shrieker in the sculk ruins calls it. Brann the smith makes armour from its plates. Then come back."
      },
      "next": "brief"
     }
@@ -1956,10 +1969,13 @@ export const STORY_BUNDLE = {
     },
     "a1": {
      "text": {
-      "ru": "Резонансный страж ходит по Древним глубинам, один на округу. Сначала услышишь — земля гудит. Не дерись с ним в первой броне.",
-      "en": "The Resonant Guardian walks the Ancient Depths, one per area. You hear it first — the ground hums. Don't fight it in your first armour."
+      "ru": "В {c:#29dfd6}скалковых руинах{/c}. На площади — крикун не такой, как все: чёрный, с костяной пастью и светом внутри. Разбудишь его — придёт страж. Не дерись с ним в первой броне.",
+      "en": "In the {c:#29dfd6}sculk ruins{/c}. On the square there's a shrieker unlike the others: black, with a bone maw and light inside. Wake it and the guardian comes. Don't fight it in your first armour."
      },
-     "next": "hello"
+     "next": "hello",
+     "actions": [
+      "command:abyss guide {player} ruins"
+     ]
     }
    }
   },
@@ -2128,7 +2144,7 @@ export const STORY_PLACES = {
  ],
  "villager_hunter": [
   "Деревня — у гильдии охотников",
-  "Житель: как не будить скалк, где искать Резонансного стража"
+  "Житель: как не будить скалк; Резонансный страж — у крикуна в скалковых руинах (показывает дорогу)"
  ],
  "villager_herbalist": [
   "Деревня — у гильдии алхимиков",
@@ -2144,7 +2160,7 @@ export const STORY_PLACES = {
  ],
  "nella": [
   "Кладбище хранителей — у входа в склеп",
-  "Глава 4. Память Эха (lore_echo_memory); говорит, что первый ключ в Узле, и посылает за Резонансным стражем (глава 5 — охота, без NPC)"
+  "Глава 4. Память Эха (lore_echo_memory); говорит, что первый ключ в Узле, и посылает к Резонансному крикуну в скалковых руинах. Глава 5 — крикун зовёт стража, NPC там нет"
  ],
  "node_keeper": [
   "Станция «Узел» — снаружи, у гермодвери",

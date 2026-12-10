@@ -26,7 +26,8 @@
 //   soul_rain    — дождь душ: шесть душ кольцом высоко вверху, затем пикируют по одной в 3–4 блоках впереди
 //   soul_volley  — залп: лич призывает шесть новых душ веером над собой, они разворачиваются к цели и летят по одному ~7 блоков
 //   soul_stream  — поток: из сведённых ладоней одна за другой вылетают 18 душ, каждая со своим случайным отклонением до 10° от центра
-//   soul_beam    — луч: души кольцом перед ладонями, из кольца бьёт луч ~8 блоков, отдача отталкивает лича
+//   soul_beam    — луч в три стадии: души кольцом перед ладонями, из кольца бьёт луч; каждая стадия толще, длиннее и злее
+//                  (стадии BEAM3.stages: урон в MythicMobs — по стадиям, см. MOBS.md), отдача отталкивает лича всё дальше
 // Знаки поворота — см. CLAUDE.md «Анимации». У меча: +X — остриё (низ) уходит вперёд, Z — наклон вбок, Y — вращение вокруг клинка.
 
 import { BEAM } from './abyss_lich_ranged.mjs';
@@ -454,6 +455,12 @@ const DEF = {
   }),
 };
 
+/* луч в три стадии: [начало, конец, толщина, длина (масштаб Z), дрожь] — каждая стадия толще, длиннее и неистовее */
+const BEAM3 = { charge: 0.9, stages: [[0.9, 1.9, 0.7, 2.2, 0.1], [1.9, 2.9, 1.5, 2.6, 0.2], [2.9, 4.0, 2.7, 3.0, 0.3]], end: 4.2, len: 4.7 };
+const beamStage = (t) => BEAM3.stages.findIndex(([a, b]) => t >= a && t < b);
+const stageP = (t, n) => seg(t, BEAM3.stages[n][0], BEAM3.stages[n][1]);
+const bonePos = (len, f) => ({ position: swordKeys(len, (t) => [...f(t), 0, 0, 0]).position });
+
 const RANGED = {
   /* soul_bolt: в левой ладони из ничего собирается запасная душа (кружится, дрожит, растёт) → замах → бросок:
      душа летит по прямой далеко вперёд (~6 блоков) и тает; свои души тянутся к ладони и отшатываются при броске */
@@ -534,21 +541,27 @@ const RANGED = {
     }
     return null;
   }, { reserve: true }),
-  /* soul_beam: лич сводит руки перед собой, три души встают кольцом перед ладонями и раскручиваются →
-     из кольца бьёт луч (~8 блоков), дрожит по толщине, лича отталкивает назад → луч гаснет, души возвращаются */
-  soul_beam: soulKeys(3.2, (t, o) => {
+  /* soul_beam: лич сводит руки перед собой, три души встают кольцом перед ладонями и раскручиваются → луч в три стадии:
+     с каждой стадией кольцо шире, души крутятся быстрее и набухают → луч гаснет, души возвращаются */
+  soul_beam: soulKeys(BEAM3.len, (t, o) => {
     if (o.extra) return null;
-    const Rc = [0, 21, -12], spin = TAU * (0.6 * eIn(seg(t, 0.3, 1.1)) + 2.5 * seg(t, 1.1, 2.6)), th = (o.i * TAU) / 3 + spin;
-    const rp = sub(add3(Rc, [5 * Math.cos(th), 5 * Math.sin(th), 0]), o.P), p = sm(seg(t, 0.2, 0.8)), b = sm(seg(t, 2.6, 3.2));
-    const rz = -deg(spin) * p;
-    return [...lerp3(lerp3([0, 0, 0], rp, p), [0, 0, 0], b), 0, 0, mix(rz, Math.round(rz / 360) * 360, b), 1 + 0.1 * Math.sin(30 * t) * seg(t, 1.0, 1.1) * (1 - b)];
+    const Rc = [0, 21, -12], s3 = BEAM3.stages.map((_, n) => stageP(t, n));
+    const spin = TAU * (0.6 * eIn(seg(t, 0.3, BEAM3.charge)) + 1.4 * s3[0] + 2.4 * s3[1] + 4 * s3[2]), th = (o.i * TAU) / 3 + spin;
+    const R = 5 + 1.2 * sm(seg(t, 1.9, 2.05)) + 1.3 * sm(seg(t, 2.9, 3.05)), p = sm(seg(t, 0.2, 0.8)), b = sm(seg(t, BEAM3.end, BEAM3.len));
+    const rp = sub(add3(Rc, [R * Math.cos(th), R * Math.sin(th), 0]), o.P), rz = -deg(spin) * p, st = beamStage(t);
+    const sc = 1 + [0, 0.12, 0.28][Math.max(0, st)] * (st >= 0 ? 1 : 0) + (st >= 0 ? 0.04 * (st + 1) * Math.sin(35 * t) : 0);
+    return [...lerp3(lerp3([0, 0, 0], rp, p), [0, 0, 0], b), 0, 0, mix(rz, Math.round(rz / 360) * 360, b), mix(sc, 1, b)];
   }),
+  // луч: в начале каждой стадии вспышка (толщина резко выше и оседает), дальше дрожит с силой стадии; в конце гаснет
   beam: (len) => boneKeys(len, (t) => {
     const off = sub([0, 21, -7], BEAM);
-    if (t < 1.0 || t > 2.7) return null;
-    if (t < 1.15) { const q = eOut(seg(t, 1.0, 1.15)); return [...off, 0, 0, 0, mix(0.01, 1.3, q), mix(0.01, 1.3, q), mix(0.01, 2.6, q)]; }
-    if (t < 2.5) { const th = 1 + 0.15 * Math.sin(40 * t) + 0.1 * Math.sin(23 * t); return [...off, 0, 0, 0, th, th, 2.6]; }
-    const s = mix(1, 0.01, seg(t, 2.5, 2.7)); return [...off, 0, 0, 0, s, s, 2.6];
+    if (t < BEAM3.charge || t > BEAM3.end) return null;
+    const n = beamStage(t);
+    if (n < 0) { const s = mix(1, 0.01, seg(t, BEAM3.stages[2][1], BEAM3.end)), [, , th, L] = BEAM3.stages[2]; return [...off, 0, 0, 0, th * s, th * s, L]; }
+    const [a, , th, L, j] = BEAM3.stages[n], flare = Math.exp(-12 * (t - a)) * (0.6 + 0.3 * n), grow = n === 0 ? eOut(seg(t, a, a + 0.15)) : 1;
+    const w = th * grow * (1 + flare + j * (0.5 + 0.5 * Math.sin(40 * t)) + 0.5 * j * Math.sin(23 * t + n));
+    const Lp = n === 0 ? L * eOut(seg(t, a, a + 0.15)) : mix(BEAM3.stages[n - 1][3], L, eOut(seg(t, a, a + 0.15)));
+    return [...off, 0, 0, 0, w, w, Lp];
   }),
 };
 
@@ -857,18 +870,24 @@ export default (editor) => editor.batch(() => {
     } });
   }
 
-  /* ----- soul_beam: луч душ 3.2 с — руки сведены вперёд, отдача отталкивает лича ----- */
-  addAnim({ name: 'soul_beam', length: 3.2, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(1.0, [0, 0, 0]), K(1.15, [0, 0, 2]), K(2.5, [0, 0, 2.5]), K(3.2, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.6, [-5, 0, 0], 'smooth'), K(1.0, [-6, 0, 0]), K(1.1, [8, 0, 0]), K(2.5, [6, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.6, [-6, 0, 0], 'smooth'), K(1.1, [4, 0, 0]), K(2.5, [4, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [85, 0, -15], 'smooth'), K(1.0, [80, 0, -12]), K(1.1, [95, 0, -15]), K(2.5, [92, 0, -14]), K(3.2, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.6, [85, 0, 15], 'smooth'), K(1.0, [80, 0, 12]), K(1.1, [95, 0, 15]), K(2.5, [92, 0, 14]), K(3.2, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(1.1, [-10, 0, 0]), K(1.2, [-30, 0, 0]), K(2.5, [-28, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(1.1, [0, 0, 0]), K(1.2, [-12, 0, 0]), K(2.5, [-10, 0, 0]), K(3.2, [0, 0, 0], 'smooth')] },
-    sigil: { rotation: [K(0, [0, 0, 0]), K(3.2, [0, -540, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(1.0, [1.3, 1, 1.3], 'smooth'), K(2.5, [1.3, 1, 1.3]), K(3.2, [1, 1, 1], 'smooth')] },
-    sword: hover(3.2),
-    soul_beam: RANGED.beam(3.2),
-    ...RANGED.soul_beam,
-  } });
+  /* ----- soul_beam: луч душ в три стадии 4.7 с — руки сведены вперёд, отдача и дрожь растут со стадией ----- */
+  {
+    const L = BEAM3.len, E = BEAM3.end, st = BEAM3.stages, on = (t) => sm(seg(t, 0, 0.6)) * (1 - sm(seg(t, E, L)));
+    const push = (t) => 1.5 * sm(seg(t, st[0][0], st[0][0] + 0.15)) + 1.5 * sm(seg(t, st[1][0], st[1][0] + 0.15)) + 2.5 * sm(seg(t, st[2][0], st[2][0] + 0.15));
+    const jolt = (t) => st.reduce((a, [s0], n) => a + (n + 1) * damp(t - s0, 30, 9), 0);
+    const trem = (t) => { const n = beamStage(t); return n < 0 ? 0 : (n + 1) * Math.sin(47 * t); };
+    addAnim({ name: 'soul_beam', length: L, loop: 'once', bones: {
+      root: bonePos(L, (t) => [0.15 * trem(t), 0.1 * trem(t), push(t) * (1 - sm(seg(t, E, L)))]),
+      body: boneRot(L, (t) => [-6 * on(t) + (2 + 2 * Math.max(0, beamStage(t))) * (t >= st[0][0] && t < E ? 1 : 0) + 3 * jolt(t), 0, 0]),
+      hi_head: boneRot(L, (t) => [-6 * on(t) + 2 * jolt(t) + 0.6 * trem(t), 0, 0]),
+      right_arm: boneRot(L, (t) => [85 * on(t) + 6 * (t >= st[0][0] && t < E ? 1 : 0) + 3 * jolt(t) + 0.8 * trem(t), 0, -15 * on(t)]),
+      left_arm: boneRot(L, (t) => [85 * on(t) + 6 * (t >= st[0][0] && t < E ? 1 : 0) + 3 * jolt(t) + 0.8 * trem(t), 0, 15 * on(t)]),
+      mantle: boneRot(L, (t) => { const n = beamStage(t); return [-(n < 0 ? (t > st[0][0] && t < E ? 30 : 0) : [12, 22, 34][n]) * (1 - sm(seg(t, E, L))) - 3 * jolt(t), 0, 0]; }),
+      plume: boneRot(L, (t) => { const n = beamStage(t); return [-(n < 0 ? 0 : [6, 10, 16][n]) - 2 * jolt(t), 0, 0]; }),
+      sigil: { rotation: [K(0, [0, 0, 0]), K(L, [0, -900, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(0.9, [1.2, 1, 1.2], 'smooth'), K(1.9, [1.2, 1, 1.2]), K(2.0, [1.35, 1, 1.35]), K(2.9, [1.35, 1, 1.35]), K(3.0, [1.55, 1, 1.55]), K(E, [1.55, 1, 1.55]), K(L, [1, 1, 1], 'smooth')] },
+      sword: hover(L),
+      soul_beam: RANGED.beam(L),
+      ...RANGED.soul_beam,
+    } });
+  }
 });

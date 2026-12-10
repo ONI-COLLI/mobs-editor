@@ -335,14 +335,26 @@ EFFECTS.abyss_lich = {
       if (t > tf && t <= tf + 0.3 + 1e-6) { const d = T.map((v, j) => v - S[j]), L = Math.hypot(...d), u = d.map((v) => (v / L) * 120), at = (tt) => U(...S.map((v, j) => v + u[j] * eInT(segT(tt, tf, tf + 0.3)))); trail(fx, 'soul_fire_flame', at(t - TICK), at(t), 5); }
     }
   },
-  // души кольцом перед ладонями раскручиваются → луч: искры и пламя по всей длине, кольцо у основания → гаснет
+  // луч в три стадии (те же времена, что BEAM3 в анимации): на каждой стадии — вспышка, звуковое кольцо, луч гуще,
+  // длиннее и шире разбрасывает искры; на третьей — пламя у цели и дым из-под лича от отдачи
   soul_beam(k, fx) {
-    const t = k * TICK, Rc = U(0, 21, -12);
-    if (k >= 4 && k < 20) for (let i = 0; i < 3; i++) { const a = (i * 2 * Math.PI) / 3 + 2 * Math.PI * (0.6 * eInT(segT(t, 0.3, 1.1))); fx.emit('soul_fire_flame', [Rc[0] + Math.cos(a) * 0.31, Rc[1] + Math.sin(a) * 0.31, Rc[2]], 1, 0.02, 0.02, 0.02, 0.005); }
-    if (k >= 10 && k < 20) fx.emit('enchant', Rc, 5, 0.3, 0.3, 0.2, 0.4);
-    if (k === 20) { fx.emit('sonic_boom', Rc, 1, 0, 0, 0, 0); fx.emit('explosion', U(0, 21, -16), 1, 0, 0, 0, 0); fx.emit('gust', U(0, 21, -8), 2, 0.2, 0.2, 0.1, 0); }
-    if (k >= 20 && k <= 50) { for (let i = 0; i < 8; i++) fx.emit(i % 3 ? 'soul_fire_flame' : 'end_rod', U((Math.random() - 0.5) * 3, 21 + (Math.random() - 0.5) * 3, -7 - Math.random() * 128), 0, 0, 0, -1, 0.02); if (k % 5 === 0) fx.emit('sculk_charge_pop', Rc, 0); }
-    if (k >= 20 && k <= 50 && k % 4 === 0) fx.emit('campfire_cosy_smoke', [0, 0.2, 0.3], 1, 0.3, 0.05, 0.2, 0.02);
+    const t = k * TICK, Rc = U(0, 21, -12), ST = [[0.9, 1.9, 0.7, 2.2], [1.9, 2.9, 1.5, 2.6], [2.9, 4.0, 2.7, 3.0]];
+    if (k >= 4 && k < 18) for (let i = 0; i < 3; i++) { const a = (i * 2 * Math.PI) / 3 + k * 0.5; fx.emit('soul_fire_flame', [Rc[0] + Math.cos(a) * 0.31, Rc[1] + Math.sin(a) * 0.31, Rc[2]], 1, 0.02, 0.02, 0.02, 0.005); }
+    if (k >= 8 && k < 18) fx.emit('enchant', Rc, 5, 0.3, 0.3, 0.2, 0.4);
+    ST.forEach(([a, b, th, L], n) => {
+      const len = (48 * L) / 16, w = (th * 2) / 16;
+      if (k === Math.round(a * 20)) {
+        fx.emit('sonic_boom', Rc, 1, 0, 0, 0, 0); fx.emit('gust', U(0, 21, -8), 1 + n, 0.2, 0.2, 0.1, 0); fx.emit('sculk_charge_pop', Rc, 1 + n, 0.1, 0.1, 0.05, 0);
+        if (n) fx.emit('explosion', U(0, 21, -16), n, 0.1, 0.1, 0.1, 0);
+        fx.emit('sculk_charge_pop', [0, 0.1, 0], 2 + n, 0.3, 0, 0.3, 0);
+      }
+      if (t < a || t >= b) return;
+      for (let i = 0; i < 5 + 5 * n; i++) fx.emit(i % 3 ? 'soul_fire_flame' : 'end_rod', [(Math.random() - 0.5) * w * 1.5, 21 / 16 + (Math.random() - 0.5) * w * 1.5, -7 / 16 - Math.random() * len], 0, (Math.random() - 0.5) * (0.3 + 0.4 * n), (Math.random() - 0.5) * (0.3 + 0.4 * n), -1, 0.02 + 0.02 * n);
+      if (n >= 1 && k % (4 - n) === 0) fx.emit('crit', [0, 21 / 16, -7 / 16 - len], 4 * n, 0.2, 0.2, 0.2, 0.2);           // брызги у конца луча
+      if (n === 2) { fx.emit('soul', [0, 1, -7 / 16 - len], 2, 0.3, 0.3, 0.3, 0.05); if (k % 3 === 0) fx.emit('campfire_cosy_smoke', [0, 0.2, 0.4], 2, 0.3, 0.05, 0.2, 0.03); }
+      if (k % (6 - 2 * n) === 0) fx.emit('sculk_charge_pop', Rc, 0);
+    });
+    if (k === 80) fx.emit('soul', Rc, 12, 0.3, 0.3, 0.3, 0.05);                                                                // луч гаснет
   },
   // поток: у ладоней копится свечение; каждая из 18 душ — вспышка при вылете и след по своему направлению
   soul_stream(k, fx) {

@@ -11,6 +11,9 @@ import { ParticleFX, EMOTES, EMOTION_GESTURE } from './particles.js';
 import { END, condOk, doAction, list, pickText, richText } from './npcdialog.js';
 import { hologramSprite, layout, parse } from './npchologram.js';
 
+/** Сколько висит досказанная фраза покоя — как NpcActor.idleTicks: 3 с + тик на букву, не больше 10 с. */
+const idleHold = (letters) => Math.min(200, 60 + letters) / 20;
+
 const GAP = 22;            // расстояние между говорящими, в пикселях модели (16 = блок)
 
 let focused = null;   // клавиши листают последнюю открытую сцену (их может быть две: 3D-вид и предпросмотр)
@@ -37,6 +40,8 @@ export function dialogueStage(ctx) {
   let D = null, id = null, actors = new Map(), hist = [], pos = -1, token = 0;
   // страницы текущей реплики (как в игре: 4 строки), время печати страницы, выбор ответа
   let pages = [], pageIdx = 0, pageT = 0, choosing = false, sel = 0, clock = 0;
+  // после разговора NPC живёт сам по себе (idle-lines / idle-poses персонажа), как в игре; в редакторе — чаще
+  let idleIn = 0, idleLine = null;
   const page = () => pages[pageIdx] || { chars: [], end: 0 };
   const typingNow = () => pageT < page().end;
   const finishTyping = () => { pageT = page().end; };
@@ -88,9 +93,10 @@ export function dialogueStage(ctx) {
     if (pos >= 0) { applyActors(hist[pos]); boxText(); }
   }
   const actorOf = (sp) => actors.get(sp);
-  function play(a, name) { const x = name && a.anims.find((y) => y.name === name); a.anim = x || a.talk || a.idle; a.t = 0; }
+  function play(a, name) { const x = name && a.anims.find((y) => y.name === name); a.anim = x || a.talk || a.idle; a.after = null; a.t = 0; }
   function applyActors(step) {
-    for (const a of new Set(actors.values())) { a.anim = a.idle; a.t = 0; a.emote = null; }
+    for (const a of new Set(actors.values())) { a.anim = a.idle; a.after = null; a.t = 0; a.emote = null; }
+    idleLine = null; idleIn = 1.5;
     if (!step || step.end) return;
     const a = actorOf(step.speaker); if (!a) return;
     const g = EMOTION_GESTURE[step.emotion];
@@ -195,9 +201,16 @@ export function dialogueStage(ctx) {
   function anchorActor() { return actors.get('npc') || actors.values().next().value || null; }
   function drawHologram() {
     const step = hist[pos], a = anchorActor();
-    holo.sprite.visible = !!(a && step && !step.end);
+    holo.sprite.visible = !!(a && step);
     if (!holo.sprite.visible) return;
     holo.sprite.position.set(a.holder.position.x, a.top + 4, a.holder.position.z);   // + 0.25 блока, как табличка с именем
+    if (step.end) {   // разговор кончился: табличка с именем или фраза покоя
+      const w = app.dialogues.who(id, 'npc');
+      const nameColor = parseInt(String(w.color || '#ffffff').replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+      if (idleLine) holo.set({ name: w.name || '', nameColor, chars: idleLine.chars.filter((c) => c.t <= idleLine.t) }, Math.floor(clock * 10));
+      else holo.set({ name: w.name || '', nameColor, hint: 'ПКМ — поговорить' });
+      return;
+    }
     const w = app.dialogues.who(id, step.speaker);
     const name = step.speaker === 'narrator' ? '' : (w.name || '');
     const nameColor = step.speaker === 'narrator' || step.speaker === 'player' ? 0xaaaaaa : parseInt(String(w.color || '#aaaaaa').replace('#', '').padEnd(6, '0').slice(0, 6), 16);
@@ -241,11 +254,38 @@ export function dialogueStage(ctx) {
     else if (/^[1-9]$/.test(e.key)) { const cur = hist[pos]; const ch = cur && !cur.end ? choicesOf(cur) : []; const c = ch[+e.key - 1]; if (c) { choosing = true; go(c); } }
   });
 
+  /** Поведение NPC после разговора: фраза над головой (печатается, висит, гаснет) или поза покоя. */
+  function idleStep(dt) {
+    const a = anchorActor(); if (!a) return;
+    const idle = app.dialogues.who(id, 'npc').idle || { lines: [], poses: [], every: 14 };
+    if (idleLine) {
+      idleLine.t += dt;
+      const end = idleLine.chars.length ? idleLine.chars[idleLine.chars.length - 1].t : 0;
+      if (idleLine.t > end && a.anim === a.talk && !idleLine.calm) { a.anim = a.idle; a.t = 0; idleLine.calm = true; }
+      if (idleLine.t > end + idleHold(idleLine.chars.length)) { idleLine = null; idleIn = Math.max(2, idle.every / 4); }
+      return;
+    }
+    if (!idle.lines.length && !idle.poses.length) return;
+    if ((idleIn -= dt) > 0) return;
+    // в игре — раз в idle-every секунд (±30%), здесь вчетверо чаще, чтобы не ждать
+    idleIn = Math.max(2, idle.every / 4) * (0.7 + 0.6 * Math.random());
+    const sayLine = idle.lines.length && (!idle.poses.length || Math.random() < 0.55);
+    if (sayLine) {
+      const text = idle.lines[Math.floor(Math.random() * idle.lines.length)];
+      idleLine = { chars: (layout(parse(text))[0] || { chars: [] }).chars, t: 0 };
+      if (a.talk) { a.anim = a.talk; a.t = 0; }
+    } else {
+      const name = idle.poses[Math.floor(Math.random() * idle.poses.length)], x = a.anims.find((y) => y.name === name);
+      if (x) { a.anim = x; a.after = a.idle; a.t = 0; }
+    }
+  }
+
   /** Каждый кадр из цикла 3D-вида. Возвращает true, пока сцена жива (нужна перерисовка). */
   function update(dt) {
     if (!D) return false;
     clock += dt;
     if (typingNow()) pageT = Math.min(page().end, pageT + dt);
+    if (hist[pos]?.end) idleStep(dt);
     drawHologram();
     const now = performance.now() / 1000;
     for (const a of new Set(actors.values())) {
@@ -254,7 +294,7 @@ export function dialogueStage(ctx) {
       let t = a.t;
       if (an) {
         if (an.loop === 'loop') t %= Math.max(0.05, an.length);
-        else if (t > an.length) { if (an.loop === 'hold') t = an.length; else { a.anim = a.talk || a.idle; a.t = 0; t = 0; } }
+        else if (t > an.length) { if (an.loop === 'hold') t = an.length; else { a.anim = a.after || a.talk || a.idle; a.t = 0; t = 0; } }
       }
       a.view.applyPose(an, t);
       if (a.emote) {

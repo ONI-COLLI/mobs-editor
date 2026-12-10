@@ -12,9 +12,10 @@ import { exportBB, safeName } from './bbmodel.js';
 import { defaultAnimations, makeAnim, setKey } from './anim.js';
 import { playerModel } from './model.js';
 import { renderModel } from './render.js';
-import { BASE_POSES, GESTURES, withRoot, playerPoseAnims, looksLikePlayer } from './npcposes.js';
-import { nodeEditor, dialoguePlayer, dialogueProblems } from './npcdialog.js';
+import { BASE_POSES, GESTURES, IDLE_GESTURES, withRoot, playerPoseAnims, looksLikePlayer } from './npcposes.js';
+import { nodeEditor, dialoguePlayer, dialogueProblems, pickText } from './npcdialog.js';
 import { PLUGIN_BUNDLE } from './npctemplates.js';
+import { STORY_BUNDLE, STORY_PLACES } from './npcstory.js';
 
 const KEY = 'npc.bundle';
 const ID_RE = /^[a-z0-9_]+$/;
@@ -38,8 +39,11 @@ async function isSlim(dataURL) {
 }
 const VOICES = ['bit', 'hat', 'xylophone', 'bass', 'harp', 'pling', 'bell', 'chime', 'flute', 'guitar', 'iron_xylophone', 'cow_bell', 'didgeridoo', 'banjo', 'basedrum', 'snare'].map((s) => 'minecraft:block.note_block.' + s);
 // Диалоги из встроенных шаблонов плагина (npc/defaults/bundles/templates.json) — на них можно ссылаться, не описывая
-const PLUGIN_DIALOGUES = Object.keys(PLUGIN_BUNDLE.dialogues);
-const PLUGIN_CHARACTERS = Object.keys(PLUGIN_BUNDLE.characters);
+// всё, что встроено в плагин: шаблоны (templates.json) и сюжетные NPC (story.json)
+const BUILTIN = { characters: { ...PLUGIN_BUNDLE.characters, ...STORY_BUNDLE.characters }, dialogues: { ...PLUGIN_BUNDLE.dialogues, ...STORY_BUNDLE.dialogues } };
+const PLUGIN_DIALOGUES = Object.keys(BUILTIN.dialogues);
+const PLUGIN_CHARACTERS = Object.keys(BUILTIN.characters);
+const TEMPLATE_DIALOGUES = Object.keys(PLUGIN_BUNDLE.dialogues);
 // Скины людей по теме Бездны (скалк, чумные доктора и аптекари, археологи древних городов) — работы авторов SkinsMC.
 // Картинки в репозиторий не копируются: редактор и плагин берут их по ссылке (у хранилища открыт CORS).
 const SKIN_HOST = 'https://skinsmc.s3.us-east-2.amazonaws.com/';
@@ -454,11 +458,36 @@ export function npcPanel() {
       h('div', { class: 'wrap' }, chk(c, 'look-at-players', true, 'Поворачивается к игрокам (кроме сидящих и лежащих)'), chk(c, 'nameplate', true, 'Табличка с именем')),
       row('Хитбокс', nmb(c.interaction, 'width', 0.9, 0.1), h('span', { class: 'hint' }, '×'), nmb(c.interaction, 'height', 2, 0.1)),
       row('Диалог', sel_(c.dialogue || '', dialogueOptions('— молчит —'), (v) => { if (v) c.dialogue = v; else delete c.dialogue; changed(); })),
+      ...idleRows(c, anims, player),
       h('div', { class: 'npc-title' }, icon('sound', 15), ' Голос (звук на букву)'),
       row('Звук', h('input', { type: 'text', list: 'npc-voices', value: c.voice.sound || VOICES[0], onchange: (e) => { c.voice.sound = e.target.value.trim() || VOICES[0]; changed(); } }), datalist('npc-voices', VOICES)),
       row('Высота', nmb(c.voice, 'pitch', 1.2, 0.05), h('span', { class: 'hint' }, '±'), nmb(c.voice, 'variance', 0.06, 0.01)),
       row('Каждые N букв', nmb(c.voice, 'every', 2, 1), h('span', { class: 'hint' }, 'громк.'), nmb(c.voice, 'volume', 0.55, 0.05)),
       h('div', { class: 'wrap' }, h('button', { class: 'btn primary', onclick: () => { addNpc(id); } }, icon('plus', 13), 'Поставить в мир')),
+    ];
+  }
+
+  /** Сам по себе: фразы над головой и позы покоя, пока с NPC никто не говорит (idle-lines, idle-poses в плагине). */
+  function idleRows(c, anims, player) {
+    const lines = (c['idle-lines'] || []);
+    const area = h('textarea', { rows: 4, placeholder: 'По фразе на строку. Те же теги, что в диалогах: {name}, {c:gold}…{/c}, {p}, {shake}', value: lines.map((t) => pickText(t)).join('\n'),
+      onchange: (e) => {
+        const next = e.target.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        // фраза, которая не поменялась, сохраняет свой перевод (en)
+        const out = next.map((ru) => lines.find((t) => typeof t === 'object' && t.ru === ru) || ru);
+        if (out.length) c['idle-lines'] = out; else delete c['idle-lines'];
+        changed();
+      } });
+    const have = new Set(c['idle-poses'] || []);
+    const offer = player || !anims.length ? IDLE_GESTURES : [...new Set([...IDLE_GESTURES.filter((g) => anims.includes(g)), ...anims.filter((a) => !/^(idle|talk|walk|death|spawn)$/.test(a))])];
+    const title = (g) => (GESTURES.find((x) => x.id === g) || {}).title || g;
+    return [
+      h('div', { class: 'npc-title' }, icon('npc', 15), ' Сам по себе'),
+      h('div', { class: 'hint' }, 'Пока с NPC никто не говорит, а игрок рядом, он время от времени говорит одну из фраз над головой (вместо таблички с именем) или делает позу покоя. Посмотреть — доиграйте его диалог до конца в 3D-виде.'),
+      row('Фразы', area),
+      h('div', { class: 'npc-poses npc-idle' }, offer.map((g) => h('button', { class: 'btn' + (have.has(g) ? ' primary' : ''), title: player || GESTURES.some((x) => x.id === g) ? 'Жест ' + g : 'Анимация модели ' + g,
+        onclick: () => { if (have.has(g)) have.delete(g); else have.add(g); if (have.size) c['idle-poses'] = [...have]; else delete c['idle-poses']; changed(true); } }, title(g)))),
+      row('Раз в', nmb(c, 'idle-every', 14, 1), h('span', { class: 'hint' }, 'с, если игрок ближе'), nmb(c, 'idle-radius', 8, 1), h('span', { class: 'hint' }, 'бл.')),
     ];
   }
 
@@ -497,21 +526,22 @@ export function npcPanel() {
     if (speaker === 'npc') {
       cid = Object.keys(B.characters).find((c) => B.characters[c].dialogue === dialogueId)
         || Object.values(B.npcs).find((n) => n.dialogue === dialogueId)?.character
-        || PLUGIN_CHARACTERS.find((c) => PLUGIN_BUNDLE.characters[c].dialogue === dialogueId)
+        || PLUGIN_CHARACTERS.find((c) => BUILTIN.characters[c].dialogue === dialogueId)
         || Object.keys(B.characters)[0];
     }
-    const c = B.characters[cid] || PLUGIN_BUNDLE.characters[cid];
+    const c = B.characters[cid] || BUILTIN.characters[cid];
     if (!c) return { name: 'NPC', color: '#ffffff', model: null };
     let src = B.sources[cid];
     if (!src && c.skin) src = { skin: c.skin, slim: !!c.slim };   // персонаж плагина в скине игрока по ссылке
     if (!src) { const t = TEMPLATES.find((x) => x.id === cid); if (t && lib.some((f) => f.path === t.file)) src = t.file; }
-    return { name: pick(c.name) || cid, color: c.color || '#ffffff', model: src && !(typeof src === 'object' && !src.skin) ? prepare(src) : null };
+    const idle = { lines: (c['idle-lines'] || []).map((t) => pickText(t)), poses: c['idle-poses'] || [], every: c['idle-every'] || 14 };
+    return { name: pick(c.name) || cid, color: c.color || '#ffffff', model: src && !(typeof src === 'object' && !src.skin) ? prepare(src) : null, idle };
   }
 
   // дерево «Проекты» и 3D-сцена разговора берут диалоги и говорящих отсюда
   app.dialogues = {
     list: () => [...Object.keys(B.dialogues).map((id) => ({ id, d: B.dialogues[id], plugin: PLUGIN_DIALOGUES.includes(id) })),
-      ...PLUGIN_DIALOGUES.filter((id) => !(id in B.dialogues)).map((id) => ({ id, d: PLUGIN_BUNDLE.dialogues[id], plugin: true, builtIn: true }))],
+      ...PLUGIN_DIALOGUES.filter((id) => !(id in B.dialogues)).map((id) => ({ id, d: BUILTIN.dialogues[id], plugin: true, builtIn: true }))],
     who,
   };
 
@@ -625,11 +655,24 @@ export function npcPanel() {
     sel = null; changed(true); toast('Набор загружен');
   }
   function addPluginDialogues() {
-    const taken = PLUGIN_DIALOGUES.filter((d) => d in B.dialogues);
+    const taken = TEMPLATE_DIALOGUES.filter((d) => d in B.dialogues);
     if (taken.length && !confirm(`В наборе уже есть ${taken.join(', ')}. Заменить их текстами из плагина?`)) return;
     for (const [id, d] of Object.entries(PLUGIN_BUNDLE.dialogues)) B.dialogues[id] = JSON.parse(JSON.stringify(d));
-    sel = { kind: 'dialogue', id: PLUGIN_DIALOGUES[0] }; changed(true);
-    toast(`Диалоги плагина: ${PLUGIN_DIALOGUES.join(', ')}. Правки заменят встроенные, когда архив распакуют на сервер`);
+    sel = { kind: 'dialogue', id: TEMPLATE_DIALOGUES[0] }; changed(true);
+    toast(`Диалоги плагина: ${TEMPLATE_DIALOGUES.join(', ')}. Правки заменят встроенные, когда архив распакуют на сервер`);
+  }
+  /** Сюжетные NPC плагина (story.json): персонажи со скинами, диалоги, фразы и позы покоя — в набор, чтобы править и ставить. */
+  function addStory() {
+    const ids = Object.keys(STORY_BUNDLE.characters), taken = ids.filter((c) => c in B.characters);
+    if (taken.length && !confirm(`В наборе уже есть ${taken.join(', ')}. Заменить их сюжетными из плагина?`)) return;
+    for (const [id, c] of Object.entries(STORY_BUNDLE.characters)) {
+      const { skin, slim, ...rest } = JSON.parse(JSON.stringify(c));
+      B.characters[id] = { ...rest, model: 'npc_' + id };
+      B.sources[id] = { skin, slim: !!slim };
+    }
+    for (const [id, d] of Object.entries(STORY_BUNDLE.dialogues)) B.dialogues[id] = JSON.parse(JSON.stringify(d));
+    sel = { kind: 'character', id: ids[0] }; changed(true);
+    toast('Сюжетные NPC: ' + ids.map((id) => `${pick(STORY_BUNDLE.characters[id].name)} — ${STORY_PLACES[id]}`).join('; '));
   }
   function newBundle() { if (!confirm('Начать новый набор NPC? Текущий будет очищен (скачайте его, если нужен).')) return; B = empty(); sel = null; changed(true); }
 
@@ -662,6 +705,7 @@ export function npcPanel() {
       btn([icon('up', 13), 'Импорт'], 'Загрузить бандл .json (например, экспорт редактора диалогов или templates.json плагина)', importBundle),
       btn([icon('library', 13), 'Мобы-шаблоны'], 'Добавить четырёх NPC-мобов из library/NPC (Алхимик, Ловец, Вызыватель, Резонатор)', addTemplates),
       btn([icon('film', 13), 'Диалоги плагина'], 'Загрузить диалоги, встроенные в плагин (alchemist_demo, trapper_demo, evoker_demo, resonator_demo): реплики, эмоции, позы, ответы и условия', addPluginDialogues),
+      btn([icon('npc', 13), 'Сюжетные NPC'], 'Шесть NPC по сюжету Бездны: картограф Веста, старатель Хорст (шахта), Нелла (кладбище хранителей), писец Орвин (поселение) и два секретных — Отшельник тишины и Эхо мастера Тарена. Со скинами, диалогами, фразами и позами покоя', addStory),
       btn(icon('refresh', 13), 'Перечитать библиотеку', loadLib)),
     h('div', { class: 'npc-grid' }, listEl, formEl),
     warnEl,

@@ -107,10 +107,11 @@ export function layout(pieces, w = TEXT_WIDTH, lines = TEXT_LINES) {
 }
 
 /** Строки голограммы: [{ runs: [{text, color, shake}], w }] — имя, потом ответы или строки страницы. */
-export function hologramLines({ name, nameColor = 0xaaaaaa, chars = [], choices = [], selected = 0, next = false }) {
+export function hologramLines({ name, nameColor = 0xaaaaaa, chars = [], choices = [], selected = 0, next = false, hint = null }) {
   const out = [];
   const line = (runs) => ({ runs, w: runs.reduce((s, r) => s + width(r.text), 0) });
   if (name) out.push(line([{ text: name, color: nameColor }]));
+  if (hint) { out.push(line([{ text: hint, color: 0xaaaaaa }])); return out; }   // табличка с именем: имя и серая подсказка
   if (choices.length) {
     choices.forEach((c, i) => out.push(line([{ text: (i === selected ? SELECTED : UNSELECTED) + c, color: i === selected ? 0xffff55 : 0xffffff }])));
   } else {

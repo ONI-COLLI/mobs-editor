@@ -8,8 +8,8 @@
 
     python tools/structures/build.py --module ПУТЬ/Moggers/MoggersAbyss [--java-home PATH] [--client-jar PATH]
 
-Модуль лучше брать из свежего origin/main:
-    git -C ПУТЬ/Moggers archive origin/main MoggersAbyss | tar -x -C ПАПКА
+Модуль берётся из ветки, где есть все постройки (сейчас origin/abyss-dev: изолятор, кузня, детали биомов, аванпост у портала):
+    git -C ПУТЬ/Moggers archive origin/abyss-dev MoggersAbyss | tar -x -C ПАПКА
 """
 import argparse
 import os
@@ -69,9 +69,12 @@ def main():
     ap.add_argument("--java-home")
     ap.add_argument("--client-jar", help="client.jar Minecraft для текстур (ищется сам)")
     ap.add_argument("--skip-export", action="store_true", help="только пересобрать атлас текстур")
+    ap.add_argument("--only", help="проверка: выгрузить только эти разделы (village,gateway,…) во временную папку, public/structures не трогать")
     args = ap.parse_args()
     module = Path(args.module).resolve()
     data = ROOT / "public" / "structures"
+    if args.only:
+        data = Path(tempfile.gettempdir()) / "abyss-structures-only"
     if not args.skip_export:
         if not (module / "src/main/java/dev/moggers/abyss").is_dir():
             sys.exit(f"{module} — не модуль MoggersAbyss")
@@ -86,15 +89,20 @@ def main():
             print(f"Компиляция ({java}) ...", flush=True)
             subprocess.run([exe("javac"), "--release", "25", "-proc:none", "-nowarn", "-encoding", "UTF-8",
                             "-d", str(tmp / "classes"), "@" + str(tmp / "args.txt")], check=True)
+            services = tmp / "classes/META-INF/services"
+            services.mkdir(parents=True, exist_ok=True)
+            (services / "io.papermc.paper.registry.RegistryAccess").write_text("dev.moggers.abyss.StructureExport$FakeRegistries\n")
             if data.exists():
                 shutil.rmtree(data)
             run_cp = os.pathsep.join([str(tmp / "classes"), str(module / "src/main/resources"), cp])
-            subprocess.run([exe("java"), "-Xmx6g", "-Dstdout.encoding=UTF-8", "-cp", run_cp,
+            subprocess.run([exe("java"), "-Xmx6g", "-Dstdout.encoding=UTF-8", "-Donly=" + (args.only or ""), "-cp", run_cp,
                             "dev.moggers.abyss.StructureExport", str(data), str(module / "src/main/resources")],
                            check=True, cwd=tmp)
             print(f"Данные: {data}")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+    if args.only:
+        return
     cmd = [sys.executable, str(HERE / "textures.py")]
     if args.client_jar:
         cmd += ["--client-jar", args.client_jar]

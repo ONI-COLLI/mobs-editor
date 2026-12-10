@@ -54,15 +54,17 @@ public final class StructureExport {
             lang = new org.yaml.snakeyaml.Yaml().load(in);
         }
         long t = System.currentTimeMillis();
-        village();
-        graveyard();
-        mine();
-        mineRooms();
-
-        station();
-        altar();
-        gateway();
-        mushrooms();
+        if (want("village")) village();
+        if (want("graveyard")) graveyard();
+        if (want("mine")) mine();
+        if (want("mineRooms")) mineRooms();
+        if (want("station")) station();
+        if (want("altar")) altar();
+        if (want("gateway")) gateway();
+        if (want("mushrooms")) mushrooms();
+        if (want("ward")) ward();
+        if (want("forge")) forge();
+        if (want("landmarks")) landmarks();
         writeIndex();
         System.out.println("Done in " + (System.currentTimeMillis() - t) / 1000 + " s");
     }
@@ -75,6 +77,12 @@ public final class StructureExport {
             node = ((Map<String, Object>) m).get(part);
         }
         return node instanceof String s ? s : fallback;
+    }
+
+    /** -Donly=village,gateway — выгрузить только эти разделы (для отладки; index.json тогда неполный). */
+    static boolean want(String section) {
+        String only = System.getProperty("only", "");
+        return only.isEmpty() || Arrays.asList(only.split(",")).contains(section);
     }
 
     static String enumKey(Enum<?> e) { return e.name().toLowerCase(Locale.ROOT).replace('_', '-'); }
@@ -305,12 +313,13 @@ public final class StructureExport {
 
     /** Настоящий GatewayBuilder.build в поддельном мире: рельеф с перепадом, чтобы была видна подсыпка. */
     static void gateway() throws Exception {
-        structure("gateway", "Обратный портал", "GatewayBuilder, PortalFrame",
+        structure("gateway", "Обратный портал", "GatewayBuilder, GatewayDungeon, PortalFrame",
                 "В Бездне, когда игрок впервые проходит через рамку портала в центре Древнего города (22×8 из укреплённого глубинного сланца): "
                         + "рамка того же размера ставится рядом с теми же x/z на ровном полу, не ближе 28 блоков к другой.",
-                "Рамка 22×8 из укреплённого глубинного сланца, подсыпка из глубинного сланца и подходы со ступенями.");
+                "Рамка 22×8 из укреплённого глубинного сланца в небольшом аванпосте (GatewayDungeon): зал, кладовая, комната выхода и туннель наверх; подсыпка и подходы со ступенями.");
         for (var axis : PortalFrame.Axis.values()) {
-            var blocks = new HashMap<Long, Material>();
+            var blocks = new HashMap<Long, Object>();
+            fakeServer();
             java.util.function.IntBinaryOperator ground = (x, z) -> 10 + (int) Math.round(1.6 * Math.sin(x * 0.45) + 1.3 * Math.cos(z * 0.6));
             UUID uid = UUID.nameUUIDFromBytes("gateway".getBytes());
             World[] world = new World[1];
@@ -325,6 +334,8 @@ public final class StructureExport {
                     yield top;
                 }
                 case "getBlockAt" -> block(blocks, ground, (Integer) a[0], (Integer) a[1], (Integer) a[2]);
+                case "getChunkAt" -> fake(org.bukkit.Chunk.class, (cp, cm, ca) -> cm.getName().equals("getPersistentDataContainer")
+                        ? fake(org.bukkit.persistence.PersistentDataContainer.class, (dp, dm, da) -> null) : null);
                 case "hashCode" -> 1;
                 case "equals" -> p == a[0];
                 case "toString" -> "fake-world";
@@ -350,17 +361,29 @@ public final class StructureExport {
             }
             for (var e : blocks.entrySet()) {
                 long k = e.getKey();
-                s.put((int) (k >>> 42) - 2_000_000, (int) ((k >>> 21) & 0x1FFFFF) - 2048, (int) (k & 0x1FFFFF) - 1_000_000, e.getValue(), null);
+                int bx = (int) (k >>> 42) - 2_000_000, by = (int) ((k >>> 21) & 0x1FFFFF) - 2048, bz = (int) (k & 0x1FFFFF) - 1_000_000;
+                if (e.getValue() instanceof Material m) s.put(bx, by, bz, m, null); else s.putRaw(bx, by, bz, (String) e.getValue());
             }
             if (axis == PortalFrame.Axis.X) variant("x", "Рамка вдоль X", "как её ставит GatewayBuilder.build на неровном полу", s);
             else variant("z", "Рамка вдоль Z", "та же рамка, повернутая на 90°", s);
         }
     }
 
-    static Block block(Map<Long, Material> blocks, java.util.function.IntBinaryOperator ground, int x, int y, int z) {
+    static Block block(Map<Long, Object> blocks, java.util.function.IntBinaryOperator ground, int x, int y, int z) {
+        java.util.function.Supplier<Material> type = () -> {
+            Object v = blocks.get(Scene.key(x, y, z));
+            if (v == null) return y <= ground.applyAsInt(x, z) ? Material.DEEPSLATE : Material.AIR;
+            if (v instanceof Material m) return m;
+            String n = nameOf(((String) v).replace("minecraft:", ""));
+            Material m = Material.matchMaterial(n);
+            return m != null ? m : Material.STONE;
+        };
         return (Block) Proxy.newProxyInstance(Block.class.getClassLoader(), new Class<?>[]{Block.class}, (p, m, a) -> switch (m.getName()) {
-            case "getType" -> blocks.getOrDefault(Scene.key(x, y, z), y <= ground.applyAsInt(x, z) ? Material.DEEPSLATE : Material.AIR);
+            case "getType" -> type.get();
+            case "isLiquid" -> type.get() == Material.WATER || type.get() == Material.LAVA;
+            case "isEmpty" -> type.get().isAir();
             case "setType" -> { blocks.put(Scene.key(x, y, z), (Material) a[0]); yield null; }
+            case "setBlockData" -> { blocks.put(Scene.key(x, y, z), ((org.bukkit.block.data.BlockData) a[0]).getAsString()); yield null; }
             case "getX" -> x;
             case "getY" -> y;
             case "getZ" -> z;
@@ -369,6 +392,77 @@ public final class StructureExport {
             case "toString" -> "block " + x + " " + y + " " + z;
             default -> throw new UnsupportedOperationException("Block." + m.getName());
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T> T fake(Class<T> type, java.lang.reflect.InvocationHandler h) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> switch (m.getName()) {
+            case "hashCode" -> System.identityHashCode(p);
+            case "equals" -> p == a[0];
+            case "toString" -> "fake " + type.getSimpleName();
+            default -> h.invoke(p, m, a);
+        });
+    }
+
+    /** Сервер-заглушка для Bukkit.createBlockData и getPluginManager (портал с аванпостом зовёт их при постройке). */
+    static void fakeServer() {
+        if (org.bukkit.Bukkit.getServer() != null) return;
+        var plugins = fake(org.bukkit.plugin.PluginManager.class, (p, m, a) -> m.getReturnType() == boolean.class ? false : null);
+        var logger = java.util.logging.Logger.getLogger("fake-server");
+        // поле напрямую: Bukkit.setServer печатает версию сборки и падает без настоящего сервера
+        org.bukkit.Server server = fake(org.bukkit.Server.class, (p, m, a) -> switch (m.getName()) {
+            case "getLogger" -> logger;
+            case "getPluginManager" -> plugins;
+            case "getName", "getVersion", "getBukkitVersion" -> "fake";
+            case "createBlockData" -> {
+                if (a.length != 1 || !(a[0] instanceof String data)) throw new UnsupportedOperationException("Server.createBlockData");
+                String full = data.contains(":") ? data : "minecraft:" + data;
+                yield fake(org.bukkit.block.data.BlockData.class, (bp, bm, ba) -> switch (bm.getName()) {
+                    case "getAsString" -> full;
+                    case "getMaterial" -> Material.matchMaterial(nameOf(full.replace("minecraft:", "")));
+                    default -> throw new UnsupportedOperationException("BlockData." + bm.getName());
+                });
+            }
+            default -> throw new UnsupportedOperationException("Server." + m.getName());
+        });
+        try {
+            var f = org.bukkit.Bukkit.class.getDeclaredField("server");
+            f.setAccessible(true);
+            f.set(null, server);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /**
+     * Реестры без сервера: Material.isSolid() и isAir() спрашивают BlockType из реестра блоков. build.py прописывает
+     * этот класс в META-INF/services раньше MockBukkit. Твёрдость — по имени блока, этого хватает подсыпке портала.
+     */
+    public static final class FakeRegistries implements io.papermc.paper.registry.RegistryAccess {
+        static final java.util.regex.Pattern SOFT = java.util.regex.Pattern.compile(
+                "air$|^water$|^lava$|torch|flower|grass$|fern|vine|sapling|carpet|rail|button|lever|sign|banner|plate|lichen|"
+                        + "vein|roots|sprout|mushroom$|cobweb|ladder|^snow$|bush|wheat|carrots|potatoes|kelp|seagrass|"
+                        + "redstone_wire|tripwire|string|fire$|^light$|petals|dripleaf_stem");
+        @Override public <T extends org.bukkit.Keyed> org.bukkit.Registry<T> getRegistry(Class<T> type) { return registry(type == org.bukkit.block.BlockType.class); }
+        @Override public <T extends org.bukkit.Keyed> org.bukkit.Registry<T> getRegistry(io.papermc.paper.registry.RegistryKey<T> key) {
+            return registry(key.key().value().equals("block"));
+        }
+        @SuppressWarnings("unchecked")
+        static <T extends org.bukkit.Keyed> org.bukkit.Registry<T> registry(boolean blocks) {
+            return fake(org.bukkit.Registry.class, (p, m, a) -> {
+                if (blocks && a != null && a.length == 1 && a[0] instanceof org.bukkit.NamespacedKey k && m.getName().startsWith("get")) return blockType(k);
+                if (m.getName().equals("iterator")) return java.util.Collections.emptyIterator();
+                if (m.getName().equals("stream")) return java.util.stream.Stream.empty();
+                return m.getReturnType() == boolean.class ? false : m.getReturnType() == int.class ? 0 : null;
+            });
+        }
+        static org.bukkit.block.BlockType blockType(org.bukkit.NamespacedKey key) {
+            String n = key.getKey();
+            return fake(org.bukkit.block.BlockType.class, (p, m, a) -> switch (m.getName()) {
+                case "isAir" -> n.endsWith("air");
+                case "isSolid", "isOccluding", "isCollidable" -> !SOFT.matcher(n).find();
+                case "getKey", "key" -> key;
+                default -> m.getReturnType() == boolean.class ? false : m.getReturnType() == int.class ? 0 : m.getReturnType() == float.class ? 0f : null;
+            });
+        }
     }
 
     static void mushrooms() throws IOException {
@@ -395,6 +489,105 @@ public final class StructureExport {
                 }
             variant("v" + t.variant(), titles[Math.min(t.variant(), 3)], "высота " + t.height() + ", радиус шляпки " + t.radius(), s);
         }
+    }
+
+    // ---------- подземелья и детали биомов (ветка abyss-dev) ----------
+    /** Подземелье на ровном дне (dy 0 — пол Бездны) с породой вокруг до dy -5; всё выше cutAbove срезано. */
+    static Scene dungeon(java.util.function.Consumer<StructureCanvas> draw, int cutAbove, long detailSeed) {
+        var s = new Scene();
+        var c = new StructureCanvas(0, 0, 0, 0, detailSeed, (u, v) -> 0);
+        draw.accept(c);
+        int[] box = {Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE};
+        var air = new HashSet<Long>();
+        c.flush((x, y, z, m, st) -> {
+            if (y > cutAbove) return;
+            if (m == Material.AIR) air.add(Scene.key(x, y, z));
+            s.put(x, y, z, m, st);
+            box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], z); box[3] = Math.max(box[3], z);
+        });
+        for (int x = box[0] - 2; x <= box[1] + 2; x++) for (int z = box[2] - 2; z <= box[3] + 2; z++)
+            for (int y = -5; y <= 0; y++) {
+                long k = Scene.key(x, y, z);
+                if (s.blocks.containsKey(k) || air.contains(k)) continue;
+                s.put(x, y, z, y == 0 ? Material.SCULK : Material.DEEPSLATE, null);
+            }
+        return s;
+    }
+
+    static void ward() throws IOException {
+        structure("ward", "Изолятор", "IsolationWard, DungeonSites, DungeonLoot, DungeonEvents",
+                "На дне Бездны: Sculk Wastes, Silent Caverns, Ancient Depths, Sculk Forest — одно место на клетку 448×448 блоков, "
+                        + "шанс 0.7, на ровном открытом месте вдали от других построек.",
+                "Полузаглублённая клиника: лобби, аптека, операционная, три палаты и кабинет с сейфом. Добыча — припасы для тотемов.");
+        variant("whole", "Целиком", "как стоит на дне Бездны", dungeon(IsolationWard::draw, 99, 9182736451L));
+        variant("cut", "Без крыши", "срез над потолком", dungeon(IsolationWard::draw, IsolationWard.CEIL - 1, 9182736451L));
+    }
+
+    static void forge() throws IOException {
+        structure("forge", "Кузня стража", "WardenForge, DungeonSites, DungeonLoot, DungeonEvents",
+                "На дне Бездны: Ancient Depths, Silent Caverns, Sculk Wastes — одно место на клетку 640×640 блоков, шанс 0.75.",
+                "Привратная, зал с горном, помост Стража и запечатанное хранилище с катализатором резонанса.");
+        variant("whole", "Целиком", "как стоит на дне Бездны", dungeon(WardenForge::draw, 99, 9182736451L));
+        variant("cut", "Разрез", "срез на высоте 5 блоков", dungeon(WardenForge::draw, 5, 9182736451L));
+    }
+
+    static void landmarks() throws IOException {
+        structure("landmarks", "Детали биомов", "AbyssLandmarks, AbyssLandmarkEffects, AbyssLandmarkLoot",
+                "Между большими постройками, одна-две на биом; найти ближайшую — /abyss locate <деталь>.",
+                "12 малых построек: рёбра великана, гнёзда, рощи сталагмитов, клети, эхо-камни, руины, лодки, кочки, деревья, гейзеры, метеориты.");
+        long seed = 12345L;
+        for (AbyssLandmarks.Kind kind : AbyssLandmarks.Kind.values()) {
+            AbyssLandmarks.Site best = null;
+            double bestScore = -1;
+            int cells = 2400 / kind.grid;
+            for (int cx = -cells; cx <= cells && bestScore < 0.8; cx++)
+                for (int cz = -cells; cz <= cells && bestScore < 0.8; cz++) {
+                    var site = AbyssLandmarks.site(kind, seed, cx, cz);
+                    if (site == null) continue;
+                    double score = NoiseField.hash01(site.detailSeed(), 0, 0, 0);
+                    if (score > bestScore) { best = site; bestScore = score; }
+                }
+            if (best == null) continue;
+            int aux = switch (kind) { case CAGES -> 24; case WRECK -> 2; case SCULK_TREE -> Math.max(15, best.aux()); default -> best.aux(); };
+            var flat = new AbyssLandmarks.Site(kind, best.cellX(), best.cellZ(), 0, 0, 0, 0, aux, best.detailSeed(), seed);
+            Scene s = dungeon(c -> AbyssLandmarks.draw(flat, c), 99, best.detailSeed());
+            if (kind == AbyssLandmarks.Kind.WRECK || kind == AbyssLandmarks.Kind.HUMMOCK) {
+                int r = kind.reach + 2;
+                for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++)
+                    for (int y = 1; y <= 2; y++)
+                        if ((kind == AbyssLandmarks.Kind.WRECK || Math.hypot(x, z) > kind.reach - 0.5) && !s.blocks.containsKey(Scene.key(x, y, z)))
+                            s.putRaw(x, y, z, "water");
+            }
+            if (kind == AbyssLandmarks.Kind.CAGES)
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) s.put(x, 24, z, Material.BLACKSTONE, null);
+            variant(kind.name().toLowerCase(Locale.ROOT), landmarkTitle(kind), landmarkNote(kind), s);
+        }
+    }
+
+    static String landmarkTitle(AbyssLandmarks.Kind k) {
+        return switch (k) {
+            case RIBS -> "Рёбра великана"; case NEST -> "Скалковое гнездо"; case DRIPSTONE -> "Сталагмитовая роща";
+            case WANDERER -> "Замерший путник"; case CAGES -> "Висячие клети"; case ECHO_STONE -> "Эхо-камень";
+            case RUINS -> "Древние руины"; case WRECK -> "Затонувшая лодка"; case HUMMOCK -> "Болотная кочка";
+            case SCULK_TREE -> "Скалковое дерево"; case GEYSER -> "Базальтовый гейзер"; case METEORITE -> "Остывший метеорит";
+        };
+    }
+
+    static String landmarkNote(AbyssLandmarks.Kind k) {
+        return switch (k) {
+            case RIBS -> "Sculk Wastes: арки из костей, хребет и череп";
+            case NEST -> "Sculk Wastes: яйца выпускают пауков и эхо-самородки";
+            case DRIPSTONE -> "Silent Caverns: сталагмиты вокруг тихого озерца";
+            case WANDERER -> "каверны, глубины, пустоши: костёр, бочка с запиской, стойка с бронёй (здесь не видна)";
+            case CAGES -> "Echo Chasm: клети на цепях с потолка (цепи укорочены до 24 блоков)";
+            case ECHO_STONE -> "Echo Chasm: ПКМ по магнетиту — эхо ведёт к закопанной бочке";
+            case RUINS -> "Ancient Depths: колонны, статуя, подозрительный гравий, сундук";
+            case WRECK -> "Drowned Mire: гнилой корпус, мачта, сваи, сундук под водой";
+            case HUMMOCK -> "Drowned Mire: кочка из ила со скалковой травой и колокольчиками";
+            case SCULK_TREE -> "Sculk Forest: ствол из искажённых гиф, кроны из скалка, коконы";
+            case GEYSER -> "Void Deltas: каждые 8 с подбрасывает игрока вверх";
+            case METEORITE -> "Void Deltas: кратер, ядро с сырым железом, позолоченным чернокаменем, эхо-рудой";
+        };
     }
 
     // ---------- вывод ----------

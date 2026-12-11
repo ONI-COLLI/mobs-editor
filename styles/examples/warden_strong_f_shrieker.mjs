@@ -1,5 +1,5 @@
 // Скалк-крикун для вардена F: блок 16×16, тот же стиль — тёмный скалк, кость в 4 тона, бирюзовое свечение ступенями.
-// Нижняя плита — как у крикуна, сверху — короб с костяными «рёбрами», по краю четыре челюсти-зуба (кости, раскрываются при крике),
+// Нижняя плита — как у крикуна, сверху — короб с костяными «рёбрами», по углам четыре толстых клыка (форма — по Undopia 3D Sculk Shrieker, раскрываются при крике),
 // внутри светящаяся пасть (кость core), сзади маленькие рога вардена F (снятые с фото, плотность 2).
 // node tools/agent.mjs "library/Мобы/Крикун вардена F.mob.json" --new empty --run styles/examples/warden_strong_f_shrieker.mjs
 import { readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ export default async (editor) => {
   // тёмный скалк пятнами 2×2: 4 тона, как тело вардена
   const darkAt = (f, x, y, s) => { const r = rnd((f.x + x) >> 1, (f.y + y) >> 1, s); return r < 0.55 ? C.d0 : r < 0.85 ? C.d1 : r < 0.97 ? C.d2 : C.d3; };
   const SIDES = ['north', 'south', 'east', 'west'];
+  const FANGS = [['fang_ne', 1, -1], ['fang_nw', -1, -1], ['fang_se', 1, 1], ['fang_sw', -1, 1]];   // +X — правая сторона, −Z — перёд
 
   editor.batch(() => {
     B('root', null, [0, 0, 0]);
@@ -30,22 +31,22 @@ export default async (editor) => {
     B('top', 'base', [0, 8, 0]);
     A('top', 'top', [-7, 8, -7], [14, 6, 14]);
     B('core', 'top', [0, 13, 0]);
-    A('core', 'core', [-4, 13, -4], [8, 1.5, 8]);
-    // челюсти: плоскости по краю верха, пивот у основания; наружу наклон — знак по стороне
-    const JAWS = { jaw_n: { from: [-6, 13, -6.5], size: [12, 6, 0], rot: [-15, 0, 0] }, jaw_s: { from: [-6, 13, 6.5], size: [12, 6, 0], rot: [15, 0, 0] },
-                   jaw_e: { from: [6.5, 13, -6], size: [0, 6, 12], rot: [0, 0, -15] }, jaw_w: { from: [-6.5, 13, -6], size: [0, 6, 12], rot: [0, 0, 15] } };
-    for (const [n, j] of Object.entries(JAWS)) {
-      const o = [j.from[0] + j.size[0] / 2, 13, j.from[2] + j.size[2] / 2];
-      B(n, 'top', o, j.rot); A(n, n, j.from, j.size);
+    A('core', 'core', [-3, 13, -3], [6, 1.5, 6]);
+    // клыки по углам, как у Undopia 3D: толстая кость из двух звеньев, наклонена наружу к своему углу, кончик загнут внутрь
+    for (const [n, sx, sz] of FANGS) {
+      B(n, 'top', [sx * 5, 14, sz * 5], [sz * 8, 0, -sx * 8]);
+      A(n, n, [sx * 5 - 2.5, 14, sz * 5 - 2.5], [5, 5, 5]);
+      B(n + '_tip', n, [sx * 5, 19, sz * 5], [-sz * 16, 0, sx * 16]);
+      A(n + '_tip', n + '_tip', [sx * 5 - 1.5, 19, sz * 5 - 1.5], [3, 4, 3]);
     }
     // рога вардена F сзади, вполовину меньше (плотность 2)
     for (const [n, h, s] of [['right_horn', PX.hornR, 1], ['left_horn', PX.hornL, -1]]) {
       const w = h.px[0].length / 2, hh = h.px.length / 2;
-      B(n, 'top', [s * 4, 13, 5], [-20, 0, -s * 10]);
-      A(n, n, [s > 0 ? 2 : -2 - w, 12, 5], [w, hh, 0], { uvScale: 2 });
+      B(n, 'base', [s * 4, 8, 8], [-25, 0, -s * 15]);                     // на задней кромке низа, между задними клыками
+      A(n, n, [s > 0 ? 1 : -1 - w, 7, 8], [w, hh, 0], { uvScale: 2 });
     }
     // ----- покраска
-    for (const n of ['base', 'top', 'core', 'jaw_n', 'jaw_s', 'jaw_e', 'jaw_w', 'right_horn', 'left_horn']) editor.fillCube(n, null);
+    for (const n of ['base', 'top', 'core', 'right_horn', 'left_horn', ...FANGS.flatMap(([n]) => [n, n + '_tip'])]) editor.fillCube(n, null);
     // низ: тёмный скалк, по бокам бирюзовые прожилки, верхняя кромка — кость
     each('base', (fc, f, x, y) => {
       let c = darkAt(f, x, y, 3);
@@ -82,26 +83,23 @@ export default async (editor) => {
         put(f, x, y, r > 1.15 ? C.g3 : r > 0.75 ? C.g2 : r > 0.35 ? C.g1 : C.g0);
       } else put(f, x, y, C.g1);
     });
-    // челюсти: зубчатая кость, верхушки зубов — бирюза (как кончики у резонансного крикуна)
-    const TEETH = [
-      '.B......B...',
-      '.B..B...BB..',
-      'BBb.Bb.bBB.b',
-      'BbbbBbbbbBbb',
-      'bbbbbbbbbbbb',
-      'dddddddddddd',
-    ];
-    for (const n of ['jaw_n', 'jaw_s', 'jaw_e', 'jaw_w']) {
-      const k = cube(editor, n).faces;
-      for (const fc of Object.keys(k)) {
-        const f = k[fc]; if (f.w < 4) continue;
-        const shift = n.length + fc.length;
-        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
-          const ch = TEETH[y][(x + shift) % 12];
-          const tip = y < 2 && ch === 'B' && (y === 0);
-          put(f, x, y, ch === '.' ? null : tip ? C.g2 : ch === 'B' ? (rnd(x, y, 1) < 0.5 ? C.b0 : C.b1) : ch === 'b' ? C.b2 : C.b3);
-        }
-      }
+    // клыки: кость в 4 тона — светлее сверху и на гранях к свету (north, west), трещины тёмным, у основания скалк, кончик светится
+    for (const [n] of FANGS) {
+      each(n, (fc, f, x, y) => {
+        let c = y < 2 ? C.b1 : y < 4 ? C.b2 : C.b3;
+        if (fc === 'north' || fc === 'west') c = y < 3 ? C.b0 : C.b1;
+        if (fc === 'up') c = C.b1;
+        if (SIDES.includes(fc) && y >= f.h - 2) c = y === f.h - 1 ? C.d1 : (x + n.length) % 2 ? C.g0 : C.d2;   // вросший в скалк низ
+        if (SIDES.includes(fc) && y > 0 && y < f.h - 2 && rnd(x, y, n.length + fc.length) < 0.12) c = C.b3;
+        put(f, x, y, c);
+      });
+      each(n + '_tip', (fc, f, x, y) => {
+        let c = fc === 'north' || fc === 'west' ? C.b0 : C.b1;
+        if (y >= f.h - 1) c = C.b2;
+        if (y === 0 || fc === 'up') c = (x === 1 || fc === 'up') ? C.g3 : C.g2;   // светящийся кончик
+        else if (y === 1 && x === 1) c = C.g1;
+        put(f, x, y, c);
+      });
     }
     // рога: пиксели рогов F, каждый пиксель текстуры — один пиксель рога
     for (const [n, h] of [['right_horn', PX.hornR], ['left_horn', PX.hornL]]) {
@@ -114,19 +112,23 @@ export default async (editor) => {
   return editor.info().warnings;
 };
 
-// Анимации крикуна: idle — пасть дышит светом; shriek — челюсти раскрываются наружу, свечение вспухает, верх трясётся (как крик вардена F).
+// Анимации крикуна: idle — пасть дышит светом, клыки чуть шевелятся; shriek — клыки раскрываются наружу, свечение вспухает, верх трясётся (как крик вардена F).
 // Отдельно: node tools/agent.mjs "library/Мобы/Крикун вардена F.mob.json" --role animations --eval "..." — или вызов animate(editor).
 export function animate(editor) {
   const S = 'smooth';
-  const jaw = (a) => ({ jaw_n: [-a, 0, 0], jaw_s: [a, 0, 0], jaw_e: [0, 0, -a], jaw_w: [0, 0, a] });   // наружу на угол a
-  const jawKeys = (pairs) => Object.fromEntries(Object.keys(jaw(0)).map((n) => [n, { rotation: pairs.map(([t, a, e]) => [t, ...jaw(a)[n], ...(e ? [e] : [])]) }]));
+  const FANGS = [['fang_ne', 1, -1], ['fang_nw', -1, -1], ['fang_se', 1, 1], ['fang_sw', -1, 1]];
+  // клыки раскрываются наружу на угол a (добавка к наклону), кончики загибаются внутрь на угол b
+  const fangKeys = (pairs) => Object.fromEntries(FANGS.flatMap(([n, sx, sz]) => [
+    [n, { rotation: pairs.map(([t, a, , e]) => [t, sz * a, 0, -sx * a, ...(e ? [e] : [])]) }],
+    [n + '_tip', { rotation: pairs.map(([t, , b, e]) => [t, -sz * b, 0, sx * b, ...(e ? [e] : [])]) }],
+  ]));
   editor.batch(() => {
     editor.addAnimation({ name: 'idle', length: 3, loop: 'loop', bones: {
-      ...jawKeys([[0, 0], [1.5, 6, S], [3, 0, S]]),
+      ...fangKeys([[0, 0, 0], [1.5, 3, 4, S], [3, 0, 0, S]]),
       core: { scale: [[0, 1, 1, 1], [1.5, 0.85, 1, 0.85, S], [3, 1, 1, 1, S]] },
     } });
     editor.addAnimation({ name: 'shriek', length: 2.2, loop: 'once', bones: {
-      ...jawKeys([[0, 0], [0.25, -8, S], [0.45, 35], [1.6, 30], [1.75, 38], [2.2, 0, S]]),
+      ...fangKeys([[0, 0, 0], [0.25, -8, 10, S], [0.45, 30, -20], [1.6, 26, -15], [1.75, 32, -22], [2.2, 0, 0, S]]),
       core: { scale: [[0, 1, 1, 1], [0.25, 0.7, 1, 0.7, S], [0.45, 1.1, 1.8, 1.1], [1.6, 1.05, 1.5, 1.05], [2.2, 1, 1, 1, S]],
               position: [[0, 0, 0, 0], [0.45, 0, 1, 0], [1.6, 0, 0.5, 0], [2.2, 0, 0, 0, S]] },
       top: { position: [[0, 0, 0, 0], [0.25, 0, -0.5, 0, S], [0.45, 0, 1, 0], [0.55, 0.4, 1, 0], [0.65, -0.4, 1, 0], [0.75, 0.4, 1, 0], [0.85, -0.4, 1, 0],

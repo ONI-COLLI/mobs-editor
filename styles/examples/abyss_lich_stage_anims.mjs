@@ -1,0 +1,308 @@
+// Анимации стадий 2 и 3 Лича Бездны — поверх abyss_lich_anims.mjs (он даёт атаки 1-й стадии, ускоренные под стадию):
+//   LICH_STAGE=2 node tools/agent.mjs "library/Мобы/Лич II.mob.json" --role animations \
+//     --run styles/examples/abyss_lich_anims.mjs --run styles/examples/abyss_lich_stage_anims.mjs
+//
+// Стадия 2 (abyss_lich_2, фиолетовая):
+//   idle        — как у 1-й стадии + кольцо осколков за головой медленно вращается
+//   spawn       — превращение: лич сгибается, из короны прорастают рога, на плечах — шипы, за головой раскрывается кольцо, крик
+//   rift_slash  — разрыв: два косых удара крест-накрест, затем выпад — фиолетовый серп летит вперёд ~10 блоков
+//   blink_strike — рывок: лич закручивается и исчезает (плагин переносит его за цель), падает сверху с рубящим ударом
+// Стадия 3 (abyss_lich_3, алая):
+//   idle        — + крылья дышат, хвост вьётся, осколки короны кружат, сердце бьётся, второй меч парит слева
+//   spawn       — вознесение: из спины раскрываются крылья, ноги растворяются в хвост, загорается сердце, из тени — второй меч
+//   twin_tempest — два меча плашмя кружат вокруг лича навстречу друг другу, круг растёт до ~2.5 блока
+//   wing_gale   — крылья складываются назад и бьют вперёд дважды: порыв на ~6 блоков, души летят вперёд веером
+//   heart_nova  — сердце бьётся всё сильнее (три удара), души сжимаются к груди → алый взрыв ~4 блока вокруг
+//   judgement   — суд: лич взлетает, мечи скрещиваются над головой → пикирует, мечи вонзаются впереди, по земле расходятся две волны
+// Тайминги урона — в MOBS.md.
+
+const STAGE = +(process.env.LICH_STAGE || 2);
+const PI = Math.PI, TAU = 2 * PI;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const sm = (p) => p * p * (3 - 2 * p), eIn = (p) => p * p, eOut = (p) => 1 - (1 - p) * (1 - p);
+const mix = (a, b, p) => a + (b - a) * p;
+const damp = (tau, f, k) => (tau <= 0 ? 0 : Math.exp(-k * tau) * Math.sin(f * tau));
+const deg = (r) => (r * 180) / PI;
+const r2 = (v) => Math.round(v * 100) / 100;
+const K = (t, v, e) => (e ? [t, ...v.map(r2), e] : [t, ...v.map(r2)]);
+
+/** ключи кости по формуле: f(t) → [px,py,pz, rx,ry,rz, sx,sy,sz] (sy, sz — по умолчанию sx); постоянные каналы — два ключа */
+const bk = (len, f, o = {}) => {
+  const ch = { position: [], rotation: [], scale: [] };
+  for (let i = 0; i <= Math.round(len / 0.05); i++) {
+    const t = r2(i * 0.05), v = f(t), sx = v[6] ?? 1;
+    ch.position.push(K(t, v.slice(0, 3))); ch.rotation.push(K(t, v.slice(3, 6))); ch.scale.push(K(t, [sx, v[7] ?? sx, v[8] ?? sx].map((s) => Math.max(0.01, s))));
+  }
+  if (o.endZero) ch.rotation[ch.rotation.length - 1] = [len, 0, 0, 0, 'step'];   // ±360° и 0 — та же поза
+  for (const k of Object.keys(ch)) {
+    const c = ch[k], same = c.every((x) => x.slice(1).join() === c[0].slice(1).join());
+    if (same && ((k === 'scale' && c[0][1] === 1 && c[0][2] === 1 && c[0][3] === 1) || (k !== 'scale' && c[0].slice(1).every((x) => x === 0)))) delete ch[k];
+    else if (same) c.splice(1, c.length - 2);
+  }
+  return ch;
+};
+const rot = (len, f) => bk(len, (t) => [0, 0, 0, ...f(t)]);
+const pos = (len, f) => bk(len, (t) => [...f(t), 0, 0, 0]);
+
+/* ----- места (мир, пиксели модели) ----- */
+const SWORD = [9.5, 20, -2.5], SWORD_L = [-9.5, 20, -2.5];
+const SOULS = { soul_r: [15, 12, -2], soul_l: [-14, 11, -1], soul_b: [-11, 26, 6] };
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const lerp3 = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
+const add3 = (a, b) => a.map((v, i) => v + b[i]);
+// меч плашмя, остриё наружу под углом φ (рад) от оси лича: поворот [90, θ, 0], θ = −φ − 90°
+const flatYaw = (phi) => -deg(phi) - 90;
+
+export default (editor) => editor.batch(() => {
+  const all = []; (function w(l) { for (const b of l) { all.push(b.name); w(b.bones); } })(editor.info().bones);
+  const has = (n) => all.includes(n);
+  // в новых анимациях запасные души и снаряды спрятаны, если анимация не двигает их сама
+  const HIDE = (len) => Object.fromEntries(all.filter((n) => /^soul_x\d+$/.test(n) || ['soul_beam', 'wave', 'wave2'].includes(n))
+    .map((n) => [n, { scale: [K(0, [0.01, 0.01, 0.01]), K(len, [0.01, 0.01, 0.01])] }]));
+  const add = (o) => editor.addAnimation({ loop: 'once', ...o, bones: { ...HIDE(o.length), ...o.bones } });
+  // души парят у своих мест; f(t, name, P) → добавка или null (тогда — лёгкое парение)
+  const souls = (len, f = () => null) => Object.fromEntries(Object.entries(SOULS).map(([n, P], i) => [n, bk(len, (t) => f(t, n, P, i) || [0, 1.2 * Math.sin(TAU * t / 1.3 + i * 2), 0, 0, 8 * Math.sin(TAU * t / 2 + i), 0])]));
+  const ani = (name) => editor.listAnimations().find((a) => (a.name || a) === name);
+  // добавить к существующей анимации каналы кости (ключи из bk)
+  const overlay = (anim, boneName, ch) => { for (const [c, keys] of Object.entries(ch)) for (const k of keys) editor.setKey(anim, boneName, c, k[0], k.slice(1, 4), k[4]); };
+
+  if (STAGE === 2) {
+    /* ---------- idle: кольцо за головой вращается ---------- */
+    const IL = ani('idle').length;
+    overlay('idle', 'halo', { rotation: [K(0, [0, 0, 0]), K(IL / 4, [0, 0, 90]), K(IL / 2, [0, 0, 180]), K((3 * IL) / 4, [0, 0, 270]), K(IL, [0, 0, 360])] });
+
+    /* ---------- spawn: превращение 2.6 с ---------- */
+    {
+      const L = 2.6, bend = (t) => sm(seg(t, 0, 0.5)) * (1 - sm(seg(t, 1.0, 1.3))), roar = (t) => sm(seg(t, 1.0, 1.3)) * (1 - sm(seg(t, 2.1, 2.6))), tr = (t, f) => Math.sin(f * t) * roar(t);
+      const grow = (t, a, b) => { const p = seg(t, a, b); return p <= 0 ? 0.01 : p < 0.7 ? mix(0.01, 1.25, eOut(p / 0.7)) : mix(1.25, 1, sm((p - 0.7) / 0.3)); };
+      add({ name: 'spawn', length: L, bones: {
+        root: pos(L, (t) => [0, -2 * bend(t) + 4 * roar(t), 0]),
+        body: rot(L, (t) => [-22 * bend(t) + 14 * roar(t) + 1.5 * tr(t, 41), 0, 0]),
+        hi_head: rot(L, (t) => [-25 * bend(t) + 32 * roar(t) + 2 * tr(t, 53), 0, 0]),
+        right_arm: rot(L, (t) => [40 * bend(t) - 10 * roar(t), 0, 10 * bend(t) + 70 * roar(t) + 3 * tr(t, 47)]),
+        left_arm: rot(L, (t) => [40 * bend(t) - 10 * roar(t), 0, -10 * bend(t) - 70 * roar(t) - 3 * tr(t, 43)]),
+        mantle: rot(L, (t) => [8 * bend(t) - 30 * roar(t), 0, 0]),
+        horn_r: bk(L, (t) => [0, 0, 0, 0, 0, 0, grow(t, 0.55, 1.15)]), horn_l: bk(L, (t) => [0, 0, 0, 0, 0, 0, grow(t, 0.6, 1.2)]),
+        spike_r: bk(L, (t) => [0, 0, 0, 0, 0, 0, grow(t, 0.85, 1.25)]), spike_l: bk(L, (t) => [0, 0, 0, 0, 0, 0, grow(t, 0.9, 1.3)]),
+        halo: bk(L, (t) => [0, 0, 0, 0, 0, 540 * eOut(seg(t, 1.0, 2.6)), grow(t, 1.0, 1.6)]),
+        sword: bk(L, (t) => [0, 3 * roar(t) + 1.2 * Math.sin(TAU * t / L), 0, 0, 360 * sm(seg(t, 1.0, 2.2)), 8 * damp(t - 1.0, 30, 5)]),
+        ...souls(L, (t, n, P, i) => { const a = Math.atan2(P[2], P[0]), out = eOut(seg(t, 1.0, 1.25)) * (1 - sm(seg(t, 1.6, 2.4))), inn = sm(seg(t, 0.2, 0.9)) * (1 - seg(t, 1.0, 1.1));
+          return [Math.cos(a) * (14 * out - 5 * inn), 3 * out - 2 * inn, Math.sin(a) * (14 * out - 5 * inn), 0, 360 * sm(seg(t, 1.0, 2.4)) * (i % 2 ? 1 : -1), 0, 1 + 0.3 * out - 0.25 * inn]; }),
+        sigil: { scale: [K(0, [1, 1, 1]), K(0.9, [1.3, 1, 1.3], 'smooth'), K(1.1, [1.9, 1, 1.9]), K(L, [1, 1, 1], 'smooth')], rotation: [K(0, [0, 0, 0]), K(L, [0, -180, 0], 'smooth')] },
+      } });
+    }
+
+    /* ---------- rift_slash: разрыв 1.6 с ---------- */
+    {
+      const L = 1.6;
+      // меч: [время, смещение от покоя, поворот], между ключами — плавно (удары — с разгоном)
+      const SW = [
+        [0, [0, 0, 0], [0, 0, 0]],
+        [0.28, [0.5, 18, -3.5], [0, 0, 135], sm],          // замах вверх-вправо, остриё вверх-вправо
+        [0.38, [-19.5, -10, -12], [0, 0, -45], eIn],       // удар вниз-влево
+        [0.5, [-19.5, 18, -3.5], [0, 0, -135], sm],        // замах вверх-влево
+        [0.6, [0.5, -10, -12], [0, 0, 45], eIn],           // удар вниз-вправо
+        [0.72, [-9.5, 2, -12], [90, 0, 0], eOut],          // выпад: остриё вперёд — серп срывается
+        [1.05, [-9.5, 2, -10], [90, 0, 0], sm],
+        [L, [0, 0, 0], [0, 0, 0], sm],
+      ];
+      const path = (t) => { let i = SW.findIndex((k) => k[0] >= t); if (i <= 0) return [...SW[0][1], ...SW[0][2]]; const a = SW[i - 1], b = SW[i], e = (b[3] || sm)(seg(t, a[0], b[0])); return [...lerp3(a[1], b[1], e), ...lerp3(a[2], b[2], e)]; };
+      add({ name: 'rift_slash', length: L, bones: {
+        root: pos(L, (t) => [0, 2 * sm(seg(t, 0, 0.3)) * (1 - sm(seg(t, 1.0, L))), -4 * eOut(seg(t, 0.6, 0.72)) * (1 - sm(seg(t, 1.0, L)))]),
+        body: rot(L, (t) => [-8 * seg(t, 0.6, 0.72) * (1 - sm(seg(t, 1.0, L))), mix(mix(mix(0, -25, sm(seg(t, 0, 0.28))), 25, eIn(seg(t, 0.28, 0.38))), 0, sm(seg(t, 0.4, 0.72))) + mix(0, -20, sm(seg(t, 0.4, 0.5))) * (1 - seg(t, 0.5, 0.6)) * 0, 0]),
+        hi_head: rot(L, (t) => [-6 * seg(t, 0.6, 0.72) * (1 - sm(seg(t, 1.0, L))), 0, 0]),
+        right_arm: rot(L, (t) => { const p = path(t); return [mix(0, 150, sm(seg(t, 0, 0.28))) * (1 - eIn(seg(t, 0.28, 0.38))) + 40 * eIn(seg(t, 0.28, 0.38)) * (1 - seg(t, 0.38, 0.5)) + 150 * sm(seg(t, 0.38, 0.5)) * (1 - eIn(seg(t, 0.5, 0.6))) + 85 * seg(t, 0.6, 0.72) * (1 - sm(seg(t, 1.05, L))), 0, p[5] * 0.2]; }),
+        left_arm: rot(L, (t) => [20 * sm(seg(t, 0, 0.3)) * (1 - sm(seg(t, 1.0, L))), 0, -25 * sm(seg(t, 0, 0.3)) * (1 - sm(seg(t, 1.0, L)))]),
+        mantle: rot(L, (t) => [-18 * seg(t, 0.3, 0.72) * (1 - sm(seg(t, 1.0, L))), 0, 0]),
+        sword: bk(L, path),
+        // серп: проявляется на выпаде и летит вперёд ~10 блоков, наклонён, растёт; в конце тает
+        wave: bk(L, (t) => { const f = seg(t, 0.7, 1.45), d = 165 * (0.35 * f + 0.65 * eIn(f)); return [0, 4, -d, 0, 0, 35, t < 0.7 ? 0.01 : t < 1.45 ? mix(0.6, 1.7, eOut(f)) : mix(1.7, 0.01, seg(t, 1.45, 1.55))]; }),
+        ...souls(L, (t, n, P, i) => { const e = sm(seg(t, 0.6, 0.72)) * (1 - sm(seg(t, 1.0, L))); return [0, 2 * e, 4 * e, 10 * e, 0, (i % 2 ? 1 : -1) * 10 * e, 1]; }),
+      } });
+    }
+
+    /* ---------- blink_strike: рывок 2.0 с ---------- */
+    {
+      const L = 2.0, gone = (t) => t > 0.45 && t < 0.9;
+      const sc = (t) => (t < 0.45 ? mix(1, 0.01, eIn(seg(t, 0.15, 0.45))) : gone(t) ? 0.01 : t < 1.05 ? mix(0.01, 1.15, eOut(seg(t, 0.9, 1.05))) : mix(1.15, 1, sm(seg(t, 1.05, 1.3))));
+      const R = bk(L, (t) => [0, t < 0.9 ? 6 * sm(seg(t, 0, 0.45)) : 22 * (1 - eIn(seg(t, 0.9, 1.2))) - 1.5 * damp(t - 1.2, 25, 6), 0, 0, t < 0.45 ? -540 * eIn(seg(t, 0, 0.45)) : 0, 0, sc(t)]);
+      R.rotation = R.rotation.map((k) => (k[0] > 0.45 && k[0] < 0.5 ? [k[0], 0, 0, 0, 'step'] : k));   // пока невидим — без раскрутки назад
+      const strike = (t) => sm(seg(t, 0.95, 1.12)) * (1 - eIn(seg(t, 1.12, 1.22))), down = (t) => eIn(seg(t, 1.12, 1.22)) * (1 - sm(seg(t, 1.6, L)));
+      add({ name: 'blink_strike', length: L, bones: {
+        root: R,
+        body: rot(L, (t) => [14 * strike(t) - 24 * down(t), 0, 0]),
+        hi_head: rot(L, (t) => [20 * strike(t) - 18 * down(t), 0, 0]),
+        right_arm: rot(L, (t) => [-20 * sm(seg(t, 0, 0.4)) * (1 - seg(t, 0.45, 0.5)) + 170 * strike(t) + 50 * down(t), 0, 10 * strike(t)]),
+        left_arm: rot(L, (t) => [-20 * sm(seg(t, 0, 0.4)) * (1 - seg(t, 0.45, 0.5)) + 150 * strike(t) + 30 * down(t), 0, -12 * strike(t)]),
+        mantle: rot(L, (t) => [25 * (t > 0.9 && t < 1.2 ? 1 - seg(t, 0.9, 1.2) : 0) - 30 * down(t), 0, 0]),
+        // меч: над головой остриём вверх → рубит вниз, вонзается перед личем
+        sword: bk(L, (t) => {
+          const s = strike(t), d = down(t), tau = t - 1.22;
+          return [mix(0, -9.5, Math.max(s, d)), 26 * s - 6 * d, mix(0, 2, s) - 16 * d, 75 * d + 4 * damp(tau, 36, 7) * (t < 1.6 ? 1 : 0), 360 * sm(seg(t, 0, 0.45)) * (1 - seg(t, 0.45, 0.5)), 180 * s * (1 - d) + 6 * damp(tau, 42, 7) * (t < 1.6 ? 1 : 0)];
+        }),
+        ...souls(L, (t, n, P, i) => { const a = Math.atan2(P[2], P[0]), sp = eIn(seg(t, 0, 0.45)), back = eOut(seg(t, 1.05, 1.4)); return t < 0.45 ? [-Math.cos(a) * 8 * sp, 6 * sp, -Math.sin(a) * 8 * sp, 0, 720 * sp, 0, 1] : [Math.cos(a) * 6 * (1 - back), 4 * (1 - back), Math.sin(a) * 6 * (1 - back), 0, 0, 0, 1]; }),
+        sigil: { scale: [K(0, [1, 1, 1]), K(0.45, [0.01, 1, 0.01], 'smooth'), K(0.9, [0.01, 1, 0.01]), K(1.22, [2, 1, 2]), K(L, [1, 1, 1], 'smooth')] },
+      } });
+    }
+  }
+
+  if (STAGE === 3) {
+    /* ---------- idle и walk: крылья, хвост, осколки, сердце, второй меч ---------- */
+    const IL = ani('idle').length, w = TAU / IL;
+    overlay('idle', 'wing_r', rot(IL, (t) => [3 * Math.sin(w * t), -8 + 8 * Math.sin(w * 2 * t), 0]));
+    overlay('idle', 'wing_l', rot(IL, (t) => [3 * Math.sin(w * t), 8 - 8 * Math.sin(w * 2 * t), 0]));
+    overlay('idle', 'tail', rot(IL, (t) => [4 * Math.sin(w * t), 0, 6 * Math.sin(w * t)]));
+    overlay('idle', 'tail2', rot(IL, (t) => [6 * Math.sin(w * t - 0.8), 0, 10 * Math.sin(w * t - 0.8)]));
+    overlay('idle', 'tail3', rot(IL, (t) => [8 * Math.sin(w * t - 1.6), 0, 14 * Math.sin(w * t - 1.6)]));
+    overlay('idle', 'halo', { rotation: [K(0, [0, 0, 0]), K(IL / 2, [0, 180, 0]), K(IL, [0, 360, 0])], position: pos(IL, (t) => [0, 0.8 * Math.sin(w * t), 0]).position });
+    overlay('idle', 'heart', bk(IL, (t) => { const b = Math.max(0, Math.sin(w * 4 * t)) ** 6; return [0, 0, 0, 0, 0, 0, 1 + 0.3 * b]; }));
+    overlay('idle', 'sword_l', bk(IL, (t) => [-0.8 * Math.sin(w * t + 1), 1 + 1.2 * Math.sin(2 * w * t + 2), 0.6 * Math.sin(w * t), 5 * Math.sin(w * t + 2), -12 * Math.sin(w * t + 1), 4 + 4 * Math.sin(w * t + 1)]));
+    const WL = ani('walk').length, ww = TAU / WL;
+    overlay('walk', 'wing_r', rot(WL, (t) => [8, -20 + 6 * Math.sin(ww * t), 0]));
+    overlay('walk', 'wing_l', rot(WL, (t) => [8, 20 - 6 * Math.sin(ww * t), 0]));
+    overlay('walk', 'tail', rot(WL, (t) => [25, 0, 5 * Math.sin(ww * t)]));
+    overlay('walk', 'tail2', rot(WL, (t) => [15, 0, 9 * Math.sin(ww * t - 0.8)]));
+    overlay('walk', 'tail3', rot(WL, (t) => [10, 0, 12 * Math.sin(ww * t - 1.6)]));
+    overlay('walk', 'sword_l', bk(WL, (t) => [0, 1 + Math.sin(ww * t), 3, -25, 0, -4 * Math.sin(ww * t)]));
+
+    /* ---------- spawn: вознесение 3.0 с ---------- */
+    {
+      const L = 3.0, rise = (t) => sm(seg(t, 0, 0.8)), roar = (t) => sm(seg(t, 1.3, 1.6)) * (1 - sm(seg(t, 2.4, 3))), tr = (t, f) => Math.sin(f * t) * roar(t);
+      const grow = (t, a, b) => { const p = seg(t, a, b); return p <= 0 ? 0.01 : p < 0.7 ? mix(0.01, 1.2, eOut(p / 0.7)) : mix(1.2, 1, sm((p - 0.7) / 0.3)); };
+      add({ name: 'spawn', length: L, bones: {
+        root: pos(L, (t) => [0, 8 * rise(t) * (1 - sm(seg(t, 2.2, 3))) + 2 * roar(t), 0]),
+        body: rot(L, (t) => [-15 * rise(t) * (1 - seg(t, 1.3, 1.5)) + 16 * roar(t) + tr(t, 37), 0, 0]),
+        hi_head: rot(L, (t) => [-20 * rise(t) * (1 - seg(t, 1.3, 1.5)) + 35 * roar(t) + 2 * tr(t, 51), 0, 0]),
+        right_arm: rot(L, (t) => [30 * rise(t) * (1 - roar(t)) - 15 * roar(t), 0, 15 * rise(t) + 75 * roar(t) + 3 * tr(t, 45)]),
+        left_arm: rot(L, (t) => [30 * rise(t) * (1 - roar(t)) - 15 * roar(t), 0, -15 * rise(t) - 75 * roar(t) - 3 * tr(t, 43)]),
+        // крылья раскрываются из сложенных
+        wing_r: bk(L, (t) => [0, 0, 0, 10 * (1 - seg(t, 1.2, 1.6)), -70 * (1 - eOut(seg(t, 1.25, 1.7))) + 10 * roar(t), 0, grow(t, 0.9, 1.6)]),
+        wing_l: bk(L, (t) => [0, 0, 0, 10 * (1 - seg(t, 1.2, 1.6)), 70 * (1 - eOut(seg(t, 1.25, 1.7))) - 10 * roar(t), 0, grow(t, 0.95, 1.65)]),
+        tail: bk(L, (t) => [0, 0, 0, 10 * roar(t), 0, 8 * Math.sin(5 * t) * seg(t, 0.5, 1.5), 1, grow(t, 0.4, 1.2), 1]),
+        heart: bk(L, (t) => [0, 0, 0, 0, 0, 0, t < 1.0 ? 0.01 : t < 1.3 ? mix(0.01, 2, eOut(seg(t, 1.0, 1.3))) : mix(2, 1, sm(seg(t, 1.3, 2.0)))]),
+        halo: bk(L, (t) => [0, -6 * (1 - eOut(seg(t, 1.4, 2.2))), 0, 0, 720 * eOut(seg(t, 1.4, 3)), 0, grow(t, 1.4, 2.0)]),
+        sword: bk(L, (t) => [0, 4 * roar(t), 0, 0, 360 * sm(seg(t, 1.3, 2.6)), 8 * damp(t - 1.3, 30, 5)]),
+        sword_l: bk(L, (t) => [0, -10 * (1 - eOut(seg(t, 1.6, 2.4))), 0, 0, -720 * eOut(seg(t, 1.6, 2.6)), 0, grow(t, 1.6, 2.3)]),
+        ...souls(L, (t, n, P, i) => { const a = Math.atan2(P[2], P[0]), out = eOut(seg(t, 1.3, 1.55)) * (1 - sm(seg(t, 1.9, 2.8))); return [Math.cos(a) * 18 * out, 8 * rise(t) * (1 - sm(seg(t, 2.2, 3))) + 4 * out, Math.sin(a) * 18 * out, 0, 360 * sm(seg(t, 1.3, 2.8)), 0, 1 + 0.35 * out]; }),
+        sigil: { scale: [K(0, [1, 1, 1]), K(1.2, [1.4, 1, 1.4], 'smooth'), K(1.35, [2.4, 1, 2.4]), K(L, [1, 1, 1], 'smooth')], rotation: [K(0, [0, 0, 0]), K(L, [0, 270, 0], 'smooth')] },
+      } });
+    }
+
+    /* ---------- twin_tempest: два меча кружат навстречу 3.0 с ---------- */
+    {
+      const L = 3.0, env = (t) => sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 2.5, 3.0))), s = (t) => sm(seg(t, 0.25, 2.6)) * 0.7 + seg(t, 0.25, 2.6) * 0.3;
+      const R = (t) => mix(9.8, 22 + 14 * sm(seg(t, 0.5, 1.8)), env(t));
+      const orbit = (P, dir) => (t) => {
+        const a0 = Math.atan2(P[2], P[0]), phi = a0 + dir * 2 * TAU * s(t), e = env(t), y = 20 + 3 * Math.sin(TAU * 1.5 * t + (dir > 0 ? 0 : PI));
+        const p = [R(t) * Math.cos(phi), mix(P[1], y, e), R(t) * Math.sin(phi)], th = flatYaw(phi), th0 = flatYaw(a0) + dir * -720;
+        const back = sm(seg(t, 2.5, 3.0)), ry = mix(th, Math.round(th0 / 360) * 360, back);
+        return [...sub(p, P), 90 * e, t < 0.45 ? th * sm(seg(t, 0, 0.45)) : ry, 10 * Math.sin(TAU * 2 * t) * e];
+      };
+      add({ name: 'twin_tempest', length: L, bones: {
+        root: pos(L, (t) => [0, 5 * env(t) + Math.sin(TAU * 1.5 * t) * env(t), 0]),
+        body: rot(L, (t) => [6 * env(t), 15 * Math.sin(TAU * t) * env(t), 0]),
+        hi_head: rot(L, (t) => [12 * env(t), 0, 0]),
+        right_arm: rot(L, (t) => [-10 * env(t), 0, 80 * env(t) + 4 * Math.sin(TAU * 2 * t) * env(t)]),
+        left_arm: rot(L, (t) => [-10 * env(t), 0, -80 * env(t) - 4 * Math.sin(TAU * 2 * t) * env(t)]),
+        wing_r: rot(L, (t) => [0, -25 * env(t) + 6 * Math.sin(TAU * 2 * t) * env(t), 0]),
+        wing_l: rot(L, (t) => [0, 25 * env(t) - 6 * Math.sin(TAU * 2 * t) * env(t), 0]),
+        mantle: rot(L, (t) => [-25 * env(t), 0, 0]),
+        tail: rot(L, (t) => [15 * env(t), 0, 10 * Math.sin(TAU * 1.5 * t) * env(t)]),
+        sword: bk(L, orbit(SWORD, 1)),
+        sword_l: bk(L, orbit(SWORD_L, -1)),
+        ...souls(L, (t, n, P, i) => { const e = env(t), a = Math.atan2(P[2], P[0]); return [-Math.cos(a) * 4 * e, 6 * e + Math.sin(TAU * t + i), -Math.sin(a) * 4 * e, 0, 360 * s(t) * (i % 2 ? 1 : -1), 0, 1]; }),
+      } });
+    }
+
+    /* ---------- wing_gale: два взмаха крыльями 2.2 с ---------- */
+    {
+      const L = 2.2, beats = [0.85, 1.4];
+      const fold = (t) => sm(seg(t, 0, 0.6)) * (1 - seg(t, 0.7, 0.85)) + sm(seg(t, 1.0, 1.25)) * (1 - seg(t, 1.25, 1.4)) * 0.8;
+      const beat = (t) => beats.reduce((a, b) => a + eOut(seg(t, b - 0.15, b)) * (1 - sm(seg(t, b + 0.05, b + 0.35))), 0);
+      const end = (t) => 1 - sm(seg(t, 1.8, L));
+      add({ name: 'wing_gale', length: L, bones: {
+        root: pos(L, (t) => [0, 6 * fold(t) * end(t) + 2 * beat(t), 3 * beat(t)]),
+        body: rot(L, (t) => [12 * fold(t) - 14 * beat(t), 0, 0]),
+        hi_head: rot(L, (t) => [18 * fold(t) - 10 * beat(t), 0, 0]),
+        right_arm: rot(L, (t) => [-20 * fold(t) + 60 * beat(t), 0, 40 * fold(t) + 15 * beat(t)]),
+        left_arm: rot(L, (t) => [-20 * fold(t) + 60 * beat(t), 0, -40 * fold(t) - 15 * beat(t)]),
+        wing_r: rot(L, (t) => [-20 * fold(t) + 10 * beat(t), -50 * fold(t) + 75 * beat(t), 15 * fold(t)]),
+        wing_l: rot(L, (t) => [-20 * fold(t) + 10 * beat(t), 50 * fold(t) - 75 * beat(t), -15 * fold(t)]),
+        mantle: rot(L, (t) => [-35 * beat(t), 0, 0]),
+        tail: rot(L, (t) => [-25 * beat(t) + 15 * fold(t), 0, 0]),
+        tail2: rot(L, (t) => [-15 * beat(t), 0, 0]),
+        sword: bk(L, (t) => [0, 1.5 * Math.sin(TAU * t / L), 4 * beat(t), -20 * beat(t), 0, 0]),
+        sword_l: bk(L, (t) => [0, 1.5 * Math.sin(TAU * t / L + 1), 4 * beat(t), -20 * beat(t), 0, 0]),
+        // души срываются вперёд веером с первым взмахом и возвращаются
+        ...souls(L, (t, n, P, i) => {
+          const go = eOut(seg(t, 0.85, 1.35)), back = sm(seg(t, 1.5, 2.1)), fan = [-0.35, 0.35, 0][i], d = 70 * go * (1 - back);
+          return [Math.sin(fan) * d * -1, 4 * go * (1 - back), -Math.cos(fan) * d, -30 * go * (1 - back), 0, 0, 1 + 0.2 * go * (1 - back)];
+        }),
+      } });
+    }
+
+    /* ---------- heart_nova: сердце и алый взрыв 2.8 с ---------- */
+    {
+      const L = 2.8, beats = [0.6, 1.1, 1.55], NOVA = 1.9;
+      const pulse = (t) => beats.reduce((a, b, n) => a + (0.3 + 0.35 * n) * Math.max(0, 1 - Math.abs(t - b) / 0.12), 0);
+      const arch = (t) => sm(seg(t, 0.2, 0.6)) * (1 - sm(seg(t, NOVA, NOVA + 0.1))), blast = (t) => eOut(seg(t, NOVA, NOVA + 0.12)) * (1 - sm(seg(t, 2.2, L)));
+      add({ name: 'heart_nova', length: L, bones: {
+        root: pos(L, (t) => [0, 3 * arch(t) + 6 * blast(t), 0]),
+        body: rot(L, (t) => [18 * arch(t) - 10 * blast(t) + 3 * pulse(t), 0, 0]),
+        hi_head: rot(L, (t) => [28 * arch(t) - 15 * blast(t), 0, 0]),
+        right_arm: rot(L, (t) => [-25 * arch(t) - 20 * blast(t), 0, 35 * arch(t) + 95 * blast(t)]),
+        left_arm: rot(L, (t) => [-25 * arch(t) - 20 * blast(t), 0, -35 * arch(t) - 95 * blast(t)]),
+        wing_r: rot(L, (t) => [0, -30 * arch(t) + 40 * blast(t), 0]),
+        wing_l: rot(L, (t) => [0, 30 * arch(t) - 40 * blast(t), 0]),
+        mantle: rot(L, (t) => [-15 * arch(t) - 40 * blast(t), 0, 0]),
+        heart: bk(L, (t) => [0, 0, 0, 0, 0, 0, t < NOVA ? 1 + pulse(t) + 0.3 * seg(t, 0.3, NOVA) : t < NOVA + 0.12 ? mix(2.6, 3.2, seg(t, NOVA, NOVA + 0.06)) : mix(0.5, 1, sm(seg(t, NOVA + 0.12, L)))]),
+        sword: bk(L, (t) => [0, 1.5 * Math.sin(TAU * t / L) + 6 * blast(t), 4 * blast(t), -15 * blast(t), 0, 20 * blast(t)]),
+        sword_l: bk(L, (t) => [0, 1.5 * Math.sin(TAU * t / L + 1) + 6 * blast(t), 4 * blast(t), -15 * blast(t), 0, -20 * blast(t)]),
+        // души сжимаются к груди и кружат → взрыв отбрасывает их далеко → возвращаются
+        ...souls(L, (t, n, P, i) => {
+          const chest = sub([0, 21, -6], P), a = (i * TAU) / 3 + TAU * 2 * eIn(seg(t, 0.4, NOVA)), r = 6, orb = add3(chest, [r * Math.cos(a), 0, r * Math.sin(a)]);
+          const g = sm(seg(t, 0.2, 0.8)), out = eOut(seg(t, NOVA, NOVA + 0.25)), back = sm(seg(t, 2.25, L)), dir = [Math.cos((i * TAU) / 3), 0.2, Math.sin((i * TAU) / 3)];
+          if (t < NOVA) return [...lerp3([0, 0, 0], orb, g), 0, 720 * eIn(seg(t, 0.4, NOVA)), 0, 1 - 0.3 * g];
+          return [...lerp3(add3(orb, dir.map((v) => v * 60 * out)), [0, 0, 0], back), 0, 720 + 360 * back, 0, mix(0.7, 1.3, out) * (1 - back) + back];
+        }),
+        sigil: { scale: [K(0, [1, 1, 1]), K(NOVA, [1.4, 1, 1.4], 'smooth'), K(NOVA + 0.1, [3, 1, 3]), K(L, [1, 1, 1], 'smooth')] },
+      } });
+    }
+
+    /* ---------- judgement: суд 3.4 с ---------- */
+    {
+      const L = 3.4, UP = 0.8, CROSS = 1.45, DIVE = 1.65, BACK = 2.7;
+      const up = (t) => sm(seg(t, 0, UP)) * (1 - eIn(seg(t, CROSS, DIVE))), cross = (t) => sm(seg(t, 0.5, 1.1)) * (1 - eIn(seg(t, CROSS, DIVE)));
+      const dive = (t) => eIn(seg(t, CROSS, DIVE)) * (1 - sm(seg(t, BACK, L))), tau = (t) => t - DIVE;
+      // меч: покой → над головой крест-накрест (остриём вверх) → вонзается впереди сбоку → назад
+      const blade = (P, s) => (t) => {
+        const top = sub([s * 3, 52, -3], P), stuck = sub([s * 9, 15, -34], P), c = cross(t), d = dive(t), ret = sm(seg(t, BACK, L));
+        let p = lerp3([0, 0, 0], top, c); p = lerp3(p, stuck, eIn(seg(t, CROSS, DIVE))); p = add3(lerp3(p, [0, 0, 0], ret), [0, 12 * Math.sin(PI * ret), 0]);
+        const zTop = s > 0 ? 225 : 135, z = t < CROSS ? zTop * c : mix(zTop, s > 0 ? 360 : 0, eIn(seg(t, CROSS, DIVE)));
+        const shake = t > DIVE && t < BACK ? 4 * damp(tau(t), 38, 6) : 0;
+        return [...p, 25 * d + shake, 0, mix(z, s > 0 ? 360 : 0, ret) + shake];
+      };
+      // волна по земле: расходятся вперёд под ±20°, ~10 блоков
+      const wave = (yaw) => (t) => { const f = seg(t, DIVE, DIVE + 0.95), d = 160 * (0.4 * f + 0.6 * eIn(f)), a = (yaw * PI) / 180; return [-Math.sin(a) * d, -11, -Math.cos(a) * d + 0, 0, yaw, 0, t < DIVE ? 0.01 : f < 1 ? mix(0.8, 1.8, eOut(f)) : mix(1.8, 0.01, seg(t, DIVE + 0.95, DIVE + 1.05))]; };
+      add({ name: 'judgement', length: L, bones: {
+        root: pos(L, (t) => [0, 30 * up(t) - 2 * dive(t) + 1.5 * (t > DIVE ? damp(tau(t), 20, 5) : 0), -8 * dive(t)]),
+        body: rot(L, (t) => [10 * up(t) - 26 * dive(t), 0, 0]),
+        hi_head: rot(L, (t) => [25 * cross(t) - 20 * dive(t), 0, 0]),
+        right_arm: rot(L, (t) => [170 * cross(t) + 60 * dive(t) * (1 - cross(t)), 0, -15 * cross(t)]),
+        left_arm: rot(L, (t) => [170 * cross(t) + 60 * dive(t) * (1 - cross(t)), 0, 15 * cross(t)]),
+        wing_r: rot(L, (t) => [-10 * up(t), 35 * up(t) * (1 - cross(t)) - 45 * cross(t) + 50 * dive(t) * 0.6, 0]),
+        wing_l: rot(L, (t) => [-10 * up(t), -35 * up(t) * (1 - cross(t)) + 45 * cross(t) - 50 * dive(t) * 0.6, 0]),
+        mantle: rot(L, (t) => [20 * up(t) - 35 * dive(t), 0, 0]),
+        tail: rot(L, (t) => [20 * up(t) - 10 * dive(t), 0, 0]),
+        sword: bk(L, blade(SWORD, 1), { endZero: true }),
+        sword_l: bk(L, blade(SWORD_L, -1)),
+        wave: bk(L, wave(20)), wave2: bk(L, wave(-20)),
+        ...souls(L, (t, n, P, i) => { const c = cross(t), top = sub([[8, 58, -3], [-8, 58, -3], [0, 64, -3]][i], P), d = eIn(seg(t, CROSS, DIVE)), back = sm(seg(t, 2.2, 3.0));
+          const land = sub([[16, 4, -40], [-16, 4, -40], [0, 4, -48]][i], P); let p = lerp3(lerp3([0, 0, 0], top, c), land, d); p = lerp3(p, [0, 0, 0], back);
+          return [...p, -40 * d * (1 - back), 360 * c, 0, 1 + 0.3 * d * (1 - back)]; }),
+        sigil: { scale: [K(0, [1, 1, 1]), K(DIVE, [1.2, 1, 1.2], 'smooth'), K(DIVE + 0.1, [2.6, 1, 2.6]), K(L, [1, 1, 1], 'smooth')] },
+      } });
+    }
+  }
+});

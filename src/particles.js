@@ -33,6 +33,10 @@ const textures = () => TEX || (TEX = {
   heart: tex(['.aa.aa..', 'abbabba.', 'abbbbba.', 'abbbbba.', '.abbba..', '..aba...', '...a....', '........'], { a: '#7a0d16', b: '#e8323c' }),
   flame: tex(['...a....', '..ab....', '..abba..', '.abccba.', '.abccba.', '.abccba.', '..abba..', '...aa...'], { a: '#0d6b73', b: '#2fd6d6', c: '#c8ffff' }),
   spark: tex(['........', '...a....', '..aba...', '.abcba..', '..aba...', '...a....', '........', '........'], { a: '#3aa6b0', b: '#a8f4ff', c: '#ffffff' }),
+  flame_v: tex(['...a....', '..ab....', '..abba..', '.abccba.', '.abccba.', '.abccba.', '..abba..', '...aa...'], { a: '#4a1a7a', b: '#a45cf0', c: '#f0dcff' }),
+  flame_r: tex(['...a....', '..ab....', '..abba..', '.abccba.', '.abccba.', '.abccba.', '..abba..', '...aa...'], { a: '#8a1a0a', b: '#f0641e', c: '#ffe7a0' }),
+  spark_v: tex(['........', '...a....', '..aba...', '.abcba..', '..aba...', '...a....', '........', '........'], { a: '#6a2fb0', b: '#d6a8ff', c: '#ffffff' }),
+  spark_r: tex(['........', '...a....', '..aba...', '.abcba..', '..aba...', '...a....', '........', '........'], { a: '#b0301a', b: '#ffb060', c: '#ffffff' }),
   gust: tex(['..WWW...', '.W...W..', 'W..WW.W.', 'W.W..W.W', 'W.W.W..W', '.W..W..W', '..WW..W.', '.....W..'], { W }),
 });
 
@@ -64,6 +68,14 @@ const KIND = {
   sculk_charge_pop: { tex: 'ring', color: '#2fd6d6', life: [0.3, 0.5], size: 0.35, grow: 2.2, fade: true },
   enchanted_hit: { tex: 'cross', color: '#7ef0ff', life: [0.3, 0.6], size: 0.16, drag: 0.85, fade: true },
   fang: { tex: 'fang', color: '#ffffff', life: [0.9, 0.9], size: 1.1, fang: true },
+  // фиолетовые и алые частицы Minecraft — для стадий 2 и 3 Лича Бездны
+  dragon_breath: { tex: 'flame_v', color: '#ffffff', life: [0.5, 0.9], size: 0.24, grav: -0.3, drag: 0.94, fade: true },
+  reverse_portal: { tex: 'spark_v', color: '#ffffff', life: [0.6, 1.1], size: 0.14, grav: -0.2, drag: 0.93, fade: true },
+  portal: { tex: 'square', color: '#a35cf0', life: [0.6, 1.2], size: 0.09, grav: 0.1, drag: 0.92, jitter: 0.3 },
+  witch: { tex: 'cross', color: '#c070ff', life: [0.4, 0.8], size: 0.16, grav: -0.3, drag: 0.9, fade: true },
+  flame: { tex: 'flame_r', color: '#ffffff', life: [0.4, 0.8], size: 0.22, grav: -0.5, drag: 0.94, fade: true },
+  lava: { tex: 'spark_r', color: '#ffffff', life: [0.8, 1.4], size: 0.16, grav: 6, drag: 0.98, floor: true },
+  crimson_spore: { tex: 'square', color: '#d8323c', life: [1.2, 2.0], size: 0.08, grav: -0.15, drag: 0.98, jitter: 0.4 },
 };
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 const rnd = ([a, b]) => a + Math.random() * (b - a);
@@ -420,6 +432,144 @@ EFFECTS.abyss_lich = {
     for (const sh of STREAM_SHOTS) {
       if (Math.abs(t - sh.t) < 1e-6) { fx.emit('sculk_charge_pop', S, 0); fx.emit('soul_fire_flame', S, 3, 0.05, 0.05, 0.05, 0.03); }
       if (t > sh.t && t <= sh.t + 0.35 + 1e-6) { const at = (tt) => S.map((v, j) => v + (sh.d[j] * (2 + 118 * eInT(segT(tt, sh.t, sh.t + 0.35)))) / 16); trail(fx, 'soul_fire_flame', at(t - TICK), at(t), 4, 0.02); }
+    }
+  },
+};
+
+/* ----- Лич Бездны, стадии 2 и 3 (abyss_lich_2 — фиолетовая, abyss_lich_3 — алая; styles/examples/abyss_lich_stage*.mjs).
+   Атаки 1-й стадии — те же эффекты, ускоренные как анимации (speed — во сколько раз короче, см. abyss_lich_anims.mjs) и
+   перекрашенные: бирюзовые частицы заменены фиолетовыми / алыми частицами Minecraft. Новые атаки — свои эффекты ниже. */
+const STAGE_FX = {
+  2: { speed: 0.8, hue: 280, col: '#b46cff', deep: '#3a1a66', kinds: { soul_fire_flame: 'dragon_breath', end_rod: 'reverse_portal', soul: 'witch', sculk_soul: 'portal', enchanted_hit: 'witch' } },
+  3: { speed: 0.72, hue: 356, col: '#ff4a3a', deep: '#5a0c12', kinds: { soul_fire_flame: 'flame', end_rod: 'lava', soul: 'crimson_spore', sculk_soul: 'flame', enchanted_hit: 'crit' } },
+};
+const STAGE_KEEP = ['idle', 'walk', 'death', 'spawn', 'block_hold'];
+const hueShift = (hex, hue) => {
+  const c = new THREE.Color(hex), h = {}; c.getHSL(h);
+  if (h.h * 360 > 160 && h.h * 360 < 225 && h.s > 0.2) c.setHSL(((hue + (h.h * 360 - 195) * 0.3) % 360) / 360, h.s, h.l);
+  return '#' + c.getHexString();
+};
+const stageWrap = (n) => {
+  const S = STAGE_FX[n], out = {};
+  for (const [name, fn] of Object.entries(EFFECTS.abyss_lich)) {
+    const F = STAGE_KEEP.includes(name) ? 1 : S.speed;
+    out[name] = (k, fx) => {
+      const p = { emit: (kind, at, c, dx, dy, dz, sp, o = {}) => fx.emit(S.kinds[kind] || kind, at, c, dx, dy, dz, sp,
+        { ...o, color: o.color ? hueShift(o.color, S.hue) : ['sonic_boom', 'sculk_charge_pop'].includes(kind) || (kind === 'enchanted_hit' && n === 3) ? S.col : undefined }) };
+      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) fn(j, p);
+    };
+  }
+  return out;
+};
+// удар о землю в цвете стадии
+const stageHit = (fx, S, at, R = 2) => {
+  fx.emit('explosion', [at[0], 0.4, at[2]], 2, 0.4, 0.15, 0.4, 0); fx.emit('sonic_boom', [at[0], 0.6, at[2]], 1, 0, 0, 0, 0, { color: S.col });
+  fx.emit('sculk_charge_pop', [at[0], 0.15, at[2]], 3, 0.3, 0, 0.3, 0, { color: S.col });
+  for (let r = 1; r <= R; r++) for (let i = 0; i < r * 8; i++) { const a = (i * 2 * Math.PI) / (r * 8); fx.emit('block', [at[0] + Math.cos(a) * r * 0.6, 0.1, at[2] + Math.sin(a) * r * 0.6], 1, 0.08, 0.05, 0.08, 0, { color: Math.random() < 0.5 ? S.deep : '#1a1a20' }); }
+  for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; fx.emit('cloud', [at[0], 0.15, at[2]], 0, Math.cos(a), 0.02, Math.sin(a), 0.3); }
+};
+const ringOf = (fx, kind, c, r, n, y = 0.1, o) => { for (let i = 0; i < n; i++) { const a = (i * 2 * Math.PI) / n; fx.emit(kind, [c[0] + Math.cos(a) * r, y, c[2] + Math.sin(a) * r], 1, 0.03, 0.03, 0.03, 0.005, o); } };
+
+EFFECTS.abyss_lich_2 = {
+  ...stageWrap(2),
+  // превращение: тьма стягивается к личу → крик: волна, рога и кольцо проявляются в искрах
+  spawn(k, fx) {
+    const S = STAGE_FX[2], chest = U(0, 20, -3);
+    if (k < 20) for (let i = 0; i < 4; i++) { const a = Math.random() * 2 * Math.PI, r = 1.6, p = [Math.cos(a) * r, 0.2 + Math.random() * 2.2, Math.sin(a) * r]; fx.emit('portal', p, 0, chest[0] - p[0], chest[1] - p[1], chest[2] - p[2], 0.1); }
+    if (k >= 11 && k < 25) for (const x of [4, -4]) fx.emit('reverse_portal', U(x * 1.3, 42, 0), 2, 0.05, 0.08, 0.05, 0.02);
+    if (k === 21) { fx.emit('sonic_boom', U(0, 30, -4), 1, 0, 0, 0, 0, { color: S.col }); fx.emit('witch', chest, 16, 0.6, 0.6, 0.6, 0.1); ringOf(fx, 'dragon_breath', [0, 0, 0], 1.6, 20, 0.2); }
+    if (k >= 21 && k < 34) for (let i = 0; i < 3; i++) { const a = (i * 2 * Math.PI) / 3 + k * 0.4; fx.emit('dragon_breath', U(10 * Math.cos(a), 31 + 10 * Math.sin(a), 8), 1, 0.02, 0.02, 0.02, 0.005); }
+    if (k >= 22 && k < 50 && k % 3 === 0) fx.emit('portal', U(0, 30, 0), 4, 0.6, 0.6, 0.6, 0.05);
+  },
+  // два косых удара — дуги пламени → выпад: серп летит вперёд, за ним — шлейф
+  rift_slash(k, fx) {
+    const t = k * TICK, S = STAGE_FX[2];
+    if (k === 7 || k === 12) { const s = k === 7 ? 1 : -1; trail(fx, 'dragon_breath', U(s * 10, 38, -6), U(-s * 10, 8, -14), 14, 0.04); fx.emit('sweep_attack', U(0, 22, -14), 1, 0, 0, 0, 0); fx.emit('witch', U(0, 22, -14), 6, 0.3, 0.3, 0.2, 0.1); }
+    if (k === 14) { fx.emit('sonic_boom', U(0, 18, -19), 1, 0, 0, 0, 0, { color: S.col }); fx.emit('sculk_charge_pop', U(0, 18, -19), 0, 0, 0, 0, 0, { color: S.col }); }
+    if (k >= 14 && k <= 29) {
+      const f = segT(t, 0.7, 1.45), d = 165 * (0.35 * f + 0.65 * f * f), sc = 0.6 + 1.1 * eOutT(f), c = U(0, 18, -19 - d), a = (35 * Math.PI) / 180;
+      for (let u = -1; u <= 1; u += 0.2) { const w = (14 * sc * u) / 16, p = [c[0] + Math.cos(a) * w, c[1] + Math.sin(a) * w, c[2] + 0.25 * sc * (1 - u * u)]; fx.emit(Math.abs(u) < 0.5 ? 'dragon_breath' : 'reverse_portal', p, 1, 0.03, 0.03, 0.03, 0.005); }
+      if (k % 2 === 0) fx.emit('portal', [c[0], 0.1, c[2] + 0.5], 3, 0.6, 0.05, 0.3, 0.02);
+    }
+    if (k === 29) { const c = U(0, 18, -184); fx.emit('witch', c, 14, 0.6, 0.4, 0.3, 0.1); fx.emit('portal', c, 20, 0.8, 0.5, 0.4, 0.1); }
+  },
+  // закручивается и исчезает в вихре → пусто → падает сверху с рубящим ударом
+  blink_strike(k, fx) {
+    const S = STAGE_FX[2];
+    if (k < 9) for (let i = 0; i < 4; i++) { const a = k * 0.9 + (i * Math.PI) / 2, r = 0.8 * (1 - k / 10); fx.emit('reverse_portal', [Math.cos(a) * r, 0.3 + k * 0.15, Math.sin(a) * r], 1, 0.02, 0.05, 0.02, 0.01); }
+    if (k === 9) { fx.emit('sonic_boom', [0, 1.2, 0], 1, 0, 0, 0, 0, { color: S.col }); fx.emit('witch', [0, 1.2, 0], 18, 0.4, 0.8, 0.4, 0.1); fx.emit('portal', [0, 1, 0], 30, 0.5, 0.8, 0.5, 0.2); }
+    if (k > 9 && k < 18) fx.emit('portal', [0, 0.1, 0], 2, 0.3, 0.02, 0.3, 0.02);
+    if (k >= 18 && k <= 24) trail(fx, 'dragon_breath', U(0, 60, 0), U(0, 30, -4), 6, 0.06);
+    if (k === 24) { stageHit(fx, S, U(0, 0, -18.5), 2); fx.emit('sweep_attack', U(0, 10, -16), 2, 0.3, 0.1, 0.1, 0); fx.emit('witch', U(0, 4, -18), 10, 0.4, 0.2, 0.4, 0.1); }
+    if (k > 24 && k < 34 && k % 3 === 0) ringOf(fx, 'dragon_breath', U(0, 0, -18.5), 0.4 + (k - 24) * 0.12, 10, 0.15);
+  },
+};
+
+// стадия 3: формулы мечей twin_tempest и волн judgement повторяют abyss_lich_stage_anims.mjs
+const TEMPEST = (() => {
+  const env = (t) => smT(segT(t, 0, 0.45)) * (1 - smT(segT(t, 2.5, 3.0))), s = (t) => smT(segT(t, 0.25, 2.6)) * 0.7 + segT(t, 0.25, 2.6) * 0.3;
+  const R = (t) => 9.8 + (22 + 14 * smT(segT(t, 0.5, 1.8)) - 9.8) * env(t);
+  const blade = (t, P, dir) => { const a0 = Math.atan2(P[2], P[0]), phi = a0 + dir * 4 * Math.PI * s(t), y = 20 + 3 * Math.sin(2 * Math.PI * 1.5 * t + (dir > 0 ? 0 : Math.PI)) + 5 * env(t);
+    const c = [R(t) * Math.cos(phi), y, R(t) * Math.sin(phi)], d = [Math.cos(phi) * 14, 0, Math.sin(phi) * 14]; return { c: U(...c), tip: U(c[0] + d[0], y, c[2] + d[2]), end: U(c[0] - d[0], y, c[2] - d[2]) }; };
+  return { env, blade };
+})();
+EFFECTS.abyss_lich_3 = {
+  ...stageWrap(3),
+  // вознесение: искры поднимают лича → крик: волна, крылья раскрываются в пламени, загорается сердце, из тени — второй меч
+  spawn(k, fx) {
+    const S = STAGE_FX[3], chest = U(0, 20.5, -3);
+    if (k < 20) { fx.emit('crimson_spore', [0, 0.2, 0], 4, 0.8, 0.1, 0.8, 0.02); if (k % 2 === 0) ringOf(fx, 'flame', [0, 0, 0], 0.9, 8, 0.1); }
+    if (k >= 20 && k < 27) fx.emit('lava', chest, 1, 0.05, 0.05, 0.05, 0.1);
+    if (k === 26) { fx.emit('sonic_boom', U(0, 30, -4), 1, 0, 0, 0, 0, { color: S.col }); fx.emit('explosion', U(0, 20, 0), 1, 0.2, 0.2, 0.2, 0); ringOf(fx, 'flame', [0, 0, 0], 2, 24, 0.2); }
+    if (k >= 25 && k < 35) for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const u = Math.random(); fx.emit('flame', U(s * (4 + 20 * u * Math.cos(0.6)), 30 - 14 * u, 6 + 10 * u * Math.sin(0.6)), 1, 0.03, 0.03, 0.03, 0.01); }
+    if (k >= 32 && k < 46) { const a = k * 0.8; fx.emit('flame', U(-9.5 + 3 * Math.cos(a), 20 + (k - 32) * 0.6, -2.5 + 3 * Math.sin(a)), 2, 0.03, 0.03, 0.03, 0.01); }
+    if (k >= 28 && k < 60 && k % 4 === 0) fx.emit('crimson_spore', U(0, 26, 0), 6, 1, 0.8, 1, 0.02);
+  },
+  // два меча режут встречные круги: пламя с концов клинков, под кругом — пепел
+  twin_tempest(k, fx) {
+    const t = k * TICK; if (TEMPEST.env(t) < 0.3) return;
+    for (const [P, dir] of [[[9.5, 20, -2.5], 1], [[-9.5, 20, -2.5], -1]]) {
+      const b = TEMPEST.blade(t, P, dir);
+      fx.emit('flame', b.tip, 2, 0.04, 0.04, 0.04, 0.005); fx.emit('flame', b.end, 1, 0.04, 0.04, 0.04, 0.005);
+      if (k % 3 === 0) fx.emit('sweep_attack', b.c, 1, 0, 0, 0, 0);
+      if (k % 4 === 0) fx.emit('block', [b.c[0], 0.05, b.c[2]], 2, 0.2, 0.02, 0.2, 0.04, { color: STAGE_FX[3].deep });
+    }
+    if (k % 3 === 0) fx.emit('lava', U(0, 22, 0), 1, 0.3, 0.1, 0.3, 0.1);
+  },
+  // два взмаха крыльями: конус порыва вперёд ~6 блоков, алые споры и пламя несёт ветром
+  wing_gale(k, fx) {
+    const S = STAGE_FX[3];
+    if (k < 15 && k % 2 === 0) for (const s of [1, -1]) fx.emit('crimson_spore', U(s * 16, 30, 10), 3, 0.3, 0.3, 0.2, 0.01);
+    for (const b of [17, 28]) if (k === b) {
+      fx.emit('sonic_boom', U(0, 22, -16), 1, 0, 0, 0, 0, { color: S.col });
+      for (let i = -3; i <= 3; i++) { const a = (i * 12 * Math.PI) / 180, d = [-Math.sin(a), 0.02, -Math.cos(a)]; fx.emit('gust', U(-Math.sin(a) * 20, 20, -Math.cos(a) * 20), 1, 0, 0, 0, 0); for (let j = 0; j < 4; j++) { fx.emit('cloud', U(-Math.sin(a) * 12, 10 + j * 6, -12), 0, d[0], d[1], d[2], 0.9); fx.emit('flame', U(-Math.sin(a) * 12, 12 + j * 5, -12), 0, d[0], d[1], d[2], 0.6); } }
+    }
+    if (k > 17 && k < 40 && k % 2 === 0) fx.emit('crimson_spore', U(0, 18, -40), 8, 1.2, 0.6, 1.5, 0.15);
+  },
+  // три удара сердца — алые кольца всё больше → взрыв: огненное кольцо расходится на ~4 блока
+  heart_nova(k, fx) {
+    const S = STAGE_FX[3], t = k * TICK, chest = U(0, 20.5, -3);
+    [12, 22, 31].forEach((b, n) => { if (k === b) { fx.emit('sculk_charge_pop', chest, 0, 0, 0, 0, 0, { color: S.col }); fx.emit('flame', chest, 4 + 4 * n, 0.15, 0.15, 0.1, 0.05 + 0.03 * n); fx.emit('heart', U(0, 30, -3), 1 + n, 0.2, 0.1, 0.2, 0); } });
+    if (k > 8 && k < 38) { const a = k * 0.7; for (let i = 0; i < 3; i++) { const r = 1.2 * (1 - (k - 8) / 34), aa = a + (i * 2 * Math.PI) / 3; fx.emit('flame', [chest[0] + Math.cos(aa) * r, chest[1], chest[2] + Math.sin(aa) * r], 1, 0.02, 0.02, 0.02, 0.005); } }
+    if (k === 38) { fx.emit('explosion', chest, 3, 0.6, 0.4, 0.6, 0); fx.emit('sonic_boom', [0, 1, 0], 1, 0, 0, 0, 0, { color: S.col }); fx.emit('lava', chest, 20, 0.4, 0.4, 0.4, 0.3); }
+    if (k >= 38 && k < 47) ringOf(fx, 'flame', [0, 0, 0], 0.5 + 3.5 * eOutT(segT(t, 1.9, 2.3)), 32, 0.3);
+    if (k >= 38 && k < 56 && k % 3 === 0) fx.emit('crimson_spore', [0, 1, 0], 12, 2.5, 1, 2.5, 0.05);
+  },
+  // взлёт → мечи скрещены над головой и горят → пикирование: удар двумя мечами, две огненные волны по земле
+  judgement(k, fx) {
+    const S = STAGE_FX[3], t = k * TICK, top = U(0, 82, -3);
+    if (k < 16 && k % 2 === 0) fx.emit('flame', [0, 0.2 + k * 0.1, 0], 3, 0.3, 0.1, 0.3, 0.02);
+    if (k >= 14 && k < 29) { fx.emit('flame', top, 3, 0.2, 0.3, 0.1, 0.02); fx.emit('enchant', top, 4, 0.6, 0.6, 0.6, 0.4); if (k % 3 === 0) fx.emit('lava', top, 1, 0.1, 0.1, 0.1, 0.1); }
+    for (const s of [1, -1]) {
+      const hit = U(s * 9, 0, -42);
+      if (k >= 29 && k <= 33) trail(fx, 'flame', top, [hit[0], 1, hit[2]], 8, 0.06);
+      if (k === 33) { stageHit(fx, S, hit, 2); fx.emit('lava', [hit[0], 0.5, hit[2]], 8, 0.3, 0.2, 0.3, 0.25); }
+    }
+    if (k >= 33 && k <= 52) for (const yaw of [20, -20]) {
+      const f = segT(t, 1.65, 2.6), d = 160 * (0.4 * f + 0.6 * f * f) + 5, a = (yaw * Math.PI) / 180, sc = 0.8 + 1.0 * eOutT(f);
+      const c = U(-Math.sin(a) * d, 3, -14 - Math.cos(a) * d);
+      for (let u = -1; u <= 1; u += 0.25) { const w = (14 * sc * u) / 16; fx.emit('flame', [c[0] + Math.cos(a) * w, 0.15, c[2] - Math.sin(a) * w], 1, 0.04, 0.05, 0.04, 0.01); }
+      if (k % 2 === 0) fx.emit('block', [c[0], 0.1, c[2]], 3, 0.4, 0.05, 0.2, 0.05, { color: Math.random() < 0.5 ? S.deep : '#1a1a20' });
     }
   },
 };

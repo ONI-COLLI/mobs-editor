@@ -599,7 +599,25 @@ const RANGED = {
 
 export default (editor) => editor.batch(() => {
   // у каждой анимации снаряды дальних атак спрятаны, если она сама не задаёт их ключи
-  const addAnim = (o) => editor.addAnimation({ ...o, bones: { ...hiddenProps(o.length), ...o.bones } });
+  // стадии 2 и 3 (abyss_lich_stage.mjs): волны-снаряды тоже спрятаны; атаки 1-й стадии идут быстрее (STAGE_SPEED — во сколько раз
+  // короче), idle/walk/death/spawn и удержание блока — в своём темпе. Те же множители — в STAGE_FX src/particles.js
+  const has = (n) => { let f = false; (function w(l) { for (const b of l) { if (b.name === n) f = true; w(b.bones); } })(editor.info().bones); return f; };
+  for (const n of ['wave', 'wave2']) if (has(n) && !PROPS.includes(n)) PROPS.push(n);
+  const STAGE = +(process.env.LICH_STAGE || 1), F = { 1: 1, 2: 0.8, 3: 0.72 }[STAGE] || 1, KEEP = ['idle', 'walk', 'death', 'spawn', 'block_hold'];
+  const snap = (t) => Math.round((t * F) / 0.05) * 0.05;
+  const speed = (o) => {
+    if (F === 1 || KEEP.includes(o.name)) return o;
+    const len = snap(o.length), bones = {};
+    for (const [b, chs] of Object.entries(o.bones)) {
+      bones[b] = {};
+      for (const [ch, keys] of Object.entries(chs)) {
+        const m = new Map(); for (const k of keys) m.set(Math.min(len, Math.round(snap(k[0]) * 100) / 100), [Math.min(len, Math.round(snap(k[0]) * 100) / 100), ...k.slice(1)]);
+        bones[b][ch] = [...m.values()].sort((x, y) => x[0] - y[0]);
+      }
+    }
+    return { ...o, length: len, bones };
+  };
+  const addAnim = (o) => editor.addAnimation(speed({ ...o, bones: { ...hiddenProps(o.length), ...o.bones } }));
   // прошлая версия: залп призрачными клинками — заменён залпом душ
   for (const old of ['ghost_blades', 'soul_rain', 'blade_fall', 'curse', 'soul_crash']) if (editor.listAnimations().some((a) => (a.name || a) === old)) editor.removeAnimation(old);   // убраны
   /* ----- idle: парение 4 с ----- */

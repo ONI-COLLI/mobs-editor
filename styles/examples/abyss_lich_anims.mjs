@@ -6,8 +6,6 @@
 // idle — парение, меч покачивается рядом и раз в цикл делает оборот-флориш (как стойки персонажей в Genshin).
 // Атаки босса (запуск из MythicMobs: state{s=<имя>}):
 //   sword_throw — метание меча: сильный замах, меч летит копьём ~7 блоков к цели, вонзается, разворачивается и возвращается
-//   blade_fall  — подброс: меч взмывает на ~4 блока, кувыркается, зависает остриём вниз над целью (~3 блока впереди) →
-//                 лич бьёт рукой вниз — меч вонзается в цель, души пикируют следом и расплёскиваются вокруг → меч возвращается
 //   blade_orbit — пила: меч раскручивается над головой, срывается и, вращаясь, режет два широких круга (~2.5 блока);
 //                  лич крутится вслед за ним, как метатель молота, и ловит меч рукой
 //   soul_summon — призыв: меч вонзается в землю, три души ныряют в знак, вылетают шесть и кружат кольцом над головой
@@ -19,14 +17,10 @@
 //   block_hold  — блок, который держится (цикл): меч поперёк груди, дыхание, души у клинка; снимается сменой состояния
 //   block_hit   — удар по блоку (0.5 с): начинается и кончается в позе block_hold — играть поверх неё при каждом попадании
 //   parry       — парирование: меч резко отбивает удар взмахом снизу вверх справа налево, отскок, оборот и обратно
-//   curse       — проклятие (1.6 с): левая рука вверх, левая душа сжимается в сгусток у ладони → бросок по спирали ~4 блока →
-//                 сгусток раздувается и лопается на цели, душа заново проявляется на своём месте
 // Души: по умолчанию три (soul_r, soul_l, soul_b); запасные soul_x1..x3 спрятаны под знаком (сжаты до нуля) и выходят
 // только в атаках. Пивот — центр головы души; движение — формулы времени. Атаки душами:
 //   soul_barrage — хватка: две нижние души вырастают и с двух сторон держат игрока, третья бьёт его — три удара и добивающий
 //   soul_vortex  — вихрь: кольцо душ вокруг лича — с 3 до 15 (из знака по одной), радиус растёт до ~4 блоков, в конце души разлетаются
-//   soul_crash   — метеор: шесть душ сливаются над головой в огромный ком → лич замахивается и швыряет его дугой ~4 блока вперёд →
-//                  удар — души расплёскиваются кольцом по земле → свои возвращаются, запасные уходят в землю
 //   soul_drain   — высасывание: вылетают к цели, дрожат и набухают, тянутся назад и входят в грудь лича, потом выходят снова
 //   soul_wail    — вопль-облако (4.6 с, медленная дальняя): шесть душ сбиваются в клубящееся облако перед личем, вдох → крик →
 //                  облако медленно плывёт вперёд на ~12 блоков, утаскивая всех за собой (в плагине), и рассеивается; лич кричит всё это время
@@ -114,10 +108,6 @@ const hover = (len) => swordKeys(len, (t) => [0, 1.2 * Math.sin((TAU * t) / len)
 // запасная душа вылетает из знака: от покоя (под землёй) вверх к точке to, с «чпоком» размера; p — 0…1
 const riseFromSigil = (o, to, p) => { const e = eOut(p); return [...lerp3([0, 0, 0], to, e), 0, 0, 0, p <= 0 ? 0.01 : mix(0.01, 1, Math.min(1, e * 1.4))]; };
 
-/* blade_fall: меч взмывает над целью и вонзается в неё; цель — 3 блока впереди */
-const FALL = { len: 2.4, apex: [0, 78, -44], tgt: [0, 16, -44], launch: 0.35, top: 0.6, drop: 1.12, hit: 1.25, pull: 1.8 };
-/* soul_crash: метеор из душ */
-const CRASH = { len: 2.6, C: [0, 54, -5], hit: [0, 9, -60], throw0: 1.45, impact: 1.85 };
 /* soul_wail: облако душ плывёт вперёд */
 const WAIL = { len: 4.6, scream: 0.85, z0: -18, z1: -200, end: 3.9, y: 24,
   center: (t) => { const p = seg(t, 0.85, 3.9), z = mix(-18, -200, 0.55 * p + 0.45 * eIn(p)); return [Math.sin(TAU * 0.4 * t) * 4, 24 + 2 * Math.sin(TAU * 0.7 * t), z]; } };
@@ -198,18 +188,6 @@ const SOUL = {
     const e = sm(seg(t, 0.45, 0.6)) * (1 - sm(seg(t, 1.3, 1.7))), w = sm(seg(t, 0, 0.45)) * (1 - seg(t, 0.45, 0.55));   // при замахе тянутся назад
     return [o.s * 3 * e, 2 * e + 0.8 * Math.sin((TAU * t) / 1.7 + o.i), 2 * e + 3 * w, -10 * e, o.s * 25 * e, o.s * 8 * e, 1, 1 - 0.1 * e, 1];
   }),
-  // взмывают спиралью за мечом и кружат вокруг него наверху → пикируют следом и расплёскиваются вокруг цели → назад дугой
-  blade_fall: soulKeys(FALL.len, (t, o) => {
-    if (o.extra) return null;
-    const ph = (o.i * TAU) / 3, ring = (tt) => { const a = ph + TAU * 1.5 * seg(tt, FALL.launch, FALL.drop); return add3(FALL.apex, [9 * Math.cos(a), -6 + 1.5 * Math.sin(3 * a), 9 * Math.sin(a)]); };
-    const land = [FALL.tgt[0] + 13 * Math.cos(ph + 0.5), 7, FALL.tgt[2] + 13 * Math.sin(ph + 0.5)], d0 = FALL.drop + 0.04 * o.i, d1 = FALL.hit + 0.05 + 0.04 * o.i;
-    if (t < FALL.launch) { const p = sm(seg(t, 0, FALL.launch)); return [0, -2 * p, 2 * p, 10 * p, 0, 0, 1 - 0.1 * p]; }
-    if (t < d0) { const p = eOut(seg(t, FALL.launch, FALL.launch + 0.45)); return [...lerp3([0, -2, 2], sub(ring(t), o.P), p), -20 * p, o.s * 360 * seg(t, FALL.launch, d0), 0, 1]; }
-    if (t < d1) { const q = eIn(seg(t, d0, d1)); return [...lerp3(sub(ring(d0), o.P), sub(land, o.P), q), -70 * q, o.s * 360, 0, 1 + 0.15 * q]; }
-    const j = jel(t - d1, 5, 16), b = sm(seg(t, 1.75 + 0.05 * o.i, 2.35)), sc = mix(1.2, 1, b);
-    return [...add3(lerp3(sub(land, o.P), [0, 0, 0], b), [0, 14 * Math.sin(PI * b), 0]), -70 * (1 - sm(seg(t, d1, d1 + 0.2))) * (1 - b), o.s * 360 * (1 + b), 0,
-      sc * (1 + 0.6 * j), sc * (1 - 0.6 * j), sc * (1 + 0.6 * j)];
-  }),
   // встают поровну в кольцо и кружат ближе к личу навстречу мечу
   // души отбрасывает наружу центробежной силой, они клонятся по ходу вращения (крутятся вместе с root)
   blade_orbit: soulKeys(ORB.len, (t, o) => {
@@ -233,22 +211,6 @@ const SOUL = {
     if (o.extra) { const q = eIn(p); return [...lerp3(orb, sig, q), -40 * q, ry - 360 * q, 0, mix(1.35, 0.01, q)]; }
     return [...lerp3(orb, [0, 0, 0], p), 0, mix(ry, Math.round(ry / 360) * 360, p), 0, mix(1.35, 1, p)];
   }),
-  // левая душа летит к поднятой ладони и сжимается в сгусток → бросок по спирали к цели → раздувается и лопается →
-  // проявляется на своём месте; остальные отшатываются от броска
-  curse: soulKeys(1.6, (t, o) => {
-    if (o.extra) return null;
-    if (o.i !== 1) { const tau = t - 0.7, e = sm(seg(t, 0.6, 0.75)) * (1 - sm(seg(t, 0.9, 1.4))); return [o.s * 3 * e, 0.6 * damp(tau, 30, 6), 3 * e, 10 * e, 0, o.s * 12 * e + 8 * damp(tau, 25, 6), 1]; }
-    const G = sub([-9, 37, -6], o.P), back = add3(G, [1, 3, 6]), T = sub([-2, 18, -66], o.P);
-    if (t < 0.5) { const p = sm(seg(t, 0, 0.5)); return [...lerp3([0, 0, 0], G, p), 0, 720 * p, 0, mix(1, 0.6, p) + 0.05 * Math.sin(50 * t) * p]; }
-    if (t < 0.65) { const p = sm(seg(t, 0.5, 0.65)); return [...add3(lerp3(G, back, p), [0.4 * Math.sin(70 * t), 0.4 * Math.sin(63 * t), 0]), 20 * p, 720, 0, 0.6 + 0.06 * Math.sin(60 * t)]; }
-    if (t < 1.0) {
-      const p = eIn(seg(t, 0.65, 1.0)) * 0.6 + seg(t, 0.65, 1.0) * 0.4, a = TAU * 3 * p, r = 4 * Math.sin(PI * p);
-      return [...add3(lerp3(back, T, p), [r * Math.cos(a), r * Math.sin(a), 0]), mix(20, -40, p), 720 + 540 * p, 0, 0.6];
-    }
-    if (t < 1.2) { const q = seg(t, 1.0, 1.2), sc = q < 0.75 ? mix(0.6, 1.9, eOut(q / 0.75)) : mix(1.9, 0.01, (q - 0.75) / 0.25); return [...T, -40, 1260, 0, sc + 0.1 * Math.sin(80 * t), sc - 0.1 * Math.sin(80 * t), sc]; }
-    const p = eOut(seg(t, 1.25, 1.6)); return [0, 0, 0, 0, 0, 0, t < 1.25 ? 0.01 : mix(0.01, 1, p)];
-  }),
-
   /* ---------- атаки душами ---------- */
   // хватка: две нижние души летят к игроку (~3 блока впереди), вырастают вдвое и держат его с боков, сжимая;
   // третья встаёт перед ним и бьёт — три удара и добивающий с оборотом; держащие вздрагивают от каждого удара → все назад
@@ -293,28 +255,6 @@ const SOUL = {
     }
     return [...v, rx, yaw, 0, sc];
   }, { reserve: true }),
-  // метеор: свои взлетают над головой, из знака поднимаются ещё три → кружась, сливаются в огромный ком →
-  // замах назад → бросок дугой ~4 блока вперёд → удар: расплёскиваются кольцом по земле → свои назад, запасные в землю
-  soul_crash: soulKeys(CRASH.len, (t, o) => {
-    const ph0 = (o.i * TAU) / 6, c = sub(CRASH.C, o.P), top = add3(c, [2.5 * Math.cos(ph0), 0, 2.5 * Math.sin(ph0)]);
-    const T0 = CRASH.throw0, T1 = CRASH.impact, wind = add3(c, [0, 6, 10]);
-    const ball = (tt, r) => { const aa = ph0 + 6 * PI * seg(tt, 0.7, T1); return [r * Math.cos(aa), 0.5 * Math.sin(30 * tt), r * Math.sin(aa)]; };
-    if (t < 0.7) {
-      if (o.extra) { if (t < 0.1) return HIDE; return riseFromSigil(o, top, seg(t, 0.1, 0.7)); }
-      const p = sm(seg(t, 0, 0.7)), v = lerp3([0, 0, 0], top, p); v[0] += o.s * 5 * Math.sin(PI * p); return [...v, 0, o.s * 360 * p, 0, 1];
-    }
-    if (t < T0) { const q = seg(t, 0.7, T0); return [...add3(c, ball(t, 2.5 * (1 - 0.7 * q))), 0, -720 * q, 0, mix(1, 2.1, sm(q)) + 0.06 * Math.sin(40 * t) * q]; }
-    if (t < T1) {
-      const q = seg(t, T0, T1), w = sm(seg(t, T0, T0 + 0.12)), f = eIn(seg(t, T0 + 0.12, T1));
-      const path = add3(lerp3(wind, sub(CRASH.hit, o.P), f), [0, 16 * Math.sin(PI * f), 0]);
-      return [...add3(lerp3(add3(c, [0, 0, 0]), wind, w * (1 - f)).map((v, i) => (f > 0 ? path[i] : v)), ball(t, 0.75)), -200 * f, -720 - 360 * q, 0, 2.1];
-    }
-    const tau = t - T1, out = eOut(seg(tau, 0, 0.35)), j = jel(tau, 5, 14), dir = [Math.cos(ph0), 0, Math.sin(ph0)];
-    const splash = add3(sub(CRASH.hit, o.P), [dir[0] * 20 * out, -3, dir[2] * 20 * out]), sc = mix(2.1, 1.2, out);
-    if (o.extra) { const q = eIn(seg(t, 2.15, 2.55)), k = sc * (1 - 0.95 * q); return [...add3(splash, [0, -10 * q, 0]), 0, -1080, 0, k * (1 + 0.6 * j), k * (1 - 0.6 * j), k * (1 + 0.6 * j)]; }
-    const b = sm(seg(t, 2.1, CRASH.len)), k = mix(sc, 1, b);
-    return [...add3(lerp3(splash, [0, 0, 0], b), [0, 16 * Math.sin(PI * b), 0]), 0, mix(-1080, -720, b), 0, k * (1 + 0.6 * j), k * (1 - 0.6 * j), k * (1 + 0.6 * j)];
-  }),
   // высасывание: летят к цели → дрожат и набухают → тянутся назад хвостом вперёд → входят в грудь лича → выходят снова
   soul_drain: soulKeys(3.2, (t, o) => {
     if (o.extra) return null;
@@ -423,21 +363,6 @@ const SW = {
       return [0, 0, 0, mix(90, 0, q), mix(yawEnd, yawRest, q), 8 * damp(t - TC, 30, 8)];
     });
   })(),
-  // замах вниз-назад → бросок вверх: кувыркается через остриё и взмывает на ~4 блока над целью → зависает остриём вниз,
-  // покачиваясь → лич бьёт рукой — меч падает и вонзается в цель → дрожит в земле → выдёргивается и летит дугой назад
-  blade_fall: swordKeys(FALL.len, (t) => {
-    const P0 = [9.5, 20, -2.5], wind = sm(seg(t, 0, FALL.launch)) * (1 - seg(t, FALL.launch, FALL.launch + 0.05));
-    const up = eOut(seg(t, FALL.launch, FALL.top + 0.15)), fall = eIn(seg(t, FALL.drop, FALL.hit)), pull = sm(seg(t, FALL.pull, FALL.pull + 0.15)), back = sm(seg(t, FALL.pull + 0.1, FALL.len));
-    const hang = seg(t, FALL.top, FALL.drop), bob = Math.sin(TAU * 1.5 * hang) * (1 - fall);
-    let v = lerp3([0, -3 * wind, 4 * wind], sub(add3(FALL.apex, [0, bob, 0]), P0), up);
-    v = lerp3(v, sub(FALL.tgt, P0), fall);
-    v = add3(v, [0, 7 * pull * (1 - back), 0]);
-    v = add3(lerp3(v, [0, 0, 0], back), [0, 14 * Math.sin(PI * back), 0]);
-    const tau = t - FALL.hit;
-    const rx = -35 * wind + 720 * eOut(seg(t, FALL.launch, FALL.top + 0.3)) + 4 * damp(tau, 38, 7) * (t < FALL.pull ? 1 : 0) - 10 * Math.sin(PI * back);
-    const ry = 30 * Math.sin(TAU * hang) * (1 - fall) + 720 * back, rz = 6 * Math.sin(TAU * 2 * hang) * (1 - fall) + 6 * damp(tau, 44, 7) * (t < FALL.pull ? 1 : 0);
-    return [...v, rx, ry, rz];
-  }),
   // пила: над головой плашмя раскручивается → срывается на ~2.5 блока и режет круги, вращаясь вокруг себя → тянется к руке → в покой
   blade_orbit: swordKeys(ORB.len, (t) => ORB.sword(t)),
   // встаёт перед личем, гаснущим вращением → вонзается → гудит (дрожь) и медленно проворачивается → выдёргивается и возвращается дугой
@@ -451,11 +376,6 @@ const SW = {
       10 * Math.sin(PI * p) * (1 - d) + 1.5 * Math.sin(47 * t) * hum + 4 * damp(tau, 30, 7),
       720 * eOut(seg(t, 0, 0.9)) + 30 * ch + mix(0, 330, back),
       20 * Math.sin(PI * p) * (1 - d) + 2 * Math.sin(60 * t) * hum + 7 * damp(tau, 36, 7)];
-  }),
-  // вздрагивает в сторону проклятия: отшатывается при броске, поворачивается к цели и успокаивается с затухающей дрожью
-  curse: swordKeys(1.6, (t) => {
-    const e = sm(seg(t, 0.55, 0.75)) * (1 - sm(seg(t, 0.9, 1.6))), tau = t - 0.7, wob = damp(tau, 25, 6);
-    return [2 * e, 2 * e + wob + 1.2 * Math.sin((TAU * t) / 1.6), -2 * e, -10 * e + 6 * wob, 25 * e + 8 * wob, -18 * e + 10 * wob];
   }),
 };
 
@@ -681,7 +601,7 @@ export default (editor) => editor.batch(() => {
   // у каждой анимации снаряды дальних атак спрятаны, если она сама не задаёт их ключи
   const addAnim = (o) => editor.addAnimation({ ...o, bones: { ...hiddenProps(o.length), ...o.bones } });
   // прошлая версия: залп призрачными клинками — заменён залпом душ
-  for (const old of ['ghost_blades', 'soul_rain']) if (editor.listAnimations().some((a) => (a.name || a) === old)) editor.removeAnimation(old);   // убраны
+  for (const old of ['ghost_blades', 'soul_rain', 'blade_fall', 'curse', 'soul_crash']) if (editor.listAnimations().some((a) => (a.name || a) === old)) editor.removeAnimation(old);   // убраны
   /* ----- idle: парение 4 с ----- */
   addAnim({ name: 'idle', length: 4, loop: 'loop', bones: {
     root: { position: [K(0, [0, 0, 0]), K(1, [0, 1.5, 0], 'smooth'), K(2, [0, 0, 0], 'smooth'), K(3, [0, 1.5, 0], 'smooth'), K(4, [0, 0, 0], 'smooth')] },
@@ -851,19 +771,6 @@ export default (editor) => editor.batch(() => {
     ...DEF.soul_parry,
   } });
 
-  /* ----- blade_fall: подброс и падение клинка 2.4 с ----- */
-  addAnim({ name: 'blade_fall', length: FALL.len, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(0.3, [0, -2, 1], 'smooth'), K(0.6, [0, 5, 0], 'smooth'), K(1.1, [0, 6, 0]), K(1.25, [0, 1, -2]), K(1.8, [0, 1, -2]), K(2.4, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.3, [-14, 15, 0], 'smooth'), K(0.6, [10, -5, 0], 'smooth'), K(1.1, [12, 0, 0]), K(1.25, [-22, 0, 0]), K(1.8, [-18, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.3, [-10, 0, 0], 'smooth'), K(0.6, [30, 0, 0], 'smooth'), K(1.1, [28, 0, 0]), K(1.25, [-25, 0, 0]), K(1.8, [-18, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [-40, 0, 12], 'smooth'), K(0.5, [175, 0, 8]), K(1.0, [168, 0, 10], 'smooth'), K(1.12, [175, 0, 10]), K(1.25, [35, 0, 4]), K(1.8, [30, 0, 4]), K(2.15, [70, 0, 15], 'smooth'), K(2.4, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.3, [20, 0, -25], 'smooth'), K(0.6, [-20, 0, -40], 'smooth'), K(1.1, [-15, 0, -38]), K(1.25, [40, 0, -20]), K(1.8, [35, 0, -18]), K(2.4, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(0.6, [-10, 0, 0], 'smooth'), K(1.1, [-6, 0, 0]), K(1.25, [-32, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(0.6, [10, 0, 0], 'smooth'), K(1.25, [-14, 0, 0]), K(2.4, [0, 0, 0], 'smooth')] },
-    sword: SW.blade_fall,
-    ...SOUL.blade_fall,
-  } });
-
   /* ----- blade_orbit: пила — меч режет круги, лич крутится за ним 2.8 с ----- */
   {
     const L = ORB.len, e = (t) => ORB.spinEnv(t), up = (t) => sm(seg(t, 0, 0.45)) * (1 - sm(seg(t, 0.5, 0.75)));
@@ -903,19 +810,6 @@ export default (editor) => editor.batch(() => {
     },
   } });
 
-  /* ----- curse: проклятие 1.6 с — левая ладонь вверх копит сгусток, замах и бросок ----- */
-  addAnim({ name: 'curse', length: 1.6, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(0.5, [0, 2, 0], 'smooth'), K(0.7, [0, 1, -2]), K(1.6, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.5, [6, -15, 0], 'smooth'), K(0.65, [8, -24, 0], 'smooth'), K(0.75, [-10, 22, 0]), K(1.1, [-8, 18, 0]), K(1.6, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.5, [18, 12, 0], 'smooth'), K(0.65, [14, 14, 0]), K(0.75, [-6, -16, 0]), K(1.1, [-4, -14, 0]), K(1.6, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [160, 0, -25], 'smooth'), K(0.65, [178, 0, -15], 'smooth'), K(0.75, [80, 0, -4]), K(1.1, [92, 0, -6]), K(1.6, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.5, [10, 0, 20], 'smooth'), K(0.75, [-25, 0, 35]), K(1.1, [-20, 0, 30]), K(1.6, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(0.65, [-6, 0, -4], 'smooth'), K(0.75, [-22, 0, 6]), K(1.6, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(0.5, [8, 0, 4], 'smooth'), K(0.75, [-12, 0, -6]), K(1.6, [0, 0, 0], 'smooth')] },
-    sword: SW.curse,
-    ...SOUL.curse,
-  } });
-
   /* ========== атаки душами ========== */
   /* ----- soul_barrage: хватка 2.8 с — руки вперёд, кулаки сжаты (держат), правая рука дёргается за каждым ударом ----- */
   addAnim({ name: 'soul_barrage', length: BAR.len, loop: 'once', bones: {
@@ -945,20 +839,6 @@ export default (editor) => editor.batch(() => {
     sigil: { rotation: [K(0, [0, 0, 0]), K(4.5, [0, -720, 0], 'smooth'), K(5.5, [0, -760, 0], 'smooth')], scale: [K(0, [1, 1, 1]), K(0.5, [1.3, 1, 1.3], 'smooth'), K(4.2, [2.2, 1, 2.2], 'smooth'), K(4.5, [1.8, 1, 1.8]), K(4.6, [2.6, 1, 2.6]), K(5.5, [1, 1, 1], 'smooth')] },
     sword: hover(VORTEX.len),
     ...SOUL.soul_vortex,
-  } });
-
-  /* ----- soul_crash: метеор 2.6 с — руки вверх, души сливаются в ком, замах назад, бросок вперёд ----- */
-  addAnim({ name: 'soul_crash', length: CRASH.len, loop: 'once', bones: {
-    root: { position: [K(0, [0, 0, 0]), K(0.7, [0, 4, 0], 'smooth'), K(1.45, [0, 5, 2]), K(1.6, [0, 5, 3], 'smooth'), K(1.75, [0, 3, -3]), K(1.9, [0, 2, -3]), K(2.6, [0, 0, 0], 'smooth')] },
-    body: { rotation: [K(0, [0, 0, 0]), K(0.7, [8, 0, 0], 'smooth'), K(1.45, [10, 0, 0]), K(1.6, [20, 0, 0], 'smooth'), K(1.75, [-24, 0, 0]), K(1.95, [-20, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
-    hi_head: { rotation: [K(0, [0, 0, 0]), K(0.7, [25, 0, 0], 'smooth'), K(1.45, [28, 0, 0]), K(1.6, [32, 0, 0], 'smooth'), K(1.75, [-12, 0, 0]), K(1.95, [-10, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
-    right_arm: { rotation: [K(0, [0, 0, 0]), K(0.7, [165, 0, 20], 'smooth'), K(1.45, [170, 0, 20]), K(1.6, [200, 0, 12], 'smooth'), K(1.75, [60, 0, 5]), K(2.0, [55, 0, 5]), K(2.6, [0, 0, 0], 'smooth')] },
-    left_arm: { rotation: [K(0, [0, 0, 0]), K(0.7, [165, 0, -20], 'smooth'), K(1.45, [170, 0, -20]), K(1.6, [200, 0, -12], 'smooth'), K(1.75, [60, 0, -5]), K(2.0, [55, 0, -5]), K(2.6, [0, 0, 0], 'smooth')] },
-    mantle: { rotation: [K(0, [0, 0, 0]), K(1.45, [-8, 0, 0], 'smooth'), K(1.6, [4, 0, 0], 'smooth'), K(1.75, [-30, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
-    plume: { rotation: [K(0, [0, 0, 0]), K(0.7, [10, 0, 0], 'smooth'), K(1.6, [14, 0, 0]), K(1.75, [-14, 0, 0]), K(2.6, [0, 0, 0], 'smooth')] },
-    sigil: { scale: [K(0, [1, 1, 1]), K(0.7, [1.3, 1, 1.3], 'smooth'), K(1.6, [1.5, 1, 1.5], 'smooth'), K(1.9, [1.1, 1, 1.1]), K(2.6, [1, 1, 1], 'smooth')] },
-    sword: hover(CRASH.len),
-    ...SOUL.soul_crash,
   } });
 
   /* ----- soul_drain: высасывание 3.2 с — руки тянутся к цели, притягивают души к груди, лич выгибается ----- */

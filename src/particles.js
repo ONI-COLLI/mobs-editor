@@ -444,7 +444,29 @@ const STAGE_FX = {
   3: { speed: 0.72, hue: 356, col: '#ff4a3a', deep: '#5a0c12', kinds: { soul_fire_flame: 'flame', end_rod: 'lava', soul: 'crimson_spore', sculk_soul: 'flame', enchanted_hit: 'crit' } },
 };
 const STAGE_KEEP = ['idle', 'walk', 'death', 'spawn', 'block_hold'];
-const TWIN_FX = ['sword_throw', 'blade_orbit'];
+// агрессивные версии ударов 1-й стадии (как в abyss_lich_stage_anims.mjs): копии снарядов веером (yaw°, c — копия: у самого лича
+// не повторяется), круги шире (s — во сколько раз дальше от оси), m — зеркально (второй меч), sweep — луч водится по сторонам
+const BEAM_SWEEP = (T) => 25 * Math.sin((2 * Math.PI * (T - 0.9)) / 3.1) * smT(segT(T, 0.9, 1.3)) * (1 - smT(segT(T, 3.8, 4.2)));
+const STAGE_AGGR = {
+  2: { sword_throw: [{ s: 1.35 }], blade_orbit: [{ s: 1.25 }], soul_summon: [{}, { yaw: 30, c: 1 }], soul_barrage: [{}, { yaw: 14, c: 1 }], soul_vortex: [{ s: 1.2 }],
+    soul_drain: [{}, { yaw: 35, c: 1 }, { yaw: -35, c: 1 }], soul_bolt: [{}, { yaw: 18, c: 1 }, { yaw: -18, c: 1 }], soul_volley: [{}, { yaw: 10, c: 1 }], soul_stream: [{ yaw: -8 }, { yaw: 8, c: 1 }] },
+  3: { sword_throw: [{ s: 1.2 }, { s: 1.2, m: 1 }], blade_orbit: [{ s: 1.15 }, { s: 1.15, m: 1 }], soul_summon: [{}, { yaw: 30, c: 1 }], soul_barrage: [{}, { yaw: 14, c: 1 }, { yaw: -14, c: 1 }],
+    soul_vortex: [{ s: 1.35 }], soul_drain: [{}, { yaw: 35, c: 1 }, { yaw: -35, c: 1 }, { yaw: 60, c: 1 }, { yaw: -60, c: 1 }], soul_wail: [{ yaw: -22 }, { yaw: 22, c: 1 }],
+    soul_bolt: [{}, { yaw: 15, c: 1 }, { yaw: -15, c: 1 }, { yaw: 30, c: 1 }, { yaw: -30, c: 1 }], soul_volley: [{ yaw: -8 }, { yaw: 8, c: 1 }], soul_stream: [{ yaw: -14 }, { yaw: 14, c: 1 }],
+    soul_beam: [{ sweep: 1 }] },
+};
+const aggrEmit = (p, x, T) => {
+  const yaw = ((x.yaw || 0) + (x.sweep ? BEAM_SWEEP(T) : 0)) * Math.PI / 180, co = Math.cos(yaw), si = Math.sin(yaw);
+  const R = (a, b) => [a * co + b * si, -a * si + b * co];
+  return { emit: (kind, at, c, dx, dy, dz, sp, o) => {
+    let [ax, ay, az] = at; const d = Math.hypot(ax, az);
+    if (x.c && d < 0.6) return;                                          // копия снаряда: у рук лича частицы не повторять
+    if (x.s) { const g = Math.min(1, d / 0.75) * (x.s - 1); ax += g * ax; az += g * az; }
+    if (x.m) { ax = -ax; if (c === 0) dx = -dx; }
+    [ax, az] = R(ax, az); if (c === 0) [dx, dz] = R(dx, dz);
+    p.emit(kind, [ax, ay, az], c, dx, dy, dz, sp, o);
+  } };
+};
 const hueShift = (hex, hue) => {
   const c = new THREE.Color(hex), h = {}; c.getHSL(h);
   if (h.h * 360 > 160 && h.h * 360 < 225 && h.s > 0.2) c.setHSL(((hue + (h.h * 360 - 195) * 0.3) % 360) / 360, h.s, h.l);
@@ -457,9 +479,8 @@ const stageWrap = (n) => {
     out[name] = (k, fx) => {
       const p = { emit: (kind, at, c, dx, dy, dz, sp, o = {}) => fx.emit(S.kinds[kind] || kind, at, c, dx, dy, dz, sp,
         { ...o, color: o.color ? hueShift(o.color, S.hue) : ['sonic_boom', 'sculk_charge_pop'].includes(kind) || (kind === 'enchanted_hit' && n === 3) ? S.col : undefined }) };
-      // стадия 3: второй меч (sword_l) летит зеркально — его след тоже зеркальный
-      const m = n === 3 && TWIN_FX.includes(name) && { emit: (kind, at, c, dx, dy, dz, sp, o) => p.emit(kind, [-at[0], at[1], at[2]], c, c === 0 ? -dx : dx, dy, dz, sp, o) };
-      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) { fn(j, p); if (m) fn(j, m); }
+      const tr = STAGE_AGGR[n][name] || [{}];
+      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) for (const x of tr) fn(j, x.yaw || x.s || x.m || x.sweep ? aggrEmit(p, x, j * TICK) : p);
     };
   }
   return out;

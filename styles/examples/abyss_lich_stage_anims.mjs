@@ -19,7 +19,8 @@
 //             soul_nova — меч в землю, две волны разрыва
 //   стадия 3: slash — два меча крест-накрест; thrust — рывок на крыльях, два укола; combo — вихрь туда и обратно, удар сверху
 //             двумя мечами; soul_nova — крылья смыкаются и раскрываются огненным кольцом
-// Базовые атаки (sword_throw, blade_orbit, soul_*): снаряды, души и меч — как у 1-й стадии, ускоренные; тело своё (restage):
+// Базовые атаки (sword_throw, blade_orbit, soul_*): удары 1-й стадии, ускоренные и злее — снаряды веером (стадия 2: болт ×3, залп ×2,
+//   два потока; стадия 3: болт ×5, два облака вопля, луч толще и водится по сторонам), круги и бросок шире; тело своё (restage):
 //   стадия 2 — прыжок с замахом из-за спины, дирижёр над пилой, призыв припав к земле, вихрь волчком, вопль с руками на рогах…
 //   стадия 3 — два меча (sword_l — зеркало меча), крылья, хвост и сердце в каждой атаке; поток бьёт из сердца
 // Тайминги урона — в MOBS.md.
@@ -61,6 +62,8 @@ const lerp3 = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 // меч плашмя, остриё наружу под углом φ (рад) от оси лича: поворот [90, θ, 0], θ = −φ − 90°
 const flatYaw = (phi) => -deg(phi) - 90;
+// стадия 3, soul_beam: лич ведёт луч по сторонам (T — время 1-й стадии); то же — BEAM_SWEEP в src/particles.js
+const BEAM_SWEEP = (T) => 25 * Math.sin((2 * PI * (T - 0.9)) / 3.1) * sm(seg(T, 0.9, 1.3)) * (1 - sm(seg(T, 3.8, 4.2)));
 
 
 /* ----- ближний бой стадий: путь меча по ключам. Поза — { w: [x,y,z] мир, r: [rx,ry,rz] } или дуга
@@ -509,6 +512,56 @@ export default (editor) => editor.batch(() => {
     };
     const wings = (R, f) => ({ wing_r: R((T) => [0, f(T), 0]), wing_l: R((T) => [0, -f(T), 0]) });   // f > 0 — крылья смыкаются вперёд, < 0 — раскрываются
 
+
+    /* ----- агрессивные версии ударов 1-й стадии: снаряды размножаются веером (копии в свободные запасные души), круги шире,
+       бросок дальше, души крупнее. Те же правила — в STAGE_AGGR src/particles.js (частицы копий и расширения) ----- */
+    {
+      const PIV = { soul_r: [15, 12, -2], soul_l: [-14, 11, -1], soul_b: [-11, 26, 6], soul_x1: [0, -8, -6], soul_x2: [7, -8, 4], soul_x3: [-7, -8, 4], soul_x4: [12, -8, 0], soul_x5: [-12, -8, 0],
+        soul_x6: [0, -8, 8], soul_x7: [5, -8, -10], soul_x8: [-5, -8, -10], soul_x9: [10, -8, 8], soul_x10: [-10, -8, 8], soul_x11: [3, -8, 12], soul_x12: [-3, -8, -14], sword: SWORD };
+      const ry = ([x, y, z], d) => { const a = (d * PI) / 180, c = Math.cos(a), si = Math.sin(a); return [x * c + z * si, y, -x * si + z * c]; };
+      // значение канала в момент t (линейно, 'step' — скачком)
+      const val = (ks, t, def) => { if (!ks || !ks.length) return def; if (t <= ks[0][0]) return ks[0].slice(1, 4); for (let i = 1; i < ks.length; i++) if (t <= ks[i][0] + 1e-9) { const a = ks[i - 1], b = ks[i]; if (b[4] === 'step') return t >= b[0] - 1e-9 ? b.slice(1, 4) : a.slice(1, 4); const q = (t - a[0]) / (b[0] - a[0] || 1); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * q); } return ks.at(-1).slice(1, 4); };
+      const grid = (L) => Array.from({ length: Math.round(L / 0.05) + 1 }, (_, i) => r2(i * 0.05));
+      const edit = (name, fn) => { const a = ani(name); if (!a) return; const bones = { ...a.bones }; fn(bones, a.length); editor.addAnimation({ name, length: a.length, loop: a.loop, bones }); };
+      // копия: путь src, повёрнутый вокруг оси лича на yaw°; видна, только пока src ушла от своего места дальше ~8 px
+      const clone = (B, L, src, dst, yaw, size = 1) => { const T = B[src]; if (!T) return; const P = PIV[src], Q = PIV[dst], ch = { position: [], rotation: [], scale: [] };
+        for (const t of grid(L)) { const off = val(T.position, t, [0, 0, 0]), w = ry(add3(P, off), yaw), sc = val(T.scale, t, [1, 1, 1]), g = Math.min(1, Math.max(0, (Math.hypot(off[0], off[2]) - 4) / 8)), r = val(T.rotation, t, [0, 0, 0]);
+          ch.position.push(K(t, sub(w, Q))); ch.rotation.push(K(t, [r[0], r[1] + yaw, r[2]])); ch.scale.push(K(t, sc.map((v) => Math.max(0.01, v * g * size)))); }
+        B[dst] = ch; };
+      // поворот самой src (в той же точке), расширение кругов (S — во сколько раз дальше от оси лича), размер
+      const turn = (B, src, yaw) => { const T = B[src], P = PIV[src]; if (!T) return; B[src] = { ...T, ...(T.position ? { position: T.position.map((k) => [k[0], ...sub(ry(add3(P, k.slice(1, 4)), yaw), P).map(r2), ...k.slice(4)]) } : {}), ...(T.rotation ? { rotation: T.rotation.map((k) => [k[0], k[1], r2(k[2] + yaw), k[3], ...k.slice(4)]) } : {}) }; };
+      const widen = (B, src, S) => { const T = B[src], P = PIV[src]; if (!T?.position) return; B[src] = { ...T, position: T.position.map((k) => { const off = k.slice(1, 4), w = add3(P, off), g = Math.min(1, Math.hypot(off[0], off[2]) / 12); return [k[0], r2(off[0] + (S - 1) * g * w[0]), off[1], r2(off[2] + (S - 1) * g * w[2]), ...k.slice(4)]; }) }; };
+      const grow = (B, src, f) => { const T = B[src]; if (T?.scale) B[src] = { ...T, scale: T.scale.map((k) => [k[0], ...k.slice(1, 4).map((v) => (v > 0.05 ? r2(v * f) : v)), ...k.slice(4)]) }; };
+      const OWN = ['soul_r', 'soul_l', 'soul_b'], X = (i) => `soul_x${i}`, ALL = Object.keys(PIV).filter((n) => n !== 'sword');
+      const A = STAGE === 2 ? {
+        sword_throw: (B) => widen(B, 'sword', 1.35),
+        blade_orbit: (B) => widen(B, 'sword', 1.25),
+        soul_summon: (B, L) => [...OWN, X(1), X(2), X(3)].forEach((n, i) => clone(B, L, n, X(4 + i), 30)),
+        soul_barrage: (B, L) => { OWN.forEach((n) => grow(B, n, 1.2)); clone(B, L, 'soul_b', X(1), 14); },
+        soul_vortex: (B) => ALL.forEach((n) => widen(B, n, 1.2)),
+        soul_drain: (B, L) => { clone(B, L, 'soul_r', X(1), 35); clone(B, L, 'soul_l', X(2), -35); clone(B, L, 'soul_b', X(3), 30); },
+        soul_wail: (B) => ALL.forEach((n) => grow(B, n, 1.3)),
+        soul_bolt: (B, L) => { clone(B, L, X(1), X(2), 18); clone(B, L, X(1), X(3), -18); },
+        soul_volley: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => clone(B, L, X(i), X(i + 6), 10)),
+        soul_stream: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 8); turn(B, X(i), -8); }),
+        soul_beam: (B) => { const T = B.soul_beam; if (T?.scale) B.soul_beam = { ...T, scale: T.scale.map((k) => [k[0], r2(k[1] * 1.35), r2(k[2] * 1.35), k[3], ...k.slice(4)]) }; },
+      } : {
+        sword_throw: (B) => widen(B, 'sword', 1.2),
+        blade_orbit: (B) => widen(B, 'sword', 1.15),
+        soul_summon: (B, L) => { [...OWN, X(1), X(2), X(3)].forEach((n, i) => clone(B, L, n, X(4 + i), 30, 1.15)); [...OWN, X(1), X(2), X(3)].forEach((n) => grow(B, n, 1.15)); },
+        soul_barrage: (B, L) => { OWN.forEach((n) => grow(B, n, 1.25)); clone(B, L, 'soul_b', X(1), 14); clone(B, L, 'soul_b', X(2), -14); },
+        soul_vortex: (B) => ALL.forEach((n) => widen(B, n, 1.35)),
+        soul_drain: (B, L) => { clone(B, L, 'soul_r', X(1), 35); clone(B, L, 'soul_l', X(2), -35); clone(B, L, 'soul_b', X(3), 30); clone(B, L, 'soul_r', X(4), -60); clone(B, L, 'soul_l', X(5), 60); clone(B, L, 'soul_b', X(6), -30); },
+        soul_wail: (B, L) => { [...OWN, X(1), X(2), X(3)].forEach((n, i) => { clone(B, L, n, X(4 + i), 22); turn(B, n, -22); }); },
+        soul_bolt: (B, L) => [[2, 15], [3, -15], [4, 30], [5, -30]].forEach(([i, y]) => clone(B, L, X(1), X(i), y)),
+        soul_volley: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 8, 1.15); turn(B, X(i), -8); grow(B, X(i), 1.15); }),
+        soul_stream: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 14); turn(B, X(i), -14); }),
+        // луч толще и водится по сторонам: лич поворачивается за ним ±25°
+        soul_beam: (B, L) => { const T = B.soul_beam; if (T?.scale) B.soul_beam = { ...T, scale: T.scale.map((k) => [k[0], r2(k[1] * 1.6), r2(k[2] * 1.6), k[3], ...k.slice(4)]) };
+          B.root = { ...(B.root || {}), ...rot(L, (t) => [0, BEAM_SWEEP(t / F), 0]) }; },
+      };
+      for (const [n, f] of Object.entries(A)) edit(n, f);
+    }
     if (STAGE === 2) {
       // метание: прыжок, замах обеими руками из-за спины, бросок с разворотом корпуса
       restage('sword_throw', ({ R, P }) => { const wu = (T) => en(T, 0, 0.45, 0.45, 0.6), rel = (T) => en(T, 0.45, 0.6, 1.3, 1.7), cat = (T) => damp(T - 1.45, 30, 8);

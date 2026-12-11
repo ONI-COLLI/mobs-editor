@@ -290,14 +290,19 @@ EFFECTS.abyss_lich = {
     if (k === 5) { fx.emit('sweep_attack', [0.1, 1.5, -0.9], 1, 0, 0, 0, 0); impact(fx, [-0.3, 1.85, -0.85]); fx.emit('gust', [-0.3, 1.8, -1], 1, 0, 0, 0, 0); }
     if (k > 5 && k < 9) fx.emit('crit', [-0.3, 1.85, -0.85], 2, 0.2, 0.2, 0.1, 0.2);
   },
-  // меч взмывает спиралью (пламя вьётся) → пикирует → удар о землю перед личем
+  // замах → меч взмывает над целью, пламя вьётся по кувыркам → зависает, вокруг кружат руны →
+  // падает огненным следом и вонзается в цель (~3 блока впереди) → души расплёскиваются, дым и тлеющий круг
   blade_fall(k, fx) {
-    const t = k * TICK;
-    if (k < 26) { const pr = smT(segT(t, 0, 0.7)), y = (20 + 38 * pr) / 16; for (let i = 0; i < 2; i++) { const a = k * 0.8 + i * Math.PI; fx.emit('soul_fire_flame', [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], 0, 0, 1, 0, 0.02); } }
-    if (k >= 20 && k < 26) fx.emit('enchant', U(0, 58, 0), 5, 0.4, 0.4, 0.4, 0.4);
-    if (k >= 26 && k <= 29) trail(fx, 'soul_fire_flame', U(0, 58, -2.5), U(0, 14, -20.5), 8, 0.05);
-    if (k === 29) groundHit(fx, U(0, 0, -20.5), 3);
-    if (k > 29 && k < 40 && k % 3 === 0) fx.emit('campfire_cosy_smoke', U(0, 0, -20.5), 2, 0.3, 0.05, 0.3, 0.02);
+    const t = k * TICK, A = U(0, 78, -44), G = U(0, 0, -44);
+    if (k >= 7 && k < 13) trail(fx, 'soul_fire_flame', lerpP(U(9.5, 20, -2.5), A, eOutT(segT(t - TICK, 0.35, 0.75))), lerpP(U(9.5, 20, -2.5), A, eOutT(segT(t, 0.35, 0.75))), 6, 0.05);
+    if (k >= 12 && k < 22) { fx.emit('enchant', A, 5, 0.5, 0.5, 0.5, 0.4); const a = k * 0.9; fx.emit('soul_fire_flame', [A[0] + Math.cos(a) * 0.6, A[1] - 0.4, A[2] + Math.sin(a) * 0.6], 1, 0.02, 0.02, 0.02, 0.005); }
+    if (k >= 14 && k < 22 && k % 2 === 0) fx.emit('end_rod', [G[0], 0.1, G[2]], 3, 0.6, 0, 0.6, 0.01);   // метка на земле под мечом
+    if (k >= 22 && k <= 25) trail(fx, 'soul_fire_flame', lerpP(A, U(0, 16, -44), eInT(segT(t - TICK, 1.12, 1.25))), lerpP(A, U(0, 16, -44), eInT(segT(t, 1.12, 1.25))), 10, 0.06);
+    if (k === 25) { groundHit(fx, G, 3); impact(fx, U(0, 4, -44)); }
+    if (k >= 26 && k <= 28) for (let i = 0; i < 3; i++) { const a = (i * 2 * Math.PI) / 3 + 0.5; groundHit(fx, [G[0] + Math.cos(a) * 0.8, 0, G[2] + Math.sin(a) * 0.8], 1, false); }
+    if (k > 25 && k < 36 && k % 3 === 0) fx.emit('campfire_cosy_smoke', G, 2, 0.3, 0.05, 0.3, 0.02);
+    if (k === 36) fx.emit('block', [G[0], 0.2, G[2]], 10, 0.2, 0.1, 0.2, 0.08, { color: '#1a1a20' });
+    if (k > 36 && k < 46) fx.emit('soul_fire_flame', lerpP(U(0, 23, -44), U(9.5, 20, -2.5), smT(segT(t, 1.9, 2.4))), 2, 0.05, 0.05, 0.05, 0.01);
   },
   // пила: над головой меч раскручивается в вихре искр → срыв с хлопком → концы клинка режут круги пламенем,
   // под кругом поднимается пыль скалка → меч возвращается в руку со звоном
@@ -323,13 +328,18 @@ EFFECTS.abyss_lich = {
     if (k >= 29 && k < 42) for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 3 * Math.PI * segT(t, 1.45, 2.1); fx.emit('soul_fire_flame', U(8 * Math.cos(a), 40, 8 * Math.sin(a)), 1, 0.03, 0.03, 0.03, 0.005); }
     if (k >= 42 && k < 50 && k % 2 === 0) fx.emit('sculk_soul', [0, 0.2, 0], 3, 0.5, 0.1, 0.5, 0.01);
   },
-  // левая рука копит проклятие → душа бросается к цели и рвётся облаком
+  // левая ладонь вверх: тьма стягивается в сгусток → бросок: спиральный след ~4 блока → сгусток раздувается и лопается облаком
   curse(k, fx) {
-    const hand = U(-6, 21, -6), hit = U(-4, 20, -23);
-    if (k < 6) fx.emit('enchant', hand, 4, 0.2, 0.2, 0.2, 0.3);
-    if (k >= 6 && k <= 9) trail(fx, 'soul_fire_flame', hand, lerpP(hand, hit, (k - 5) / 4), 4);
-    if (k === 9) { fx.emit('soul', hit, 12, 0.25, 0.25, 0.25, 0.04); fx.emit('dust', hit, 16, 0.3, 0.3, 0.3, 0, { color: '#5b2a7a', scale: 1.5 }); fx.emit('sculk_charge_pop', hit, 0); }
-    if (k > 9 && k < 14) fx.emit('dust', hit, 4, 0.3, 0.3, 0.3, 0, { color: '#3a1a52', scale: 1.2 });
+    const t = k * TICK, hand = U(-9, 37, -6), back = U(-8, 40, 0), hit = U(-2, 18, -66);
+    if (k < 13) { fx.emit('enchant', hand, 5, 0.3, 0.3, 0.3, 0.4); if (k % 2 === 0) fx.emit('dust', hand, 3, 0.15, 0.15, 0.15, 0, { color: '#5b2a7a', scale: 1.2 }); }
+    if (k > 13 && k <= 20) {
+      const pos = (tt) => { const p = eInT(segT(tt, 0.65, 1.0)) * 0.6 + segT(tt, 0.65, 1.0) * 0.4, a = 2 * Math.PI * 3 * p, r = (4 * Math.sin(Math.PI * p)) / 16; const c = lerpP(back, hit, p); return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2]]; };
+      trail(fx, 'soul_fire_flame', pos(t - TICK), pos(t), 5, 0.02); fx.emit('dust', pos(t), 2, 0.05, 0.05, 0.05, 0, { color: '#3a1a52', scale: 1.4 });
+    }
+    if (k >= 20 && k < 24) fx.emit('soul', hit, 3, 0.2, 0.2, 0.2, 0.02);
+    if (k === 24) { fx.emit('soul', hit, 16, 0.4, 0.4, 0.4, 0.06); fx.emit('dust', hit, 24, 0.6, 0.5, 0.6, 0, { color: '#5b2a7a', scale: 1.8 }); fx.emit('sculk_charge_pop', hit, 3, 0.2, 0.2, 0.2, 0); fx.emit('sonic_boom', hit, 1, 0, 0, 0, 0); }
+    if (k > 24 && k < 34) fx.emit('dust', hit, 5, 0.6, 0.4, 0.6, 0, { color: '#3a1a52', scale: 1.4 });
+    if (k >= 25 && k < 32) fx.emit('soul_fire_flame', U(...SOUL_P[1]), 2, 0.15, 0.15, 0.15, 0.01);   // душа заново проявляется
   },
   // хватка: две души летят к игроку (~3 блока впереди) и держат его — пламя и пепел вокруг; третья бьёт —
   // искры на каждом ударе, добивающий — вспышка и кольцо
@@ -361,14 +371,17 @@ EFFECTS.abyss_lich = {
     }
     if (k > Math.round(V.burst * 20) && k < Math.round(V.burst * 20) + 8) for (let i = 0; i < 15; i++) { const a = V.angle(V.burst, i), q = (k - V.burst * 20) / 10, R = V.radius(V.burst) + 70 * q; fx.emit('soul_fire_flame', U(R * Math.cos(a), 16 + 24 * q, R * Math.sin(a)), 1, 0.05, 0.05, 0.05, 0.01); }
   },
-  // души сливаются над головой (спираль, руны) → обрушиваются перед личем → ударная волна
+  // души сливаются над головой в огромный ком (спираль, руны) → замах → ком летит дугой ~4 блока → удар, кольцо всплеска
   soul_crash(k, fx) {
-    const C = U(0, 54, -5), hit = U(0, 9, -14);
+    const t = k * TICK, C = U(0, 54, -5), W = U(0, 60, 5), hit = U(0, 9, -60), G = U(0, 0, -60);
+    const fly = (tt) => { const f = eInT(segT(tt, 1.57, 1.85)), p = lerpP(W, hit, f); p[1] += Math.sin(Math.PI * f); return p; };
     if (k < 14) for (const P of SOUL_P) fx.emit('soul_fire_flame', lerpP(U(...P), C, k / 14), 1, 0.05, 0.05, 0.05, 0.01);
-    if (k >= 14 && k < 26) { for (let i = 0; i < 3; i++) { const a = k * 0.7 + (i * 2 * Math.PI) / 3, r = 0.16 * (1 - (k - 14) / 20); fx.emit('soul_fire_flame', [C[0] + Math.cos(a) * r, C[1], C[2] + Math.sin(a) * r], 1, 0.02, 0.02, 0.02, 0.005); } fx.emit('enchant', C, 4, 0.5, 0.5, 0.5, 0.4); }
-    if (k >= 26 && k <= 30) trail(fx, 'soul_fire_flame', C, hit, 10, 0.08);
-    if (k === 30) groundHit(fx, [0, 0, -0.9], 4);
-    if (k > 30 && k < 42 && k % 3 === 0) fx.emit('soul', [0, 0.4, -0.9], 3, 0.6, 0.1, 0.6, 0.02);
+    if (k >= 14 && k < 29) { for (let i = 0; i < 4; i++) { const a = k * 0.7 + (i * Math.PI) / 2, r = 0.5 * (1 - (k - 14) / 25); fx.emit('soul_fire_flame', [C[0] + Math.cos(a) * r, C[1], C[2] + Math.sin(a) * r], 1, 0.02, 0.02, 0.02, 0.005); } fx.emit('enchant', C, 5, 0.6, 0.6, 0.6, 0.4); }
+    if (k >= 29 && k < 32) fx.emit('soul', W, 4, 0.4, 0.4, 0.4, 0.02);
+    if (k > 31 && k <= 37) { trail(fx, 'soul_fire_flame', fly(t - TICK), fly(t), 12, 0.12); fx.emit('soul', fly(t), 3, 0.3, 0.3, 0.3, 0.01); }
+    if (k === 37) { groundHit(fx, G, 4); fx.emit('soul', [G[0], 0.4, G[2]], 20, 1, 0.2, 1, 0.05); }
+    if (k > 37 && k < 45) for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3, r = (20 * eOutT(segT(t, 1.85, 2.2))) / 16; fx.emit('soul_fire_flame', [G[0] + Math.cos(a) * r, 0.3, G[2] + Math.sin(a) * r], 2, 0.1, 0.05, 0.1, 0.01); }
+    if (k > 40 && k < 52 && k % 3 === 0) fx.emit('campfire_cosy_smoke', G, 2, 0.5, 0.05, 0.5, 0.02);
   },
   // души летят к цели и тянут из неё алую жизнь — струйки текут к груди лича → души входят в грудь → вспышка
   soul_drain(k, fx) {
@@ -379,12 +392,23 @@ EFFECTS.abyss_lich = {
     if (k === 48) { fx.emit('sculk_charge_pop', chest, 3, 0.1, 0.1, 0.1, 0); fx.emit('heart', U(0, 34, -3), 3, 0.3, 0.1, 0.3, 0); }
     if (k === 52) fx.emit('soul', chest, 10, 0.3, 0.3, 0.3, 0.05);
   },
-  // вдох — искры тянутся к лицу → крик: звуковые кольца, пепел и порывы вперёд
+  // вдох — искры тянутся к лицу → крик: звуковая волна, души сбиваются в облако → облако медленно плывёт вперёд ~12 блоков:
+  // клубится пеплом и душами, втягивает всё вокруг (струи к центру) → рассеивается вспышкой
   soul_wail(k, fx) {
-    const face = U(0, 29, -7);
-    if (k >= 10 && k < 15) for (let i = 0; i < 6; i++) { const a = Math.random() * 2 * Math.PI, r = 1.2, p = [face[0] + Math.cos(a) * r, face[1] + Math.sin(a) * r * 0.6, face[2] - 0.5]; fx.emit('end_rod', p, 0, face[0] - p[0], face[1] - p[1], face[2] - p[2], 0.08); }
-    if (k >= 15 && k <= 32 && k % 3 === 0) { fx.emit('sonic_boom', lerpP(face, U(0, 29, -40), (k - 15) / 17), 1, 0, 0, 0, 0); fx.emit('gust', U(0, 28, -14 - (k - 15) * 2), 1, 0.2, 0.2, 0.1, 0); }
-    if (k >= 15 && k <= 32) fx.emit('white_ash', face, 8, 0.5, 0.4, 0.3, 0.05);
+    const t = k * TICK, face = U(0, 29, -7);
+    const cen = (tt) => { const p = segT(tt, 0.85, 3.9), z = -18 + (-200 + 18) * (0.55 * p + 0.45 * eInT(p)); return U(Math.sin(2 * Math.PI * 0.4 * tt) * 4, 24 + 2 * Math.sin(2 * Math.PI * 0.7 * tt), z); };
+    if (k >= 10 && k < 17) for (let i = 0; i < 6; i++) { const a = Math.random() * 2 * Math.PI, r = 1.2, p = [face[0] + Math.cos(a) * r, face[1] + Math.sin(a) * r * 0.6, face[2] - 0.5]; fx.emit('end_rod', p, 0, face[0] - p[0], face[1] - p[1], face[2] - p[2], 0.08); }
+    if (k === 17) { fx.emit('sonic_boom', U(0, 28, -16), 1, 0, 0, 0, 0); fx.emit('gust', U(0, 28, -14), 2, 0.3, 0.3, 0.1, 0); }
+    if (k >= 17 && k < 78) {
+      const c = cen(t), R = (5 + 5 * segT(t, 0.85, 3.9)) / 16 + 0.3;
+      fx.emit('sculk_soul', c, 3, R, R * 0.6, R, 0.02); fx.emit('white_ash', c, 10, R * 1.4, R, R * 1.4, 0.05);
+      if (k % 2 === 0) fx.emit('soul', c, 2, R, R * 0.7, R, 0.02);
+      for (let i = 0; i < 3; i++) { const a = Math.random() * 2 * Math.PI, d = R * 2.5, p = [c[0] + Math.cos(a) * d, Math.max(0.1, c[1] - 0.8 + Math.random() * 1.6), c[2] + Math.sin(a) * d]; fx.emit('soul_fire_flame', p, 0, c[0] - p[0], c[1] - p[1], c[2] - p[2], 0.12); }   // втягивает
+      if (k % 4 === 0) fx.emit('campfire_cosy_smoke', [c[0], 0.1, c[2]], 2, R, 0.05, R, 0.02);   // пыль по земле под облаком
+      if (k < 70) fx.emit('white_ash', face, 3, 0.4, 0.3, 0.3, 0.05);
+    }
+    if (k === 78) { const c = cen(3.9); fx.emit('soul', c, 24, 0.9, 0.6, 0.9, 0.08); fx.emit('sculk_charge_pop', c, 4, 0.5, 0.3, 0.5, 0); fx.emit('end_rod', c, 16, 0.6, 0.4, 0.6, 0.12); }
+    if (k >= 86 && k < 92) for (const P of SOUL_P.slice(0, 3)) fx.emit('soul_fire_flame', U(...P), 1, 0.12, 0.12, 0.12, 0.01);
   },
   // душа копится в левой ладони → бросок → летит вперёд, оставляя след
   soul_bolt(k, fx) {
@@ -393,17 +417,6 @@ EFFECTS.abyss_lich = {
     if (k === 19) { fx.emit('gust', H3, 1, 0, 0, 0, 0); fx.emit('sculk_charge_pop', H3, 0); }
     if (k > 19 && k <= 27) trail(fx, 'soul_fire_flame', lerpP(H3, F, segT(t - TICK, 0.95, 1.35)), lerpP(H3, F, segT(t, 0.95, 1.35)), 6);
     if (k === 27) fx.emit('soul', F, 10, 0.2, 0.2, 0.2, 0.04);
-  },
-  // души кружат высоко вверху → пикируют по одной: след и удар о землю в 3–4 блоках впереди
-  soul_rain(k, fx) {
-    const C = [0, 62, -4], LND = [[-14, -48], [-5, -60], [4, -52], [13, -44], [-9, -38], [9, -56]], t = k * TICK;
-    if (k < 24) for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 2 * Math.PI * eInT(segT(t, 0, 1.2)); fx.emit('soul_fire_flame', U(C[0] + 5 * Math.cos(a), C[1], C[2] + 5 * Math.sin(a)), 1, 0.03, 0.03, 0.03, 0.005); }
-    if (k < 24 && k % 3 === 0) fx.emit('enchant', U(...C), 4, 0.5, 0.3, 0.5, 0.3);
-    LND.forEach(([x, z], i) => {
-      const td = 1.2 + 0.12 * i, from = U(C[0] + 5 * Math.cos((i * Math.PI) / 3), C[1], C[2] + 5 * Math.sin((i * Math.PI) / 3)), to = U(x, 8, z);
-      if (t > td && t <= td + 0.3 + 1e-6) trail(fx, 'soul_fire_flame', lerpP(from, to, eInT(segT(t - TICK, td, td + 0.3))), lerpP(from, to, eInT(segT(t, td, td + 0.3))), 5);
-      if (k === Math.round((td + 0.3) * 20)) groundHit(fx, U(x, 0, z), 1, false);
-    });
   },
   // шесть душ проявляются веером над личем → разворачиваются к цели → летят по одной, оставляя след
   soul_volley(k, fx) {

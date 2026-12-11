@@ -574,6 +574,79 @@ EFFECTS.abyss_lich_3 = {
   },
 };
 
+
+/* ----- ближний бой стадий 2 и 3: свои движения (abyss_lich_stage_anims.mjs), тики = время × 20 ----- */
+// дуга меча по окружности радиуса R (пиксели) от угла a0 до a1 (градусы, 0 — вправо, −90 — вперёд) на высоте y
+const arcFx = (fx, kind, R, a0, a1, y, n = 14, dz = 0) => { for (let i = 0; i <= n; i++) { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; fx.emit(kind, U(R * Math.cos(a), y, R * Math.sin(a) + dz), 1, 0.03, 0.03, 0.03, 0.005); } };
+Object.assign(EFFECTS.abyss_lich_2, {
+  // косой удар → разворот и широкий взмах по кругу
+  slash(k, fx) {
+    const S = STAGE_FX[2];
+    if (k >= 4 && k <= 6) trail(fx, 'dragon_breath', U(12, 38, -6), U(-12, 10, -16), 10, 0.04);
+    if (k === 6) { fx.emit('sweep_attack', U(0, 22, -16), 1, 0, 0, 0, 0); fx.emit('witch', U(0, 20, -16), 6, 0.3, 0.3, 0.2, 0.1); }
+    if (k >= 8 && k <= 12) arcFx(fx, k % 2 ? 'reverse_portal' : 'dragon_breath', 30, -200 + (k - 8) * 55, -200 + (k - 7) * 55, 20, 8);
+    if (k === 12) { fx.emit('sonic_boom', U(0, 20, -20), 1, 0, 0, 0, 0, { color: S.col }); for (let i = 0; i < 6; i++) fx.emit('sweep_attack', U(30 * Math.cos(i * 1.05), 20, 30 * Math.sin(i * 1.05)), 1, 0, 0, 0, 0); }
+  },
+  // замах → рывок с уколом: шлейф за личем, вспышка на острие
+  thrust(k, fx) {
+    const S = STAGE_FX[2];
+    if (k < 4) fx.emit('portal', U(6, 22, 12), 2, 0.1, 0.1, 0.1, 0.05);
+    if (k >= 4 && k <= 8) fx.emit('reverse_portal', U(0, 18, -(k - 4) * 6), 4, 0.2, 0.3, 0.1, 0.01);
+    if (k === 7) { fx.emit('sonic_boom', U(0, 22, -54), 1, 0, 0, 0, 0, { color: S.col }); fx.emit('crit', U(0, 22, -54), 12, 0.2, 0.2, 0.2, 0.4); fx.emit('witch', U(0, 22, -50), 8, 0.2, 0.2, 0.3, 0.1); }
+  },
+  // два удара → подброс (души и меч вверх) → прыжок и удар сверху
+  combo(k, fx) {
+    const S = STAGE_FX[2];
+    for (const [b, s] of [[6, 1], [11, -1]]) if (k >= b - 2 && k <= b) { trail(fx, 'dragon_breath', U(s * 12, 36, -6), U(-s * 12, 10, -16), 8, 0.04); if (k === b) fx.emit('sweep_attack', U(0, 22, -16), 1, 0, 0, 0, 0); }
+    if (k >= 14 && k <= 17) trail(fx, 'reverse_portal', U(0, 6, -18), U(0, 44, -16), 8, 0.05);
+    if (k === 17) { fx.emit('witch', U(0, 30, -24), 14, 0.4, 0.8, 0.3, 0.1); fx.emit('crit', U(0, 30, -24), 10, 0.3, 0.6, 0.3, 0.4); }
+    if (k >= 18 && k < 26 && k % 2 === 0) fx.emit('portal', [0, 0.1, 0], 4, 0.4, 0.02, 0.4, 0.05);
+    if (k === 26) { stageHit(fx, S, U(0, 0, -26), 2); fx.emit('sweep_attack', U(0, 10, -24), 2, 0.3, 0.1, 0.1, 0); }
+  },
+  // меч в землю → две волны разрыва, души по кругу
+  soul_nova(k, fx) {
+    const S = STAGE_FX[2], c = U(0, 0, -12);
+    if (k < 9) fx.emit('dragon_breath', U(0, 44, -6), 2, 0.1, 0.1, 0.1, 0.01);
+    if (k === 9) stageHit(fx, S, c, 1);
+    if (k === 19) { fx.emit('sonic_boom', [c[0], 0.6, c[2]], 1, 0, 0, 0, 0, { color: S.col }); fx.emit('witch', [c[0], 0.5, c[2]], 14, 1, 0.3, 1, 0.1); }
+    if (k >= 9 && k < 15) ringOf(fx, 'dragon_breath', c, 0.3 + 2.2 * eOutT(segT(k, 9, 14)), 24, 0.2);
+    if (k >= 19 && k < 26) ringOf(fx, 'reverse_portal', c, 0.5 + 3 * eOutT(segT(k, 19, 25)), 32, 0.25);
+    if (k > 9 && k < 24) for (let i = 0; i < 3; i++) { const a = (i * 2 * Math.PI) / 3 + k * 0.45, r = k < 18 ? 1.3 : 2.6; fx.emit('witch', [r * Math.cos(a), 1, r * Math.sin(a)], 1, 0.05, 0.05, 0.05, 0); }
+  },
+});
+Object.assign(EFFECTS.abyss_lich_3, {
+  // два меча над плечами → крест-накрест перед личем
+  slash(k, fx) {
+    const S = STAGE_FX[3];
+    if (k < 4) for (const s of [1, -1]) fx.emit('flame', U(s * 12, 46, -2), 1, 0.05, 0.05, 0.05, 0.01);
+    if (k >= 5 && k <= 7) for (const s of [1, -1]) trail(fx, 'flame', U(s * 12, 40, -8), U(-s * 12, 10, -24), 10, 0.04);
+    if (k === 7) { fx.emit('sonic_boom', U(0, 22, -28), 1, 0, 0, 0, 0, { color: S.col }); fx.emit('sweep_attack', U(0, 22, -26), 2, 0.3, 0.2, 0, 0); fx.emit('lava', U(0, 22, -26), 4, 0.2, 0.2, 0.2, 0.1); }
+  },
+  // крылья бьют назад → рывок, два укола
+  thrust(k, fx) {
+    const S = STAGE_FX[3];
+    if (k < 4) for (const s of [1, -1]) fx.emit('crimson_spore', U(s * 18, 26, 14), 3, 0.3, 0.3, 0.2, 0.02);
+    if (k >= 4 && k <= 8) { fx.emit('flame', U(0, 16, -(k - 4) * 8), 4, 0.3, 0.3, 0.1, 0.01); fx.emit('cloud', U(0, 20, 10 - (k - 4) * 8), 0, 0, 0, 1, 0.3); }
+    if (k === 7) for (const s of [1, -1]) { fx.emit('crit', U(s * 3, 22, -62), 10, 0.15, 0.15, 0.2, 0.4); fx.emit('flame', U(s * 3, 22, -60), 6, 0.1, 0.1, 0.2, 0.08); }
+    if (k === 7) fx.emit('sonic_boom', U(0, 22, -60), 1, 0, 0, 0, 0, { color: S.col });
+  },
+  // вихрь туда и обратно — огненное кольцо от мечей → удар сверху двумя мечами
+  combo(k, fx) {
+    const S = STAGE_FX[3], yaw = (t) => -360 * smT(segT(t, 0.2, 0.5)) + 360 * smT(segT(t, 0.55, 0.88));
+    if (k >= 4 && k <= 18) { const t = k * TICK; for (const base of [0, 180]) { const a = base - yaw(t); for (const r of [24, 32]) { const aa = (a * Math.PI) / 180; fx.emit('flame', U(r * Math.cos(aa), 22, r * Math.sin(aa)), 1, 0.03, 0.03, 0.03, 0.005); } } if (k % 3 === 0) fx.emit('sweep_attack', [0, 1.4, 0], 2, 1, 0.1, 1, 0); }
+    if (k >= 18 && k < 27) for (const s of [1, -1]) fx.emit('flame', U(s * 6, 52, -2), 2, 0.05, 0.1, 0.05, 0.01);
+    if (k === 27) for (const s of [1, -1]) { stageHit(fx, S, U(s * 8, 0, -28), 1); fx.emit('lava', U(s * 8, 4, -28), 6, 0.2, 0.2, 0.2, 0.2); }
+  },
+  // крылья смыкаются, сердце раскаляется → огненное кольцо
+  soul_nova(k, fx) {
+    const S = STAGE_FX[3], chest = U(0, 20.5, -3);
+    if (k < 10) { fx.emit('lava', chest, 1, 0.05, 0.05, 0.05, 0.05); for (let i = 0; i < 3; i++) { const a = Math.random() * 2 * Math.PI, p = [Math.cos(a) * 1.4, 0.3 + Math.random() * 2, Math.sin(a) * 1.4]; fx.emit('flame', p, 0, chest[0] - p[0], chest[1] - p[1], chest[2] - p[2], 0.08); } }
+    if (k === 11) { fx.emit('explosion', chest, 2, 0.4, 0.3, 0.4, 0); fx.emit('sonic_boom', [0, 1, 0], 1, 0, 0, 0, 0, { color: S.col }); fx.emit('lava', chest, 14, 0.3, 0.3, 0.3, 0.3); }
+    if (k >= 11 && k < 19) ringOf(fx, 'flame', [0, 0, 0], 0.5 + 3 * eOutT(segT(k, 11, 18)), 32, 0.3);
+    if (k >= 11 && k < 28 && k % 3 === 0) fx.emit('crimson_spore', [0, 1, 0], 10, 2.2, 1, 2.2, 0.05);
+  },
+});
+
 /* ----- Душа Бездны (abyss_soul): моб, которого призывает лич (soul_summon). Частицы придуманы под анимации ----- */
 EFFECTS.abyss_soul = {
   idle(k, fx) { if (k % 4 === 0) fx.emit('soul_fire_flame', [0, 0.25, 0.05], 1, 0.05, 0.05, 0.05, 0.01); if (k % 10 === 0) fx.emit('sculk_soul', [0, 1.2, 0], 1, 0.2, 0.2, 0.2, 0.005); },

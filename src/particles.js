@@ -453,9 +453,9 @@ const HELIX = (T, i) => {
   const q = segT(T, 4.0, 4.4), R = r + 40 * eOutT(q);
   return { p: [R * Math.cos(th), 21 + R * Math.sin(th), -12 - u * Lb], q };
 };
-const BEAM_AIM2 = (T) => {   // как в abyss_lich_stage_anims.mjs: столб в небо → рубит вниз → зигзаг по земле
+const BEAM_AIM2 = (T) => {   // как в abyss_lich_stage_anims.mjs: вперёд → вниз в землю → зигзаг по земле
   const mixT = (a, b, p) => a + (b - a) * p;
-  const pitch = T < 1.9 ? 80 * smT(segT(T, 0.8, 1.0)) : T < 2.15 ? mixT(80, -9, eInT(segT(T, 1.9, 2.15))) : -9 * (1 - smT(segT(T, 4.0, 4.4)));
+  const pitch = T < 1.9 ? 0 : T < 2.15 ? mixT(0, -9, eInT(segT(T, 1.9, 2.15))) : -9 * (1 - smT(segT(T, 4.0, 4.4)));
   const yaw = 35 * Math.sin((2 * Math.PI * (T - 2.9)) / 0.55) * smT(segT(T, 2.9, 3.0)) * (1 - smT(segT(T, 3.9, 4.0)));
   return [pitch, yaw];
 };
@@ -522,11 +522,10 @@ const ringOf = (fx, kind, c, r, n, y = 0.1, o) => { for (let i = 0; i < n; i++) 
 const BEAM2_BASE = (() => stageWrap(2).soul_beam)();
 EFFECTS.abyss_lich_2 = {
   ...stageWrap(2),
-  // луч-разлом: столб в небо (порталы сыплются сверху) → удар о землю → зигзагом по земле: борозда из взрывов и порталов
+  // луч-разлом: бьёт вперёд → удар о землю → зигзагом по земле: борозда из взрывов и порталов
   soul_beam(k, fx) {
     BEAM2_BASE(k, fx);
     const S = STAGE_FX[2], T = (k * TICK) / S.speed, [pi, yw] = BEAM_AIM2(T), hit = (n) => T * 20 >= n && T * 20 - 20 * TICK / S.speed < n;
-    if (T > 1.0 && T < 1.9 && k % 2 === 0) { fx.emit('reverse_portal', U(0, 140, -10), 4, 0.4, 0.4, 0.4, 0.05); fx.emit('portal', U(0, 90, -10), 6, 0.3, 2, 0.3, 0.3); }
     if (hit(43)) { const g = beamPt(-9, 0, 133); stageHit(fx, S, g, 3); }
     if (T > 2.15 && T < 4.0) { const g = beamPt(-9, yw, 133); fx.emit('dragon_breath', [g[0], 0.15, g[2]], 3, 0.2, 0.05, 0.2, 0.02); if (k % 2 === 0) fx.emit('explosion', [g[0], 0.3, g[2]], 1, 0.1, 0.05, 0.1, 0); fx.emit('block', [g[0], 0.1, g[2]], 2, 0.2, 0.05, 0.2, 0.1, { color: S.deep }); }
   },

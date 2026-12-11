@@ -446,14 +446,21 @@ const STAGE_FX = {
 const STAGE_KEEP = ['idle', 'walk', 'death', 'spawn', 'block_hold'];
 // агрессивные версии ударов 1-й стадии (как в abyss_lich_stage_anims.mjs): копии снарядов веером (yaw°, c — копия: у самого лича
 // не повторяется), круги шире (s — во сколько раз дальше от оси), m — зеркально (второй меч), sweep — луч водится по сторонам
+// души-спираль вдоль луча 3-й стадии (как HELIX в abyss_lich_stage_anims.mjs), пиксели модели
+const HELIX = (T, i) => {
+  if (T < 0.9 || T > 4.4) return null;
+  const n = T < 1.9 ? 0 : T < 2.9 ? 1 : 2, Lb = 48 * [2.2, 2.6, 3.0][n] * 1.25, u = (((0.9 * (T - 0.9) + i / 12) % 1) + 1) % 1, r = 11 + 4 * n, th = ((i % 3) * 2 * Math.PI) / 3 + 10 * u + 6 * T;
+  const q = segT(T, 4.0, 4.4), R = r + 40 * eOutT(q);
+  return { p: [R * Math.cos(th), 21 + R * Math.sin(th), -12 - u * Lb], q };
+};
 const BEAM_SWEEP = (T) => 25 * Math.sin((2 * Math.PI * (T - 0.9)) / 3.1) * smT(segT(T, 0.9, 1.3)) * (1 - smT(segT(T, 3.8, 4.2)));
 const STAGE_AGGR = {
-  2: { sword_throw: [{ s: 1.35 }], blade_orbit: [{ s: 1.25 }], soul_summon: [{}, { yaw: 30, c: 1 }], soul_barrage: [{}, { yaw: 14, c: 1 }], soul_vortex: [{ s: 1.2 }],
+  2: { sword_throw: [{ s: 1.35 }], blade_orbit: [{ s: 1.25 }], soul_summon: [{}, { yaw: 30, c: 1 }], soul_barrage: [{}, { yaw: 14, c: 1 }], soul_vortex: [{ s: 1.15 }, { mz: 1, s: 0.6, dy: 10 / 16 }], soul_wail: [{ yaw: -18 }, { yaw: 18, c: 1 }],
     soul_drain: [{}, { yaw: 35, c: 1 }, { yaw: -35, c: 1 }], soul_bolt: [{}, { yaw: 18, c: 1 }, { yaw: -18, c: 1 }], soul_volley: [{}, { yaw: 10, c: 1 }], soul_stream: [{ yaw: -8 }, { yaw: 8, c: 1 }] },
   3: { sword_throw: [{ s: 1.2 }, { s: 1.2, m: 1 }], blade_orbit: [{ s: 1.15 }, { s: 1.15, m: 1 }], soul_summon: [{}, { yaw: 30, c: 1 }], soul_barrage: [{}, { yaw: 14, c: 1 }, { yaw: -14, c: 1 }],
-    soul_vortex: [{ s: 1.35 }], soul_drain: [{}, { yaw: 35, c: 1 }, { yaw: -35, c: 1 }, { yaw: 60, c: 1 }, { yaw: -60, c: 1 }], soul_wail: [{ yaw: -22 }, { yaw: 22, c: 1 }],
+    soul_vortex: [{}, { mz: 1, s: 1.45, dy: -2 / 16 }], soul_drain: [{}, { yaw: 35, c: 1 }, { yaw: -35, c: 1 }, { yaw: 60, c: 1 }, { yaw: -60, c: 1 }], soul_wail: [{}, { yaw: 28, c: 1 }, { yaw: -28, c: 1 }],
     soul_bolt: [{}, { yaw: 15, c: 1 }, { yaw: -15, c: 1 }, { yaw: 30, c: 1 }, { yaw: -30, c: 1 }], soul_volley: [{ yaw: -8 }, { yaw: 8, c: 1 }], soul_stream: [{ yaw: -14 }, { yaw: 14, c: 1 }],
-    soul_beam: [{ sweep: 1 }] },
+    soul_beam: [{ sweep: 1, s: 1.25 }] },
 };
 const aggrEmit = (p, x, T) => {
   const yaw = ((x.yaw || 0) + (x.sweep ? BEAM_SWEEP(T) : 0)) * Math.PI / 180, co = Math.cos(yaw), si = Math.sin(yaw);
@@ -463,6 +470,8 @@ const aggrEmit = (p, x, T) => {
     if (x.c && d < 0.6) return;                                          // копия снаряда: у рук лича частицы не повторять
     if (x.s) { const g = Math.min(1, d / 0.75) * (x.s - 1); ax += g * ax; az += g * az; }
     if (x.m) { ax = -ax; if (c === 0) dx = -dx; }
+    if (x.mz) { az = -az; if (c === 0) dz = -dz; }
+    if (x.dy) ay += x.dy;
     [ax, az] = R(ax, az); if (c === 0) [dx, dz] = R(dx, dz);
     p.emit(kind, [ax, ay, az], c, dx, dy, dz, sp, o);
   } };
@@ -480,7 +489,7 @@ const stageWrap = (n) => {
       const p = { emit: (kind, at, c, dx, dy, dz, sp, o = {}) => fx.emit(S.kinds[kind] || kind, at, c, dx, dy, dz, sp,
         { ...o, color: o.color ? hueShift(o.color, S.hue) : ['sonic_boom', 'sculk_charge_pop'].includes(kind) || (kind === 'enchanted_hit' && n === 3) ? S.col : undefined }) };
       const tr = STAGE_AGGR[n][name] || [{}];
-      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) for (const x of tr) fn(j, x.yaw || x.s || x.m || x.sweep ? aggrEmit(p, x, j * TICK) : p);
+      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) for (const x of tr) fn(j, x.yaw || x.s || x.m || x.mz || x.sweep ? aggrEmit(p, x, j * TICK) : p);
     };
   }
   return out;
@@ -537,8 +546,18 @@ const TEMPEST = (() => {
     const c = [R(t) * Math.cos(phi), y, R(t) * Math.sin(phi)], d = [Math.cos(phi) * 14, 0, Math.sin(phi) * 14]; return { c: U(...c), tip: U(c[0] + d[0], y, c[2] + d[2]), end: U(c[0] - d[0], y, c[2] - d[2]) }; };
   return { env, blade };
 })();
+const BEAM3_BASE = (() => stageWrap(3).soul_beam)();
 EFFECTS.abyss_lich_3 = {
   ...stageWrap(3),
+  // луч: к ускоренному лучу 1-й стадии (толще, длиннее, водится по сторонам) — огонь по спирали душ, удары витков, взрыв в конце
+  soul_beam(k, fx) {
+    BEAM3_BASE(k, fx);
+    const T = (k * TICK) / STAGE_FX[3].speed, yaw = (BEAM_SWEEP(T) * Math.PI) / 180, co = Math.cos(yaw), si = Math.sin(yaw);
+    const W = (p) => { const b = U(...p); return [b[0] * co + b[2] * si, b[1], -b[0] * si + b[2] * co]; };
+    for (let i = 0; i < 12; i++) { const h = HELIX(T, i); if (!h) continue; if (h.q === 0) { if ((k + i) % 2 === 0) fx.emit('flame', W(h.p), 1, 0.02, 0.02, 0.02, 0.005); } else if (k % 2 === 0) fx.emit('lava', W(h.p), 1, 0.05, 0.05, 0.05, 0.05); }
+    const hit = (n) => T * 20 >= n && (T * 20) - 20 * TICK / STAGE_FX[3].speed < n; if (hit(38) || hit(58)) fx.emit('sonic_boom', W([0, 21, -60]), 1, 0, 0, 0, 0, { color: STAGE_FX[3].col });
+    if (hit(80)) { const e = W([0, 21, -230]); fx.emit('explosion', e, 4, 0.8, 0.5, 0.8, 0); fx.emit('lava', e, 20, 0.6, 0.4, 0.6, 0.3); fx.emit('sonic_boom', e, 1, 0, 0, 0, 0, { color: STAGE_FX[3].col }); }
+  },
   // вознесение: искры поднимают лича → крик: волна, крылья раскрываются в пламени, загорается сердце, из тени — второй меч
   spawn(k, fx) {
     const S = STAGE_FX[3], chest = U(0, 20.5, -3);

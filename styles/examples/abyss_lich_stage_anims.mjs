@@ -63,6 +63,13 @@ const add3 = (a, b) => a.map((v, i) => v + b[i]);
 // меч плашмя, остриё наружу под углом φ (рад) от оси лича: поворот [90, θ, 0], θ = −φ − 90°
 const flatYaw = (phi) => -deg(phi) - 90;
 // стадия 3, soul_beam: лич ведёт луч по сторонам (T — время 1-й стадии); то же — BEAM_SWEEP в src/particles.js
+// души-спираль вдоль луча (T — время 1-й стадии, i — 0…11); то же — HELIX в src/particles.js
+const HELIX = (T, i) => {
+  if (T < 0.9 || T > 4.4) return null;
+  const n = T < 1.9 ? 0 : T < 2.9 ? 1 : 2, Lb = 48 * [2.2, 2.6, 3.0][n] * 1.25, u = (((0.9 * (T - 0.9) + i / 12) % 1) + 1) % 1, r = 11 + 4 * n, th = ((i % 3) * 2 * PI) / 3 + 10 * u + 6 * T;
+  const on = sm(seg(T, 0.9, 1.2)), q = seg(T, 4.0, 4.4), R = r + 40 * eOut(q);
+  return { p: [R * Math.cos(th), 21 + R * Math.sin(th), -12 - u * Lb], rx: 0, ry: deg(th) * 2, s: 0.95 * Math.sin(PI * u) * on * (1 - q) + 0.01 };
+};
 const BEAM_SWEEP = (T) => 25 * Math.sin((2 * PI * (T - 0.9)) / 3.1) * sm(seg(T, 0.9, 1.3)) * (1 - sm(seg(T, 3.8, 4.2)));
 
 
@@ -531,6 +538,15 @@ export default (editor) => editor.batch(() => {
       // поворот самой src (в той же точке), расширение кругов (S — во сколько раз дальше от оси лича), размер
       const turn = (B, src, yaw) => { const T = B[src], P = PIV[src]; if (!T) return; B[src] = { ...T, ...(T.position ? { position: T.position.map((k) => [k[0], ...sub(ry(add3(P, k.slice(1, 4)), yaw), P).map(r2), ...k.slice(4)]) } : {}), ...(T.rotation ? { rotation: T.rotation.map((k) => [k[0], k[1], r2(k[2] + yaw), k[3], ...k.slice(4)]) } : {}) }; };
       const widen = (B, src, S) => { const T = B[src], P = PIV[src]; if (!T?.position) return; B[src] = { ...T, position: T.position.map((k) => { const off = k.slice(1, 4), w = add3(P, off), g = Math.min(1, Math.hypot(off[0], off[2]) / 12); return [k[0], r2(off[0] + (S - 1) * g * w[0]), off[1], r2(off[2] + (S - 1) * g * w[2]), ...k.slice(4)]; }) }; };
+      // второе кольцо вихря: путь отражён (крутится навстречу), радиус ×S, выше на dy; у своего места души — как были
+      const counter = (B, src, S, dy) => { const T = B[src], P = PIV[src]; if (!T?.position) return; const pk = T.position, rk = T.rotation || [];
+        B[src] = { ...T, position: pk.map((k) => { const off = k.slice(1, 4), w = add3(P, off), g = Math.min(1, Math.hypot(off[0], off[2]) / 12), m = [w[0] * S, w[1] + dy, -w[2] * S];
+          return [k[0], ...sub(lerp3(w, m, g), P).map(r2), ...k.slice(4)]; }),
+          rotation: rk.map((k) => { const off = val(pk, k[0], [0, 0, 0]), g = Math.min(1, Math.hypot(off[0], off[2]) / 12); return [k[0], k[1], r2(mix(k[2], -k[2] - 180, g)), k[3], ...k.slice(4)]; }) }; };
+      const RING_B = ['soul_l', 'soul_x1', 'soul_x3', 'soul_x5', 'soul_x7', 'soul_x9', 'soul_x11'];
+      // луч 3-й стадии: души бегут спиралью вдоль луча тремя витками, в конце — разлёт; луч длиннее ×1.25
+      const helix = (B, L) => { const sp = Array.from({ length: 12 }, (_, i) => X(i + 1));
+        sp.forEach((n, i) => { const P = PIV[n]; B[n] = bk(L, (t) => { const v = HELIX(t / F, i); return v ? [...sub(v.p, P), v.rx, v.ry, 0, v.s] : [0, 0, 0, 0, 0, 0, 0.01]; }); }); };
       const grow = (B, src, f) => { const T = B[src]; if (T?.scale) B[src] = { ...T, scale: T.scale.map((k) => [k[0], ...k.slice(1, 4).map((v) => (v > 0.05 ? r2(v * f) : v)), ...k.slice(4)]) }; };
       const OWN = ['soul_r', 'soul_l', 'soul_b'], X = (i) => `soul_x${i}`, ALL = Object.keys(PIV).filter((n) => n !== 'sword');
       const A = STAGE === 2 ? {
@@ -538,9 +554,9 @@ export default (editor) => editor.batch(() => {
         blade_orbit: (B) => widen(B, 'sword', 1.25),
         soul_summon: (B, L) => [...OWN, X(1), X(2), X(3)].forEach((n, i) => clone(B, L, n, X(4 + i), 30)),
         soul_barrage: (B, L) => { OWN.forEach((n) => grow(B, n, 1.2)); clone(B, L, 'soul_b', X(1), 14); },
-        soul_vortex: (B) => ALL.forEach((n) => widen(B, n, 1.2)),
+        soul_vortex: (B) => ALL.forEach((n) => (RING_B.includes(n) ? counter(B, n, 0.6, 10) : widen(B, n, 1.15))),   // два кольца навстречу: внешнее и малое выше
         soul_drain: (B, L) => { clone(B, L, 'soul_r', X(1), 35); clone(B, L, 'soul_l', X(2), -35); clone(B, L, 'soul_b', X(3), 30); },
-        soul_wail: (B) => ALL.forEach((n) => grow(B, n, 1.3)),
+        soul_wail: (B, L) => [...OWN, X(1), X(2), X(3)].forEach((n, i) => { clone(B, L, n, X(4 + i), 18, 1.1); turn(B, n, -18); grow(B, n, 1.1); }),   // два облака
         soul_bolt: (B, L) => { clone(B, L, X(1), X(2), 18); clone(B, L, X(1), X(3), -18); },
         soul_volley: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => clone(B, L, X(i), X(i + 6), 10)),
         soul_stream: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 8); turn(B, X(i), -8); }),
@@ -550,14 +566,15 @@ export default (editor) => editor.batch(() => {
         blade_orbit: (B) => widen(B, 'sword', 1.15),
         soul_summon: (B, L) => { [...OWN, X(1), X(2), X(3)].forEach((n, i) => clone(B, L, n, X(4 + i), 30, 1.15)); [...OWN, X(1), X(2), X(3)].forEach((n) => grow(B, n, 1.15)); },
         soul_barrage: (B, L) => { OWN.forEach((n) => grow(B, n, 1.25)); clone(B, L, 'soul_b', X(1), 14); clone(B, L, 'soul_b', X(2), -14); },
-        soul_vortex: (B) => ALL.forEach((n) => widen(B, n, 1.35)),
+        soul_vortex: (B) => ALL.forEach((n) => (RING_B.includes(n) ? counter(B, n, 1.45, -2) : widen(B, n, 1.0))),   // два кольца навстречу: внутреннее и широкое внешнее
         soul_drain: (B, L) => { clone(B, L, 'soul_r', X(1), 35); clone(B, L, 'soul_l', X(2), -35); clone(B, L, 'soul_b', X(3), 30); clone(B, L, 'soul_r', X(4), -60); clone(B, L, 'soul_l', X(5), 60); clone(B, L, 'soul_b', X(6), -30); },
-        soul_wail: (B, L) => { [...OWN, X(1), X(2), X(3)].forEach((n, i) => { clone(B, L, n, X(4 + i), 22); turn(B, n, -22); }); },
+        soul_wail: (B, L) => { [...OWN, X(1), X(2), X(3)].forEach((n, i) => clone(B, L, n, X(4 + i), 28)); ['soul_r', 'soul_b', 'soul_x2'].forEach((n, i) => clone(B, L, n, X(10 + i), -28, 1.35)); },   // три облака
         soul_bolt: (B, L) => [[2, 15], [3, -15], [4, 30], [5, -30]].forEach(([i, y]) => clone(B, L, X(1), X(i), y)),
         soul_volley: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 8, 1.15); turn(B, X(i), -8); grow(B, X(i), 1.15); }),
         soul_stream: (B, L) => [1, 2, 3, 4, 5, 6].forEach((i) => { clone(B, L, X(i), X(i + 6), 14); turn(B, X(i), -14); }),
         // луч толще и водится по сторонам: лич поворачивается за ним ±25°
-        soul_beam: (B, L) => { const T = B.soul_beam; if (T?.scale) B.soul_beam = { ...T, scale: T.scale.map((k) => [k[0], r2(k[1] * 1.6), r2(k[2] * 1.6), k[3], ...k.slice(4)]) };
+        soul_beam: (B, L) => { const T = B.soul_beam; if (T?.scale) B.soul_beam = { ...T, scale: T.scale.map((k) => [k[0], r2(k[1] * 1.6), r2(k[2] * 1.6), r2(k[3] * 1.25), ...k.slice(4)]) };
+          helix(B, L);
           B.root = { ...(B.root || {}), ...rot(L, (t) => [0, BEAM_SWEEP(t / F), 0]) }; },
       };
       for (const [n, f] of Object.entries(A)) edit(n, f);

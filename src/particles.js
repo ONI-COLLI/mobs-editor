@@ -444,6 +444,7 @@ const STAGE_FX = {
   3: { speed: 0.72, hue: 356, col: '#ff4a3a', deep: '#5a0c12', kinds: { soul_fire_flame: 'flame', end_rod: 'lava', soul: 'crimson_spore', sculk_soul: 'flame', enchanted_hit: 'crit' } },
 };
 const STAGE_KEEP = ['idle', 'walk', 'death', 'spawn', 'block_hold'];
+const TWIN_FX = ['sword_throw', 'blade_orbit'];
 const hueShift = (hex, hue) => {
   const c = new THREE.Color(hex), h = {}; c.getHSL(h);
   if (h.h * 360 > 160 && h.h * 360 < 225 && h.s > 0.2) c.setHSL(((hue + (h.h * 360 - 195) * 0.3) % 360) / 360, h.s, h.l);
@@ -456,7 +457,9 @@ const stageWrap = (n) => {
     out[name] = (k, fx) => {
       const p = { emit: (kind, at, c, dx, dy, dz, sp, o = {}) => fx.emit(S.kinds[kind] || kind, at, c, dx, dy, dz, sp,
         { ...o, color: o.color ? hueShift(o.color, S.hue) : ['sonic_boom', 'sculk_charge_pop'].includes(kind) || (kind === 'enchanted_hit' && n === 3) ? S.col : undefined }) };
-      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) fn(j, p);
+      // стадия 3: второй меч (sword_l) летит зеркально — его след тоже зеркальный
+      const m = n === 3 && TWIN_FX.includes(name) && { emit: (kind, at, c, dx, dy, dz, sp, o) => p.emit(kind, [-at[0], at[1], at[2]], c, c === 0 ? -dx : dx, dy, dz, sp, o) };
+      for (let j = Math.ceil(k / F - 1e-9); j < (k + 1) / F - 1e-9; j++) { fn(j, p); if (m) fn(j, m); }
     };
   }
   return out;

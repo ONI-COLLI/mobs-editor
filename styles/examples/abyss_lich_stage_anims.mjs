@@ -19,6 +19,9 @@
 //             soul_nova — меч в землю, две волны разрыва
 //   стадия 3: slash — два меча крест-накрест; thrust — рывок на крыльях, два укола; combo — вихрь туда и обратно, удар сверху
 //             двумя мечами; soul_nova — крылья смыкаются и раскрываются огненным кольцом
+// Базовые атаки (sword_throw, blade_orbit, soul_*): снаряды, души и меч — как у 1-й стадии, ускоренные; тело своё (restage):
+//   стадия 2 — прыжок с замахом из-за спины, дирижёр над пилой, призыв припав к земле, вихрь волчком, вопль с руками на рогах…
+//   стадия 3 — два меча (sword_l — зеркало меча), крылья, хвост и сердце в каждой атаке; поток бьёт из сердца
 // Тайминги урона — в MOBS.md.
 
 const STAGE = +(process.env.LICH_STAGE || 2);
@@ -477,6 +480,158 @@ export default (editor) => editor.batch(() => {
         ...souls(L, (t, n, P, i) => { const a = Math.atan2(P[2], P[0]), inn = close(t), out = open(t); return [Math.cos(a) * (-6 * inn + 30 * out), 2 * out, Math.sin(a) * (-6 * inn + 30 * out), 0, 360 * seg(t, 0, L) * (i % 2 ? 1 : -1), 0, 1 - 0.3 * inn + 0.3 * out]; }),
         sigil: { scale: [K(0, [1, 1, 1]), K(0.5, [0.8, 1, 0.8], 'smooth'), K(0.6, [3, 1, 3]), K(L, [1, 1, 1], 'smooth')] },
       } });
+    }
+  }
+
+  /* ================= базовые атаки стадий 2 и 3: снаряды, души и меч — как у 1-й стадии (ускоренные, плагин считает по ним),
+     а тело движется по-своему. Формулы — во времени 1-й стадии T = t / F, ключи — во времени стадии ================= */
+  {
+    const F = { 2: 0.8, 3: 0.72 }[STAGE];
+    const en = (T, a, b, c, d) => sm(seg(T, a, b)) * (1 - sm(seg(T, c, d)));
+    const bump = (T, h, a = 0.12, b = 0.18) => Math.sin(PI * seg(T, h - a, h + b));
+    const mirror = (tr) => Object.fromEntries(Object.entries(tr).map(([ch, ks]) => [ch, ks.map((k) => (ch === 'position' ? [k[0], -k[1], k[2], k[3], ...k.slice(4)] : ch === 'rotation' ? [k[0], k[1], -k[2], -k[3], ...k.slice(4)] : k))]));
+    const restage = (name, make) => {
+      const a = ani(name); if (!a) return;
+      const L = a.length, L1 = L / F;
+      const R = (f) => rot(L, (t) => f(t / F)), P = (f) => pos(L, (t) => f(t / F)), S = (f) => bk(L, (t) => [0, 0, 0, 0, 0, 0, f(t / F)]);
+      const o = make({ L, L1, R, P, S });
+      const bones = { ...a.bones };
+      for (const [b, ch] of Object.entries(o)) if (has(b)) bones[b] = { ...(bones[b] || {}), ...ch };
+      const turns = Math.max(1, Math.round(L / 2));
+      if (STAGE === 2 && !o.halo) bones.halo = rot(L, (t) => [0, 0, 360 * turns * sm(seg(t, 0, L))]);
+      if (STAGE === 3) {
+        if (!o.halo) bones.halo = rot(L, (t) => [0, 360 * turns * sm(seg(t, 0, L)), 0]);
+        if (!o.sword_l && bones.sword) bones.sword_l = mirror(bones.sword);
+        if (!o.wing_r) { bones.wing_r = rot(L, (t) => [0, -6 * Math.sin((TAU * t) / 0.9), 0]); bones.wing_l = rot(L, (t) => [0, 6 * Math.sin((TAU * t) / 0.9), 0]); }
+        if (!o.tail) bones.tail = rot(L, (t) => [0, 0, 8 * Math.sin((TAU * t) / 1.6)]);
+      }
+      editor.addAnimation({ name, length: L, loop: a.loop, bones });
+    };
+    const wings = (R, f) => ({ wing_r: R((T) => [0, f(T), 0]), wing_l: R((T) => [0, -f(T), 0]) });   // f > 0 — крылья смыкаются вперёд, < 0 — раскрываются
+
+    if (STAGE === 2) {
+      // метание: прыжок, замах обеими руками из-за спины, бросок с разворотом корпуса
+      restage('sword_throw', ({ R, P }) => { const wu = (T) => en(T, 0, 0.45, 0.45, 0.6), rel = (T) => en(T, 0.45, 0.6, 1.3, 1.7), cat = (T) => damp(T - 1.45, 30, 8);
+        return { root: P((T) => [0, 7 * sm(seg(T, 0, 0.45)) * (1 - sm(seg(T, 0.6, 1.0))), 4 * wu(T) - 5 * rel(T)]),
+          body: R((T) => [-18 * wu(T) + 22 * rel(T), -45 * wu(T) + 30 * rel(T), 0]), hi_head: R((T) => [10 * wu(T) - 10 * rel(T), 30 * wu(T) - 20 * rel(T), 0]),
+          right_arm: R((T) => [-170 * wu(T) + 80 * rel(T) - 15 * cat(T), 0, 25 * wu(T)]), left_arm: R((T) => [-60 * wu(T) + 40 * rel(T), 0, -70 * wu(T) - 20 * rel(T)]),
+          mantle: R((T) => [10 * wu(T) - 40 * rel(T), 0, 0]), plume: R((T) => [-25 * rel(T), 0, 0]),
+          right_leg: R((T) => [-30 * wu(T) + 20 * rel(T), 0, 0]), left_leg: R((T) => [20 * wu(T) - 30 * rel(T), 0, 0]) }; });
+      // пила: лич взлетает выше, левая рука над головой дирижирует, ноги и плащ разлетаются от вращения
+      restage('blade_orbit', ({ R, P }) => { const up = (T) => en(T, 0, 0.45, 0.5, 0.75), e = (T) => en(T, 0.55, 0.9, 2.2, 2.55);
+        return { root: P((T) => [0, 4 * up(T) + 7 * e(T) + 2 * Math.sin(TAU * 3 * T) * e(T), 0]),
+          body: R((T) => [-10 * up(T) + 15 * e(T), 0, -12 * e(T)]), hi_head: R((T) => [20 * up(T) - 10 * e(T), 15 * e(T), 0]),
+          left_arm: R((T) => [170 * up(T) + 150 * e(T) * (1 - up(T)) + 10 * Math.sin(TAU * 2 * T) * e(T), 0, -20 * e(T)]),
+          mantle: R((T) => [-45 * e(T), 0, 15 * e(T)]), plume: R((T) => [-20 * e(T), 0, 30 * e(T)]),
+          right_leg: R((T) => [-35 * e(T), 0, 25 * e(T)]), left_leg: R((T) => [-25 * e(T), 0, 30 * e(T)]) }; });
+      // призыв: припадает к земле, руки тянутся к знаку → выпрямляется, руки и голова вверх
+      restage('soul_summon', ({ R, P }) => { const k = (T) => en(T, 0.2, 0.7, 1.25, 1.45), o = (T) => en(T, 1.35, 1.55, 2.1, 2.6);
+        return { root: P((T) => [0, -5 * k(T) + 9 * o(T), 0]), body: R((T) => [-28 * k(T) + 15 * o(T), 0, 0]),
+          hi_head: R((T) => [-20 * k(T) + 30 * o(T), 0, 0]),
+          right_arm: R((T) => [45 * k(T) - 20 * o(T), 0, 40 * k(T) + 100 * o(T)]), left_arm: R((T) => [45 * k(T) - 20 * o(T), 0, -40 * k(T) - 100 * o(T)]),
+          mantle: R((T) => [20 * k(T) - 40 * o(T), 0, 0]), right_leg: R((T) => [-40 * k(T), 0, 10 * k(T)]), left_leg: R((T) => [-40 * k(T), 0, -10 * k(T)]) }; });
+      // хватка: левая держит, правая бьёт — корпус доворачивается и подаётся вперёд за каждым ударом
+      restage('soul_barrage', ({ R, P }) => { const H = [0.95, 1.3, 1.65, 2.1], e = (T) => en(T, 0, 0.45, 2.35, 2.8);
+        const pu = (T) => H.reduce((a, h, n) => a + (n === 3 ? 1.5 : 1) * bump(T, h), 0), tw = (T) => H.reduce((a, h, n) => a + (n % 2 ? -1 : 1) * bump(T, h), 0);
+        return { root: P((T) => [0, 2 * e(T), -4 * e(T) - 3 * pu(T)]), body: R((T) => [-14 * e(T), 18 * tw(T), 0]), hi_head: R((T) => [-12 * e(T), -10 * tw(T), 0]),
+          left_arm: R((T) => [90 * e(T), 0, 20 * e(T)]), right_arm: R((T) => [70 * e(T) + 40 * pu(T), 0, -20 * e(T)]), mantle: R((T) => [-20 * e(T) - 10 * pu(T), 0, 0]) }; });
+      // вихрь: лич кружится волчком вместе с душами, руки раскинуты; перед разлётом сжимается
+      restage('soul_vortex', ({ L, R, P }) => { const e = (T) => en(T, 0, 0.5, 4.6, 5.5), g = (T) => en(T, 4.2, 4.45, 4.45, 4.6), b = (T) => en(T, 4.5, 4.6, 4.8, 5.5);
+        const body = R((T) => [10 * g(T) - 10 * b(T), -720 * sm(seg(T, 0.3, 4.6)), 0]); body.rotation[body.rotation.length - 1] = [L, 0, 0, 0, 'step'];
+        return { root: P((T) => [0, 5 * e(T) + 4 * Math.sin(TAU * 0.5 * T) * e(T) + 4 * b(T), 0]), body,
+          right_arm: R((T) => [-10 * e(T) + 50 * g(T), 0, 90 * e(T) - 50 * g(T) + 20 * b(T)]), left_arm: R((T) => [-10 * e(T) + 50 * g(T), 0, -90 * e(T) + 50 * g(T) - 20 * b(T)]),
+          hi_head: R((T) => [20 * e(T) + 15 * g(T) - 20 * b(T), 0, 0]), mantle: R((T) => [-30 * e(T) - 20 * b(T), 0, 0]), plume: R((T) => [-20 * e(T), 0, 0]),
+          right_leg: R((T) => [-20 * e(T), 0, 15 * e(T)]), left_leg: R((T) => [-20 * e(T), 0, -15 * e(T)]) }; });
+      // высасывание: левая рука-коготь тянется к цели и дрожит, правая прижата к груди → души входят, лич выгибается
+      restage('soul_drain', ({ R, P }) => { const r = (T) => en(T, 0, 0.35, 1.7, 2.4), p = (T) => en(T, 1.7, 2.4, 2.4, 2.7), a = (T) => en(T, 2.4, 2.7, 2.7, 3.2);
+        return { root: P((T) => [0, 4 * a(T), -3 * r(T)]), body: R((T) => [-18 * r(T) + 6 * p(T) + 18 * a(T), -15 * r(T), 0]), hi_head: R((T) => [-10 * r(T) + 30 * a(T), 10 * r(T), 0]),
+          left_arm: R((T) => [95 * r(T) + 20 * p(T) - 20 * a(T) + 4 * Math.sin(50 * T) * r(T), 0, 10 * r(T) + 30 * p(T) - 60 * a(T)]),
+          right_arm: R((T) => [40 * r(T) + 60 * p(T), 0, -40 * r(T) - 30 * p(T) + 60 * a(T)]), mantle: R((T) => [-15 * r(T) - 30 * a(T), 0, 0]) }; });
+      // вопль: вдох → хватается за рога и кричит, согнувшись вперёд
+      restage('soul_wail', ({ R, P }) => { const pre = (T) => en(T, 0.2, 0.7, 0.75, 0.9), s = (T) => en(T, 0.75, 0.9, 3.7, 4.2), tr = (T) => Math.sin(45 * T) * s(T);
+        return { root: P((T) => [0, 2 * s(T), -2 * s(T)]), body: R((T) => [10 * pre(T) - 22 * s(T) + tr(T), 0, 0]), hi_head: R((T) => [20 * pre(T) + 15 * s(T) + 2 * tr(T), 3 * tr(T), 0]),
+          right_arm: R((T) => [60 * pre(T) + 150 * s(T), 0, -10 * s(T) + 3 * tr(T)]), left_arm: R((T) => [60 * pre(T) + 150 * s(T), 0, 10 * s(T) - 3 * tr(T)]),
+          mantle: R((T) => [-35 * s(T) + 4 * tr(T), 0, 0]), plume: R((T) => [-20 * s(T), 0, 0]) }; });
+      // снаряд: бросок сбоку с хлёстом корпуса
+      restage('soul_bolt', ({ R, P }) => { const c = (T) => en(T, 0.1, 0.6, 0.7, 0.85), w = (T) => en(T, 0.6, 0.8, 0.8, 0.95), th = (T) => en(T, 0.85, 0.95, 1.2, 1.6);
+        return { root: P((T) => [0, 0, 3 * w(T) - 5 * th(T)]), body: R((T) => [-4 * th(T), 15 * c(T) + 40 * w(T) - 35 * th(T), 0]), hi_head: R((T) => [0, -10 * c(T) - 25 * w(T) + 20 * th(T), 0]),
+          left_arm: R((T) => [60 * c(T) - 30 * w(T) + 105 * th(T), 0, -30 * c(T) - 100 * w(T) + 10 * th(T)]), right_arm: R((T) => [30 * w(T) - 20 * th(T), 0, 30 * w(T) + 30 * th(T)]),
+          mantle: R((T) => [-10 * w(T) - 25 * th(T), 0, 0]), right_leg: R((T) => [-20 * th(T), 0, 0]), left_leg: R((T) => [25 * th(T), 0, 0]) }; });
+      // залп: обе руки вверх — души собираются, затем обе руки разом указывают на цель
+      restage('soul_volley', ({ R, P }) => { const s = (T) => en(T, 0, 0.5, 1.0, 1.3), pt = (T) => en(T, 1.1, 1.4, 2.3, 3.0);
+        return { root: P((T) => [0, 6 * sm(seg(T, 0, 0.6)) * (1 - sm(seg(T, 2.4, 3))), 0]), body: R((T) => [10 * s(T) - 10 * pt(T), 0, 0]), hi_head: R((T) => [25 * s(T) - 5 * pt(T), 0, 0]),
+          right_arm: R((T) => [165 * s(T) + 95 * pt(T), 0, 30 * s(T)]), left_arm: R((T) => [165 * s(T) + 95 * pt(T), 0, -30 * s(T)]), mantle: R((T) => [-15 * s(T) - 20 * pt(T), 0, 0]) }; });
+      // поток: бьёт одной рукой, левая держит запястье; корпус водит поток из стороны в сторону
+      restage('soul_stream', ({ L1, R }) => { const on = (T) => en(T, 0, 0.6, L1 - 0.6, L1), sw = (T) => Math.sin((TAU * T) / (L1 * 0.6)) * on(T);
+        return { body: R((T) => [-8 * on(T), 20 * sw(T), 0]), hi_head: R((T) => [-6 * on(T), -10 * sw(T), 0]),
+          right_arm: R((T) => [90 * on(T) + 2 * Math.sin(60 * T) * on(T), 0, -5 * on(T)]), left_arm: R((T) => [70 * on(T), 0, 40 * on(T)]),
+          right_leg: R((T) => [-20 * on(T), 0, 0]), left_leg: R((T) => [20 * on(T), 0, 0]) }; });
+      // луч: широкая стойка, левая рука упирается в правую, плащ рвётся сильнее с каждой стадией
+      restage('soul_beam', ({ R }) => { const on = (T) => en(T, 0, 0.6, 4.0, 4.7), st = (T) => (T < 0.9 ? 0 : T < 1.9 ? 1 : T < 2.9 ? 2 : T < 4.0 ? 3 : 0);
+        return { right_arm: R((T) => [88 * on(T) + 0.6 * st(T) * Math.sin(47 * T), 0, -10 * on(T)]), left_arm: R((T) => [60 * on(T), 0, 45 * on(T)]),
+          body: R((T) => [-8 * on(T) - 3 * st(T), 0, 0]), right_leg: R((T) => [-25 * on(T), 0, 0]), left_leg: R((T) => [25 * on(T), 0, 0]),
+          mantle: R((T) => [-(10 + 8 * st(T)) * on(T), 0, 0]), hi_head: R((T) => [-6 * on(T), 0, 0]),
+          halo: rot(ani('soul_beam').length, (t) => [0, 0, 1440 * sm(seg(t, 0, ani('soul_beam').length))]) }; });
+    }
+
+    if (STAGE === 3) {
+      // метание: оба меча из-за головы, крылья раскрываются на замахе и бьют вперёд на броске
+      restage('sword_throw', ({ R, P }) => { const wu = (T) => en(T, 0, 0.45, 0.45, 0.6), rel = (T) => en(T, 0.45, 0.6, 1.3, 1.7);
+        return { root: P((T) => [0, 8 * sm(seg(T, 0, 0.45)) * (1 - sm(seg(T, 0.6, 1.0))), 3 * wu(T) - 6 * rel(T)]), body: R((T) => [-20 * wu(T) + 25 * rel(T), 0, 0]),
+          hi_head: R((T) => [15 * wu(T) - 10 * rel(T), 0, 0]),
+          right_arm: R((T) => [-160 * wu(T) + 90 * rel(T), 0, 25 * wu(T) - 10 * rel(T)]), left_arm: R((T) => [-160 * wu(T) + 90 * rel(T), 0, -25 * wu(T) + 10 * rel(T)]),
+          ...wings(R, (T) => -35 * wu(T) + 50 * rel(T)), tail: R((T) => [30 * wu(T) - 30 * rel(T), 0, 0]), mantle: R((T) => [10 * wu(T) - 40 * rel(T), 0, 0]) }; });
+      // двойная пила: второй меч режет круг напротив, обе руки в стороны, крылья распахнуты
+      restage('blade_orbit', ({ R, P }) => { const e = (T) => en(T, 0.55, 0.9, 2.2, 2.55), up = (T) => en(T, 0, 0.45, 0.5, 0.75);
+        const ra = ani('blade_orbit').bones.right_arm;
+        return { root: P((T) => [0, 4 * up(T) + 6 * e(T), 0]), left_arm: mirror(ra), body: R((T) => [-8 * up(T) + 10 * e(T), 0, 0]),
+          ...wings(R, (T) => -30 * e(T) - 15 * up(T) + 6 * Math.sin(TAU * 4 * T) * e(T)), tail: R((T) => [20 * e(T), 0, 30 * Math.sin(TAU * 2 * T) * e(T)]),
+          hi_head: R((T) => [20 * up(T) + 8 * e(T), 0, 0]) }; });
+      // призыв: руки скрещены на груди → взлёт, руки, крылья и сердце раскрываются
+      restage('soul_summon', ({ R, P, S }) => { const k = (T) => en(T, 0.2, 0.7, 1.25, 1.45), o = (T) => en(T, 1.35, 1.55, 2.1, 2.6);
+        return { root: P((T) => [0, -2 * k(T) + 14 * o(T), 0]), body: R((T) => [12 * k(T) - 10 * o(T), 0, 0]), hi_head: R((T) => [-20 * k(T) + 30 * o(T), 0, 0]),
+          right_arm: R((T) => [70 * k(T) - 20 * o(T), 0, -50 * k(T) + 100 * o(T)]), left_arm: R((T) => [70 * k(T) - 20 * o(T), 0, 50 * k(T) - 100 * o(T)]),
+          ...wings(R, (T) => 50 * k(T) - 45 * o(T)), heart: S((T) => 1 + 0.4 * k(T) + 0.7 * bump(T, 1.45, 0.1, 0.25)), tail: R((T) => [-20 * k(T) + 25 * o(T), 0, 0]) }; });
+      // хватка: обе руки держат, на каждом ударе бьют крылья, хлещет хвост, вздрагивает сердце
+      restage('soul_barrage', ({ R, P, S }) => { const H = [0.95, 1.3, 1.65, 2.1], e = (T) => en(T, 0, 0.45, 2.35, 2.8);
+        const beat = (T) => H.reduce((a, h, n) => a + (n === 3 ? 1.5 : 1) * bump(T, h, 0.15, 0.12), 0), lash = (T) => H.reduce((a, h, n) => a + (n % 2 ? -1 : 1) * bump(T, h), 0);
+        return { root: P((T) => [0, 3 * e(T) + 2 * beat(T), -3 * e(T) - 2 * beat(T)]), body: R((T) => [-12 * e(T) - 6 * beat(T), 0, 0]), hi_head: R((T) => [-10 * e(T), 0, 0]),
+          right_arm: R((T) => [88 * e(T) + 10 * beat(T), 0, -25 * e(T)]), left_arm: R((T) => [88 * e(T) + 10 * beat(T), 0, 25 * e(T)]),
+          ...wings(R, (T) => -20 * e(T) + 45 * beat(T)), tail: R((T) => [10 * beat(T), 0, 30 * lash(T)]), heart: S((T) => 1 + 0.35 * beat(T)) }; });
+      // вихрь: взлетает, руки вверх клином, крылья распахнуты и медленно машут → разлёт: крылья бьют вперёд
+      restage('soul_vortex', ({ R, P, S }) => { const e = (T) => en(T, 0, 0.5, 4.6, 5.5), b = (T) => en(T, 4.5, 4.6, 4.8, 5.5);
+        return { root: P((T) => [0, 12 * e(T) + 3 * Math.sin(TAU * 0.6 * T) * e(T), 0]), body: R((T) => [-8 * e(T) + 10 * b(T), 0, 0]), hi_head: R((T) => [25 * e(T) - 25 * b(T), 0, 0]),
+          right_arm: R((T) => [160 * e(T) - 90 * b(T), 0, 25 * e(T) + 40 * b(T)]), left_arm: R((T) => [160 * e(T) - 90 * b(T), 0, -25 * e(T) - 40 * b(T)]),
+          ...wings(R, (T) => -40 * e(T) + 12 * Math.sin(TAU * 1.2 * T) * e(T) + 90 * b(T)), tail: R((T) => [0, 0, 20 * Math.sin(TAU * 0.8 * T) * e(T)]), heart: S((T) => 1 + 0.3 * e(T) + 0.6 * b(T)) }; });
+      // высасывание: руки тянутся к цели → души втягиваются в сердце, крылья обнимают лича → сердце вспыхивает, крылья раскрываются
+      restage('soul_drain', ({ R, P, S }) => { const r = (T) => en(T, 0, 0.35, 1.7, 2.4), p = (T) => en(T, 1.7, 2.4, 2.4, 2.7), a = (T) => en(T, 2.4, 2.7, 2.7, 3.2);
+        return { root: P((T) => [0, 5 * a(T), 0]), body: R((T) => [-12 * r(T) - 6 * p(T) + 16 * a(T), 0, 0]), hi_head: R((T) => [-8 * r(T) + 30 * a(T), 0, 0]),
+          right_arm: R((T) => [85 * r(T) - 20 * a(T), 0, 10 * r(T) + 70 * a(T)]), left_arm: R((T) => [85 * r(T) - 20 * a(T), 0, -10 * r(T) - 70 * a(T)]),
+          ...wings(R, (T) => 65 * p(T) - 35 * a(T)), heart: S((T) => 1 + 0.8 * p(T) + 0.6 * bump(T, 2.55, 0.1, 0.3)), tail: R((T) => [-20 * a(T), 0, 0]) }; });
+      // вопль: крылья распахнуты и дрожат, руки отведены назад, грудь вперёд — сердце пульсирует
+      restage('soul_wail', ({ R, P, S }) => { const pre = (T) => en(T, 0.2, 0.7, 0.75, 0.9), s = (T) => en(T, 0.75, 0.9, 3.7, 4.2), tr = (T) => Math.sin(45 * T) * s(T);
+        return { root: P((T) => [0, 4 * s(T), 2 * s(T)]), body: R((T) => [-8 * pre(T) + 14 * s(T) + tr(T), 0, 0]), hi_head: R((T) => [-15 * pre(T) + 35 * s(T) + 2 * tr(T), 0, 0]),
+          right_arm: R((T) => [30 * pre(T) - 40 * s(T), 0, 45 * s(T) + 2 * tr(T)]), left_arm: R((T) => [30 * pre(T) - 40 * s(T), 0, -45 * s(T) - 2 * tr(T)]),
+          ...wings(R, (T) => 30 * pre(T) - 45 * s(T) + 4 * tr(T)), heart: S((T) => 1 + 0.4 * s(T) + 0.12 * Math.sin(30 * T) * s(T)), tail: R((T) => [0, 0, 15 * tr(T)]),
+          mantle: R((T) => [-30 * s(T), 0, 0]) }; });
+      // снаряд: обе ладони сводят шар у груди, отводят и толкают вперёд, крылья бьют вперёд
+      restage('soul_bolt', ({ R, P }) => { const c = (T) => en(T, 0.1, 0.6, 0.7, 0.85), w = (T) => en(T, 0.6, 0.8, 0.8, 0.95), th = (T) => en(T, 0.85, 0.95, 1.2, 1.6);
+        return { root: P((T) => [0, 0, 2 * w(T) - 5 * th(T)]), body: R((T) => [6 * w(T) - 10 * th(T), 0, 0]),
+          right_arm: R((T) => [60 * c(T) + 20 * w(T) + 100 * th(T), 0, -35 * c(T) - 50 * w(T) - 10 * th(T)]), left_arm: R((T) => [60 * c(T) + 20 * w(T) + 100 * th(T), 0, 35 * c(T) + 50 * w(T) + 10 * th(T)]),
+          ...wings(R, (T) => -25 * w(T) + 45 * th(T)), tail: R((T) => [-15 * w(T) + 20 * th(T), 0, 0]) }; });
+      // залп: крылья подняты, обе руки вверх → обе указывают на цель
+      restage('soul_volley', ({ R, P }) => { const s = (T) => en(T, 0, 0.5, 1.0, 1.3), pt = (T) => en(T, 1.1, 1.4, 2.3, 3.0);
+        return { root: P((T) => [0, 8 * sm(seg(T, 0, 0.6)) * (1 - sm(seg(T, 2.4, 3))), 0]), body: R((T) => [8 * s(T) - 8 * pt(T), 0, 0]), hi_head: R((T) => [25 * s(T) - 5 * pt(T), 0, 0]),
+          right_arm: R((T) => [150 * s(T) + 95 * pt(T), 0, 25 * s(T)]), left_arm: R((T) => [150 * s(T) + 60 * pt(T), 0, -25 * s(T) - 20 * pt(T)]),
+          ...wings(R, (T) => -35 * s(T) - 20 * pt(T)) }; });
+      // поток из сердца: руки и крылья отведены назад, грудь вперёд, сердце бьётся на каждой душе
+      restage('soul_stream', ({ L1, R, S }) => { const on = (T) => en(T, 0, 0.6, L1 - 0.6, L1);
+        return { body: R((T) => [10 * on(T), 0, 0]), hi_head: R((T) => [-10 * on(T), 0, 0]),
+          right_arm: R((T) => [-25 * on(T), 0, 65 * on(T)]), left_arm: R((T) => [-25 * on(T), 0, -65 * on(T)]),
+          ...wings(R, (T) => -40 * on(T) + 5 * Math.sin(TAU * 3 * T) * on(T)), heart: S((T) => 1 + (0.25 + 0.2 * Math.abs(Math.sin(TAU * 2.5 * T))) * on(T)) }; });
+      // луч: крылья упираются в воздух и раскрываются шире с каждой стадией, хвост — якорь, сердце разгорается
+      restage('soul_beam', ({ R, S }) => { const on = (T) => en(T, 0, 0.6, 4.0, 4.7), st = (T) => (T < 0.9 ? 0 : T < 1.9 ? 1 : T < 2.9 ? 2 : T < 4.0 ? 3 : 0);
+        return { ...wings(R, (T) => -(25 + 8 * st(T)) * on(T) + 3 * st(T) * Math.sin(40 * T)), tail: R((T) => [-25 * on(T), 0, 0]), heart: S((T) => 1 + 0.15 * st(T) * on(T)) }; });
     }
   }
 });

@@ -150,7 +150,9 @@ async function loadVariant(file) {
   return { palette: head.palette, n, x: arr(Int16Array), y: arr(Int16Array), z: arr(Int16Array), p: arr(Uint16Array) };
 }
 
-export function structurePanel() {
+/** opts.only — показывать в списке одну постройку (раздел «Данжи»): её выбирает el.show(id). */
+export function structurePanel(opts = {}) {
+  let only = opts.only || null;
   let index = null, atlas = null, gl = null, cur = null, sel = store.get('struct.sel', null), loading = 0;
   const hidden = new Set();
   const cut = { top: Infinity, x: Infinity, z: Infinity };
@@ -205,14 +207,14 @@ export function structurePanel() {
       return;
     }
     renderList();
-    const [sid, vid] = (sel || '').split('/');
+    const [sid, vid] = only ? [only, null] : (sel || '').split('/');
     const s = index.structures.find((q) => q.id === sid) || index.structures[0];
     select(s, s.variants.find((q) => q.id === vid) || s.variants[0]);
   }
   function renderList() {
     const open = store.get('struct.open', {});
-    list.replaceChildren(h('div', { class: 'sect' }, 'MoggersAbyss'), ...index.structures.map((s) => {
-      const isOpen = open[s.id] ?? (sel || '').startsWith(s.id + '/');
+    list.replaceChildren(h('div', { class: 'sect' }, only ? 'Варианты' : 'MoggersAbyss'), ...index.structures.filter((s) => !only || s.id === only).map((s) => {
+      const isOpen = only ? true : open[s.id] ?? (sel || '').startsWith(s.id + '/');
       const body = h('div', { class: 'st-vars', hidden: !isOpen }, ...s.variants.map((v) => h('button', {
         class: 'st-var' + (sel === `${s.id}/${v.id}` ? ' active' : ''), title: v.note, onclick: () => select(s, v),
       }, h('span', null, v.title), h('small', null, v.size.join('×')))));
@@ -225,7 +227,7 @@ export function structurePanel() {
   }
 
   async function select(s, v) {
-    sel = `${s.id}/${v.id}`; store.set('struct.sel', sel);
+    sel = `${s.id}/${v.id}`; if (!only) store.set('struct.sel', sel);
     list.querySelectorAll('.st-var').forEach((b) => b.classList.remove('active'));
     renderList();
     title.textContent = `${s.title} — ${v.title}`;
@@ -588,5 +590,13 @@ export function structurePanel() {
     await loadAtlas();
     await loadIndex();
   }).observe(canvasBox);
+  /** Раздел «Данжи»: показать постройку id (первый вариант). */
+  el.show = (id) => {
+    only = id;
+    if (!index) return;
+    const s = index.structures.find((q) => q.id === id);
+    if (s) select(s, s.variants[0]);
+  };
+  el.index = async () => { for (let i = 0; !index && i < 200; i++) await new Promise((r) => setTimeout(r, 50)); return index; };
   return el;
 }

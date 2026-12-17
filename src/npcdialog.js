@@ -161,7 +161,8 @@ export function richText(text, player = 'Игрок') {
 
 /**
  * Проигрыватель: модель говорящего (поза, жест эмоции, частицы над головой), имя, текст, ответы.
- * ctx: { d, title, who(speaker) → { name, color, model: Promise<{doc, anims}>|null } }
+ * ctx: { d, title, who(speaker) → { name, color, model: Promise<{doc, anims}>|null }, flags?: флаги игрока в начале разговора,
+ *        plugin?(условие) → true/false для условий других плагинов (по умолчанию выполнены) }
  */
 export function dialoguePlayer(ctx) {
   const SIZE = 180;
@@ -177,7 +178,7 @@ export function dialoguePlayer(ctx) {
     let r = true;
     if (kind === 'flag') r = state.flags.has(arg);
     else if (kind === 'counter') { const m = arg.match(COUNTER_TEST); if (!m) return false; const v = state.counters[m[1]] || 0, n = +m[3]; r = { '>=': v >= n, '<=': v <= n, '>': v > n, '<': v < n, '!=': v !== n, '=': v === n }[m[2]]; }
-    else r = true;   // item, perm и условия других плагинов в проигрывателе считаются выполненными
+    else r = kind === 'item' || kind === 'perm' || !ctx.plugin ? true : ctx.plugin(raw.replace(/^!/, ''));   // item и perm выполнены; условия других плагинов — как скажет ctx.plugin, иначе выполнены
     return neg !== r;
   };
   const run = (actions) => {
@@ -247,7 +248,7 @@ export function dialoguePlayer(ctx) {
   }
   function restart(from, keep) {
     ended = false; particles = []; anim = null;
-    if (!keep) { state.flags.clear(); state.counters = {}; state.log = []; }
+    if (!keep) { state.flags = new Set(ctx.flags || []); state.counters = {}; state.log = []; }
     enter(from || ctx.d.start || Object.keys(ctx.d.nodes || {})[0]);
   }
 

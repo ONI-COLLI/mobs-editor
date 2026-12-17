@@ -21,6 +21,9 @@ import { icon } from './icons.js';
 import { createAPI } from './api.js';
 import { exportBB, importBB, safeName } from './bbmodel.js';
 import { h, download, pickFile, readText, readDataURL, loadImage, toast } from './util.js';
+import { npcPage } from './pages/npcpage.js';
+import { dungeonPage } from './pages/dungeonpage.js';
+import { mobPage } from './pages/mobpage.js';
 
 const TABS = [['skin', 'Скин игрока'], ['mob', 'Моб']];
 const BOTH = ['skin', 'mob'];
@@ -250,6 +253,46 @@ window.addEventListener('beforeunload', () => { wm.save(); for (const k of BOTH)
 
 if (import.meta.env.DEV) window.__editor = { app, bus, exportBB, importBB }; // для отладки в консоли
 
+/** Открывает файл библиотеки в редакторе; прежняя работа этого браузера — «Правка → Вернуть заменённую работу». */
+async function openFromLibrary(want) {
+    try {
+      const o = await libFile(want);
+      if (!o) throw new Error('файл не найден в библиотеке');
+      const kind = o.kind === 'skin' ? 'skin' : 'mob';
+      {
+        store.set('backup.' + kind, app.docs[kind].toJSON()); // прежняя работа этого браузера — «Правка → Вернуть заменённую работу»
+        await openProjectObject(o); store.set('lib.open.' + kind, want); store.set('lib.hash.' + kind, docHash(app.docs[kind])); store.set('lib.cwd', want.split('/').slice(0, -1).join('/'));
+        showIn(bottom, 'bottom', 'files'); bus.emit('tab'); toast('Открыто из библиотеки: ' + want);
+      }
+    } catch (e) { toast('Не удалось открыть «' + want + '»: ' + e.message); }
+}
+
+/* ---------- разделы сайта: редактор, NPC, данжи, мобы (адрес — #npc/<id>, #dungeons/<id>, #mobs) ---------- */
+const SECTIONS = [['editor', 'Редактор', 'edit'], ['npc', 'NPC', 'npc'], ['dungeons', 'Данжи', 'tower'], ['mobs', 'Мобы', 'mob']];
+const sectionsEl = document.getElementById('sections'), pagesEl = document.getElementById('pages');
+const pages = {};
+const go = (id, sub) => { location.hash = id === 'editor' ? '' : sub ? `${id}/${encodeURIComponent(sub)}` : id; };
+const MAKERS = {
+  npc: () => npcPage({
+    route: (cid) => go('npc', cid),
+    talk: (id) => { go('editor'); setTab('mob'); bus.emit('dialogue:play', { id, target: 'view3d' }); },
+  }),
+  dungeons: () => dungeonPage({ route: (id) => go('dungeons', id), npc: (cid) => go('npc', cid) }),
+  mobs: () => mobPage({ open: async (path) => { libState.opening = true; go('editor'); await openFromLibrary(path); libState.opening = false; bus.emit('tab'); } }),
+};
+function applySection() {
+  const [id, sub] = location.hash.slice(1).split('/');
+  const sec = MAKERS[id] ? id : 'editor';
+  document.body.dataset.section = sec;
+  sectionsEl.replaceChildren(...SECTIONS.map(([sid, name, ic]) => h('a', { class: 'section' + (sid === sec ? ' active' : ''), href: sid === 'editor' ? '#' : '#' + sid }, icon(ic, 14), name)));
+  pagesEl.hidden = sec === 'editor';
+  for (const k in pages) pages[k].el.hidden = k !== sec;
+  if (sec === 'editor') { window.dispatchEvent(new Event('resize')); return; }
+  if (!pages[sec]) { pages[sec] = MAKERS[sec](); pagesEl.append(pages[sec].el); }
+  pages[sec].show(sub ? decodeURIComponent(sub) : undefined);
+}
+window.addEventListener('hashchange', applySection);
+
 /* ---------- запуск ---------- */
 (async () => {
   for (const kind of BOTH) {
@@ -263,16 +306,9 @@ if (import.meta.env.DEV) window.__editor = { app, bus, exportBB, importBB }; // 
   const want = new URLSearchParams(location.search).get('open');
   if (want) {
     history.replaceState(null, '', location.pathname); // чтобы обновление страницы не открывало файл заново поверх правок
-    try {
-      const o = await libFile(want);
-      if (!o) throw new Error('файл не найден в библиотеке');
-      const kind = o.kind === 'skin' ? 'skin' : 'mob';
-      {
-        store.set('backup.' + kind, app.docs[kind].toJSON()); // прежняя работа этого браузера — «Правка → Вернуть заменённую работу»
-        await openProjectObject(o); store.set('lib.open.' + kind, want); store.set('lib.hash.' + kind, docHash(app.docs[kind])); store.set('lib.cwd', want.split('/').slice(0, -1).join('/'));
-        showIn(bottom, 'bottom', 'files'); bus.emit('tab'); toast('Открыто из библиотеки: ' + want);
-      }
-    } catch (e) { toast('Не удалось открыть «' + want + '»: ' + e.message); }
+    await openFromLibrary(want);
     libState.opening = false; bus.emit('tab');
   }
+  applySection();
 })();
+

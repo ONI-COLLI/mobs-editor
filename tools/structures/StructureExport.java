@@ -64,6 +64,7 @@ public final class StructureExport {
         if (want("mushrooms")) mushrooms();
         if (want("ward")) ward();
         if (want("forge")) forge();
+        if (want("archive")) archive();
         if (want("landmarks")) landmarks();
         writeIndex();
         System.out.println("Done in " + (System.currentTimeMillis() - t) / 1000 + " s");
@@ -516,24 +517,35 @@ public final class StructureExport {
 
     static void ward() throws IOException {
         structure("ward", "Изолятор", "IsolationWard, DungeonSites, DungeonLoot, DungeonEvents",
-                "На дне Бездны: Sculk Wastes, Silent Caverns, Ancient Depths, Sculk Forest — одно место на клетку 448×448 блоков, "
-                        + "шанс 0.7, на ровном открытом месте вдали от других построек.",
+                "На дне Бездны: Sculk Wastes, Silent Caverns, Ancient Depths, Sculk Forest — одно место на клетку 704×704 блоков, "
+                        + "шанс 0.5, на ровном открытом месте вдали от других построек.",
                 "Полузаглублённая клиника за оградой: лобби, аптека, операционная, три палаты и кабинет с сейфом; из аптеки лестница в подвал — "
                         + "котельная, затопленная генераторная, архив, морг с ящиками и лаборатория с катализатором скалка в клетке. Добыча — припасы для тотемов.");
         variant("whole", "Целиком", "как стоит на дне Бездны", dungeon(IsolationWard::draw, 99, 9182736451L));
         variant("cut", "Без крыши", "срез над потолком", dungeon(IsolationWard::draw, IsolationWard.CEIL - 1, 9182736451L));
-        variant("basement", "Подвал", "срез под полом первого этажа", dungeon(IsolationWard::draw, IsolationWard.B_CEIL - 1, 9182736451L));
+        variant("basement", "Подвал", "срез под полом первого этажа", dungeon(IsolationWard::draw, IsolationWard.FLOOR - 2, 9182736451L));
     }
 
     static void forge() throws IOException {
         structure("forge", "Кузня стража", "WardenForge, DungeonSites, DungeonLoot, DungeonEvents",
-                "На дне Бездны: Ancient Depths, Silent Caverns, Sculk Wastes — одно место на клетку 640×640 блоков, шанс 0.75.",
+                "На дне Бездны: Ancient Depths, Silent Caverns, Sculk Wastes — одно место на клетку 960×960 блоков, шанс 0.55.",
                 "Крепость с угловыми башнями: привратная с машикулями, зал с горном и каналами лавы под стеклом, арки, галереи над мастерскими, "
                         + "помост Стража и запечатанное хранилище с катализатором резонанса; под залом — нижний ярус с угольными бункерами, рудой, цистерной и корнем горна.");
         variant("whole", "Целиком", "как стоит на дне Бездны", dungeon(WardenForge::draw, 99, 9182736451L));
         variant("cut", "Разрез", "срез на высоте 5 блоков", dungeon(WardenForge::draw, 5, 9182736451L));
         variant("galleries", "Галереи", "срез над галереями", dungeon(WardenForge::draw, 8, 9182736451L));
         variant("undercroft", "Нижний ярус", "срез под полом зала", dungeon(WardenForge::draw, -2, 9182736451L));
+    }
+
+    static void archive() throws IOException {
+        structure("archive", "Архив Хранителей", "ArchiveDungeon, ArchiveEvents, ArchiveNpcs, DungeonSites",
+                "На дне Бездны: Silent Caverns, Ancient Depths, Sculk Wastes — одно место на клетку 1152×1152 блоков, шанс 0.6. "
+                        + "Поиск: /abyss locate archive.",
+                "Здание из трёх секций за железными воротами и хранилище за дверью из укреплённого сланца: читальный зал, "
+                        + "хранилище с генератором и пультом, фонд с постаментами. В хранилище — янтарный ключ Хранителей.");
+        variant("whole", "Целиком", "как стоит на дне Бездны", dungeon(ArchiveDungeon::draw, 99, 9182736451L));
+        variant("cut", "Без крыши", "срез под крышей: видны все три секции", dungeon(ArchiveDungeon::draw, ArchiveDungeon.ROOF - 1, 9182736451L));
+        variant("floor", "Пол", "срез на высоте 2 блоков: рычаги, гнёзда, постаменты", dungeon(ArchiveDungeon::draw, 2, 9182736451L));
     }
 
     static void landmarks() throws IOException {

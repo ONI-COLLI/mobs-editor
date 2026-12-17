@@ -38,7 +38,7 @@ async function isSlim(dataURL) {
 }
 const VOICES = ['bit', 'hat', 'xylophone', 'bass', 'harp', 'pling', 'bell', 'chime', 'flute', 'guitar', 'iron_xylophone', 'cow_bell', 'didgeridoo', 'banjo', 'basedrum', 'snare'].map((s) => 'minecraft:block.note_block.' + s);
 // Диалоги из встроенных шаблонов плагина (npc/defaults/bundles/templates.json) — на них можно ссылаться, не описывая
-// что встроено в плагин: сюжетные NPC (story.json). Тестовые шаблоны лаборатории (templates.json) сюда не входят
+// что встроено в плагины: сюжетные NPC (story.json) и бандлы MoggersAbyss (Акт I, Архив). Тестовые шаблоны лаборатории (templates.json) сюда не входят
 const BUILTIN = STORY_BUNDLE;
 const PLUGIN_DIALOGUES = Object.keys(BUILTIN.dialogues);
 const PLUGIN_CHARACTERS = Object.keys(BUILTIN.characters);
@@ -532,7 +532,7 @@ export function npcPanel() {
     if (!c) return { name: 'NPC', color: '#ffffff', model: null };
     let src = B.sources[cid];
     if (!src && c.skin) src = { skin: c.skin, slim: !!c.slim };   // персонаж плагина в скине игрока по ссылке
-    if (!src) { const t = TEMPLATES.find((x) => x.id === cid); if (t && lib.some((f) => f.path === t.file)) src = t.file; }
+    if (!src) { const t = TEMPLATES.find((x) => x.id === cid || 'npc_' + x.id === c.model); if (t && lib.some((f) => f.path === t.file)) src = t.file; }   // Акт I: модели вызывателя, алхимика…
     const idle = { lines: (c['idle-lines'] || []).map((t) => pickText(t)), poses: c['idle-poses'] || [], every: c['idle-every'] || 14 };
     return { name: pick(c.name) || cid, color: c.color || '#ffffff', model: src && !(typeof src === 'object' && !src.skin) ? prepare(src) : null, idle };
   }

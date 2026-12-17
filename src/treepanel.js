@@ -4,6 +4,7 @@ import { app, bus, store } from './state.js';
 import { h, toast } from './util.js';
 import { icon } from './icons.js';
 import { libTree, libFile, isStatic, libState } from './libapi.js';
+import { groupFiles, variantLabel } from './libgroups.js';
 
 const base = (name) => name.replace(/\.(mob|skin)\.json$|\.json$/i, '');
 const LOOP = { loop: 'цикл', once: 'один раз', hold: 'замирает' };
@@ -65,14 +66,6 @@ export function projectTreePanel(host) {
     return true;
   }
   const stopAll = () => { playToken++; playingAll = null; };
-  const talking = { view3d: null, preview: null };
-  /** Разговор: в 3D-виде или в окне «Предпросмотр» (вкладка «Моб», там же, где анимации). */
-  async function talk(dialogueId, target = 'view3d') {
-    stopAll();
-    if (talking[target] !== dialogueId && app.tab !== 'mob') await host.setTab('mob');
-    bus.emit('dialogue:play', { id: dialogueId, target });
-  }
-  bus.on('dialogue:state', ({ target, id }) => { talking[target] = id; render(); });
   bus.on('npc:changed', () => render());
   function setAnim(name, play = true) {
     const doc = app.docs.mob, a = name ? doc.animations.find((x) => x.name === name) : null;
@@ -106,14 +99,23 @@ export function projectTreePanel(host) {
         () => { isClosed ? closed.delete(node.path) : closed.add(node.path); persist(); render(); });
       if (isClosed) return;
       node.folders.forEach((n) => folder(n, depth + 1));
-      node.files.forEach((f) => file(f, depth + 1));
+      // версии одной модели («Алхимик» и «Алхимик (анимации)») — одной строкой, внутри — каждая версия
+      for (const g of groupFiles(node.files)) {
+        if (g.files.length === 1) { file(g.files[0].f, depth + 1); continue; }
+        const key = '#v:' + node.path + '/' + g.title, has = g.files.some((x) => x.f.path === cur), isOpen = openFiles.has(key) || has;
+        const t = g.files.find((x) => x.f.thumb)?.f.thumb;
+        row(depth + 1, 'pt-file pt-group' + (has ? ' cur' : ''), [h('span', { class: 'ic chev' + (isOpen ? '' : ' closed') }, icon('chevron', 12)),
+          t ? h('img', { class: 'pt-thumb', src: t, alt: '' }) : h('span', { class: 'pt-thumb' }, icon('mob', 16)), h('b', null, g.title), h('span', { class: 'tag' }, g.files.length + ' версии')],
+          () => { if (isOpen && !has) openFiles.delete(key); else openFiles.add(key); persist(); render(); }, 'Версии модели: ' + g.files.map(variantLabel).join(', '));
+        if (isOpen) for (const x of g.files) file(x.f, depth + 2, variantLabel(x));
+      }
       if (!node.files.length && !node.folders.length) row(depth + 1, 'pt-empty', [h('span', { class: 'hint' }, 'пусто')]);
     };
-    const file = (f, depth) => {
+    const file = (f, depth, label) => {
       const isOpen = openFiles.has(f.path) || cur === f.path, isCur = cur === f.path && (f.kind === 'skin' ? 'skin' : 'mob') === app.tab;
       const stale = isCur && loaded()[f.path] && loaded()[f.path] !== f.mtime;
       const thumb = f.thumb ? h('img', { class: 'pt-thumb', src: f.thumb, alt: '' }) : h('span', { class: 'pt-thumb' }, icon(f.kind === 'skin' ? 'skin' : f.kind === 'broken' ? 'warn' : 'mob', 16));
-      row(depth, 'pt-file' + (isCur ? ' cur' : ''), [h('span', { class: 'ic chev' + (isOpen ? '' : ' closed') }, icon('chevron', 12)), thumb, h('b', null, base(f.name)),
+      row(depth, 'pt-file' + (isCur ? ' cur' : ''), [h('span', { class: 'ic chev' + (isOpen ? '' : ' closed') }, icon('chevron', 12)), thumb, h('b', null, label || base(f.name)),
         stale ? h('button', { class: 'pt-act warn', title: 'Файл изменился на диске (например, его правил другой агент). Нажмите, чтобы перечитать.', onclick: (ev) => { ev.stopPropagation(); ensureOpen(f, true).then(() => refresh()); } }, icon('refresh', 12)) : null,
         f.anims.length ? h('button', { class: 'pt-act' + (playingAll === f.path ? ' on' : ''), title: playingAll === f.path ? 'Остановить показ' : 'Показать все анимации подряд', onclick: (ev) => { ev.stopPropagation(); openFiles.add(f.path); persist(); playAll(f); } }, icon(playingAll === f.path ? 'stop' : 'play', 11), 'все') : null],
         () => { if (isOpen && cur !== f.path) openFiles.delete(f.path); else openFiles.add(f.path); persist(); render(); }, f.path);
@@ -130,20 +132,6 @@ export function projectTreePanel(host) {
       }
       if (!f.anims.length) row(depth + 1, 'pt-empty', [h('span', { class: 'hint' }, 'анимаций пока нет')]);
     };
-    // диалоги NPC: ▶ — разговор прямо в 3D-виде, все говорящие со своими моделями и анимациями
-    const dl = app.dialogues ? app.dialogues.list() : [];
-    if (dl.length) {
-      const key = '#dialogues', isClosed = closed.has(key);
-      row(0, 'pt-folder', [h('span', { class: 'ic chev' + (isClosed ? ' closed' : '') }, icon('chevron', 12)), icon('npc', 14), h('b', null, 'Диалоги NPC'), h('span', { class: 'tag' }, String(dl.length))],
-        () => { isClosed ? closed.delete(key) : closed.add(key); persist(); render(); });
-      if (!isClosed) for (const x of dl) {
-        const on = talking.view3d === x.id, onPv = talking.preview === x.id, n = Object.keys(x.d.nodes || {}).length;
-        row(1, 'pt-file pt-dialogue' + (on || onPv ? ' cur' : ''), [h('span', { class: 'pt-thumb' }, icon('npc', 16)), h('b', null, x.id), h('span', { class: 'tag' }, `${n} реплик${x.builtIn ? ' · плагин' : ''}`),
-          h('button', { class: 'pt-act' + (onPv ? ' on' : ''), title: onPv ? 'Закончить разговор в предпросмотре' : 'Поговорить в окне «Предпросмотр»', onclick: (ev) => { ev.stopPropagation(); talk(x.id, 'preview'); } }, icon(onPv ? 'stop' : 'eye', 11)),
-          h('button', { class: 'pt-act' + (on ? ' on' : ''), title: on ? 'Закончить разговор' : 'Поговорить: NPC в 3D-виде, листать реплики стрелками', onclick: (ev) => { ev.stopPropagation(); talk(x.id); } }, icon(on ? 'stop' : 'play', 11), on ? 'стоп' : 'плей')],
-          () => talk(x.id), 'Разговор в 3D-виде');
-      }
-    }
     if (!data) { list.replaceChildren(...rows); return; }
     data.folders.forEach((n) => folder(n, 0)); data.files.forEach((f) => file(f, 0));
     list.replaceChildren(...rows);

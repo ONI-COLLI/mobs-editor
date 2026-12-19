@@ -303,7 +303,7 @@ def floor1():
         elif k == 'levers': q([(0, 0, .2, W, .9, .8, 'gray_concrete'), (0, .9, .15, W, 1.0, .85, 'iron_block')], 1)
         elif k == 'slot': q([(.05, 0, 0, .95, 1.0, .9, 'gray_concrete')], 1)
         elif k == 'simon': q([(0, .3, 0, W, 2.5, .12, 'black_concrete')])
-        elif k == 'keyboard': q([(-.1, .6, 0, W + .1, 2.1, .1, 'spruce_planks'), (0, 1.75, .1, W, 1.82, .2, 'iron_block')])
+        elif k == 'keyboard': b, c = tr(W / 2, 0); F.model('keyrack', b, 1, c, f)
     F.box(22.9, 1, 54.05, 31.9, 1.5, 54.95, 'gray_concrete'); F.box(22.9, 1.5, 54.1, 31.9, 1.56, 54.9, 'black_concrete'); F.solid(22.9, 1, 54, 32, 1.56, 55)  # лента с чемоданами
     for n, (x, top) in enumerate(((115, 1), (118, 2), (121, 3), (124, 3))):  # полки мастерской: допрыгать до пластины на последней
         F.box(x, 1, 3, x + 2, 1 + top, 4, 'barrel' if n % 2 else 'spruce_planks'); F.solid(x, 1, 3, x + 2, 1 + top, 4)

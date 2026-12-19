@@ -23,8 +23,8 @@ export function floor1(L, world, ui, saved) {
   // ================= КПП: ключи, журнал, замок
   const kb = prop('keyboard');
   for (let n = 1; n <= 8; n++) {
-    const lx = (n - 0.5) * (kb.w / 8), k = box(kb, lx - 0.08, 1.15, 0.12, lx + 0.08, 1.7, 0.2);
-    draw([[...k, 'iron_block'], [...box(kb, lx - 0.14, 1.5, 0.11, lx + 0.14, 1.72, 0.21), 'yellow_concrete']], () => ({ show: S.key !== n && !(S.k3 && n === P.hook) }));
+    const lx = (n - 0.5) * (kb.w / 8), k = box(kb, lx - 0.14, 1.0, 0.06, lx + 0.14, 1.75, 0.2), [cx, , cz] = box(kb, lx, 0, 0.15625, lx, 0, 0.15625);
+    Q.thing(['key_' + (((n - 1) % 4) + 1), cx, 2.375, cz, SOUTH], () => S.key !== n && !(S.k3 && n === P.hook));
     text(front(box(kb, lx - 0.1, 1.85, 0, lx + 0.1, 2.05, 0.1), SOUTH), SOUTH, 0.2, String(n), { c: '#1c1f24', bg: '#e6e8e6' });
     ent({ id: 'hook' + n, name: `Ключ с крючка ${n}`, b: grow(k, 0.12), on: () => S.key !== n && !S.k3, use() { S.key = n; ui.sfx('item'); ui.say(`Вы взяли ключ с крючка ${n}`); } });
   }

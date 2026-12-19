@@ -66,28 +66,62 @@ for (const [name, title, map] of [['screen_data', 'Экран с графика�
   ]);
 }
 await model({ name: 'cabinet', title: 'Картотека' }, 128, [
-  ['box', [-7, 0, -6], [14, 26, 13], '#b9bdb6'],
-  ...[0, 1, 2, 3].map((i) => ['drawer' + i, [-6, 1 + i * 6.25, -7], [12, 5, 1], '#a3a89f', { north: [['', '...wwwwww...', '...wkkkkw...', '....ssss....'], {}] }]),
+  ['box', [-7, 0, -6], [14, 25, 13], '#b9bdb6'],
+  ...[0, 1, 2, 3].map((i) => ['drawer' + i, [-6, 1 + i * 6, -7], [12, 5, 1], '#a3a89f', { north: [['', '...wwwwww...', '...wkkkkw...', '....ssss....'], {}] }]),
 ]);
 const led = (seed) => { const r = rnd(seed); return Array.from({ length: 4 }, (_, y) => (y === 1 || y === 2 ? Array.from({ length: 12 }, (_, x) => (x < 7 ? (r() < 0.5 ? '#' : 'b') : x > 8 ? (r() < 0.6 ? 'g' : 'a') : '.')).join('') : '............')); };
 await model({ name: 'server', title: 'Серверная стойка' }, 128, [
-  ['case', [-8, 0, -7], [16, 41, 15], C.black],
-  ...Array.from({ length: 9 }, (_, i) => ['unit' + i, [-6, 2 + i * 4.2, -8], [12, 4, 1], C.dark, { noise: 2, north: [led(3 + i * 7), {}] }]),
+  ['case', [-8, 0, -7], [16, 40, 15], C.black],
+  ...Array.from({ length: 9 }, (_, i) => ['unit' + i, [-6, 2 + i * 4, -8], [12, 4, 1], C.dark, { noise: 2, north: [led(3 + i * 7), {}] }]),
 ]);
 await model({ name: 'tank', title: 'Баллоны' }, 128, [
   ['tall', [-7, 0, -3], [6, 24, 6], '#3f7a8a', { north: [['......', '......', '......', '......', '......', 'yyyyyy', 'kkyykk', 'yyyyyy'], {}] }], ['cap1', [-5, 24, -1], [2, 4, 2], C.steel], ['valve1', [-6, 26, -2], [4, 1, 4], C.red],
-  ['low', [1, 0, -2], [6, 18, 6], '#9a4034', { north: [['......', '......', '......', 'wwwwww'], {}] }], ['cap2', [3, 18, 0], [2, 3, 2], C.steel], ['strap', [-7.5, 12, -3.5], [15, 1, 8], C.grey],
+  ['low', [1, 0, -2], [6, 18, 6], '#9a4034', { north: [['......', '......', '......', 'wwwwww'], {}] }], ['cap2', [3, 18, 0], [2, 3, 2], C.steel], ['strap', [-8, 12, -4], [16, 1, 8], C.grey],
 ]);
 await model({ name: 'hazmat', title: 'Костюм химзащиты' }, 128, [
-  ['plate', [-5, 0, -4], [10, 1, 8], C.grey], ['leg_r', [0.5, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}], south: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
-  ['leg_l', [-4.5, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
+  ['plate', [-5, 0, -4], [10, 1, 8], C.grey], ['leg_r', [1, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}], south: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
+  ['leg_l', [-5, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
   ['torso', [-5, 13, -2.5], [10, 12, 5], C.yellow, { north: [['.....k....', '.....k....', '.kk..k....', '.kk..k....', '.....k....', '.....k....', 'kkkkkkkkkk'], {}] }],
-  ['arm_r', [5, 13, -2], [4, 12, 4], C.yellow, { bone: 'right', pivot: [6, 24, 0], rot: [0, 0, 6], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
-  ['arm_l', [-9, 13, -2], [4, 12, 4], C.yellow, { bone: 'left', pivot: [-6, 24, 0], rot: [0, 0, -6], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
-  ['hood', [-4.5, 25, -4.5], [9, 9, 9], C.yellow, { north: [['', '', '.kkkkkkk.', '.kbbbbbk.', '.kb##obk.', '.kboobbk.', '.kkkkkkk.'], {}] }], ['filter', [-1.5, 25.5, -6.5], [3, 3, 2], C.dark, { north: [['sks', 'ksk', 'sks'], {}] }], ['pack', [-4, 15, 2.5], [8, 9, 3], C.grey],
+  ['arm_r', [5, 13, -2], [4, 12, 4], C.yellow, { bone: 'right', pivot: [6, 24, 0], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
+  ['arm_l', [-9, 13, -2], [4, 12, 4], C.yellow, { bone: 'left', pivot: [-6, 24, 0], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
+  ['hood', [-4.5, 25, -4.5], [9, 9, 9], C.yellow, { north: [['', '', '.kkkkkkk.', '.kbbbbbk.', '.kb##obk.', '.kboobbk.', '.kkkkkkk.'], {}] }], ['filter', [-1.5, 26, -6.5], [3, 3, 2], C.dark, { north: [['sks', 'ksk', 'sks'], {}] }], ['pack', [-4, 15, 2.5], [8, 9, 3], C.grey],
 ]);
 await model({ name: 'tube', title: 'Трубка с реагентом' }, 128, [
   ['back', [-5, -2, 6], [10, 28, 2], C.grey], ['low', [-5, -2, 1], [10, 3, 5], C.steel], ['top', [-5, 23, 1], [10, 3, 5], C.steel],
   ['glass_r', [1, 1, 2], [3, 22, 3], '#2fd85a', { noise: 8, north: [Array.from({ length: 22 }, (_, y) => ['g..', '.w.', '...', 'w..', '..g', '...'][y % 6]), {}] }], ['glass_l', [-4, 1, 2], [3, 22, 3], '#2fd85a', { noise: 8, north: [Array.from({ length: 22 }, (_, y) => ['...', 'w..', '.g.', '...', '..w', 'g..'][y % 6]), {}] }],
+]);
+// ---------- ключи и доска для них
+/** Объёмный пиксель-арт: строки → кубы толщиной 1, плотность 2 пикселя на единицу, середина в начале координат. Рисунок одинаковый с двух сторон. */
+async function pixels(file, rows, pal, side) {
+  const doc = new Doc('mob'), e = createAPI({ doc: () => doc, changed() {} }), W = rows[0].length, H = rows.length, used = rows.map((r) => [...r].map((c) => c === '.'));
+  e.newModel({ texture: [64, 64], name: file.name }); e.addBone({ name: 'body', origin: [0, 0, 0] }); let n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (used[y][x]) continue; let x2 = x, y2 = y; while (x2 + 1 < W && !used[y][x2 + 1]) x2++;
+    while (y2 + 1 < H && used[y2 + 1].slice(x, x2 + 1).every((v) => !v)) y2++;
+    for (let a = y; a <= y2; a++) for (let b = x; b <= x2; b++) used[a][b] = true;
+    const w = x2 - x + 1, h = y2 - y + 1, name = 'px' + n++, pic = rows.slice(y, y2 + 1).map((r) => r.slice(x, x2 + 1));
+    e.addCube({ name, bone: 'body', from: [W / 4 - (x2 + 1) / 2, H / 4 - (y2 + 1) / 2, -0.5], size: [w / 2, h / 2, 1], color: side, uvScale: 2 });
+    e.drawFace(name, 'north', pic, pal); e.drawFace(name, 'south', pic.map((r) => [...r].reverse().join('')), pal);
+  }
+  fs.writeFileSync(path.join(OUT, file.title + '.mob.json'), JSON.stringify(e.project()));
+}
+// h — блик, l — светлый, m — основной, d — тень, k — контур и гравировка. Бородка у каждого своя.
+const SHAFT = ['...kmdk...', '...hlmd...', '...kmdk...', '....lm....', '....lm....', '....lm....', '....lm....'];
+const KEYS = [
+  ['key_1', 'Ключ латунный', { h: '#fff0a8', l: '#f0c64c', m: '#cf9a2c', d: '#96661a', k: '#5f3d12' }, ['..hllllm..', '.hllmmlmm.', 'hlm....mmd', 'hl......md', 'lm......md', 'lm......dd', 'mmm....mdk', '.mmmddddk.', '..mdkkdk..', ...SHAFT, '....lmmmd.', '....lm.dk.', '....lmmmd.', '....lm....', '....lmmd..', '....lmdk..', '....md....', '....dk....']],
+  ['key_2', 'Ключ стальной', { h: '#f4fafc', l: '#c3cdd2', m: '#95a1a8', d: '#646f77', k: '#3b444b' }, ['hhllllllmm', 'hlllmmmmmd', 'hl......md', 'll......md', 'lm......md', 'lm......dd', 'mmmmmmddddk'.slice(0, 10), 'mdkdmmdkdk', '.mmddddkk.', ...SHAFT, '....lmmd..', '....lmdk..', '....lm....', '....lmmmmd', '....lmmddk', '....lmmd..', '....md....', '....dk....']],
+  ['key_3', 'Ключ медный', { h: '#ffd0ae', l: '#e8936a', m: '#c06c48', d: '#874430', k: '#54281e' }, ['...hllm...', '..hl..md..', '..l....d..', 'hhl....dmm', 'hl......md', 'l........d', 'lm......dd', '.mmm..mdd.', '...mmdd...', ...SHAFT, '....lmmmmd', '....lm..dk', '....lmmd..', '....lmmd..', '....lm....', '....lmmmmd', '....md..kk', '....dk....']],
+  ['key_4', 'Ключ чёрный', { h: '#a9b3bd', l: '#6b7580', m: '#49525c', d: '#2f363e', k: '#1b2026' }, ['....hl....', '..hhllmm..', '.hl....md.', '.l......d.', 'hl......md', 'lm......dd', '.m......d.', '.mm....dd.', '..mmmddk..', ...SHAFT, '....lmmd..', '....lm....', '....lmmmmd', '....lmkmkd', '....lmmmmd', '....lm....', '....md....', '....dk....']],
+];
+for (const [name, title, pal, rows] of KEYS) await pixels({ name, title }, rows, pal, pal.d);
+const wood = '#5b4027', felt = '#2d4038', brass = '#c9a04a';
+await model({ name: 'keyrack', title: 'Ключница' }, 256, [
+  ['felt', [-40, 15, -1], [80, 19, 1], felt, { noise: 4 }],
+  ['top', [-42, 34, -2], [84, 2, 2], wood, { noise: 6 }], ['bottom', [-42, 13, -2], [84, 2, 2], wood, { noise: 6 }],
+  ['edge_r', [40, 15, -2], [2, 19, 2], wood, { noise: 6 }], ['edge_l', [-42, 15, -2], [2, 19, 2], wood, { noise: 6 }],
+  ...Array.from({ length: 8 }, (_, i) => 35 - i * 10).flatMap((x, i) => [
+    ['tag' + (i + 1), [x - 3, 29, -1.5], [6, 5, 0.5], brass, { noise: 3 }],
+    ['plate' + (i + 1), [x - 1, 25, -1.5], [2, 3, 0.5], brass, { noise: 3 }],
+    ['hook' + (i + 1), [x - 0.5, 26, -3.5], [1, 1, 2], brass, { noise: 3 }], ['tip' + (i + 1), [x - 0.5, 26, -4], [1, 2, 0.5], '#e2bd66', { noise: 3 }]]),
 ]);
 console.log(fs.readdirSync(OUT).join('\n'));

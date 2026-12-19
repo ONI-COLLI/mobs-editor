@@ -31,6 +31,8 @@ export function createQuest(L, world, ui, saved) {
     const d = { boxes: list, at: at || null, get: get || null }; Q.dyn.push(d); return d;
   };
   Q.text = (p, f, h, get, o = {}) => Q.texts.push({ p, f, h, get: typeof get === 'function' ? get : () => get, ...o });
+  /** Модель из библиотеки, которая может пропадать: m — как в L.models, show() — видна ли. */
+  Q.things = []; Q.thing = (m, show) => { Q.things.push({ m, show }); };
   Q.byId = byId;
 
   // ---------- предметы и записи

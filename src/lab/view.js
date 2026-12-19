@@ -12,7 +12,7 @@ import { UP } from './quest.js';
 const YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2];            // надпись: плоскость смотрит на +Z
 const MODEL_YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];      // модель: перёд — север
 const DIRV = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-const MODELS = { monitor: 'Монитор', screen_data: 'Экран с графиками', screen_map: 'Экран с картой', cabinet: 'Картотека', server: 'Серверная стойка', tank: 'Баллоны', hazmat: 'Костюм химзащиты', tube: 'Трубка с реагентом' };
+const MODELS = { monitor: 'Монитор', screen_data: 'Экран с графиками', screen_map: 'Экран с картой', cabinet: 'Картотека', server: 'Серверная стойка', tank: 'Баллоны', hazmat: 'Костюм химзащиты', tube: 'Трубка с реагентом', keyrack: 'Ключница', key_1: 'Ключ латунный', key_2: 'Ключ стальной', key_3: 'Ключ медный', key_4: 'Ключ чёрный' };
 const SELF = new Set(['screen_data', 'screen_map', 'tube', 'monitor', 'server']);
 const CUT = 4;                                                  // в обзоре сверху мебель и проёмы видно ниже этой высоты, стены — целиком, до потолка
 
@@ -104,6 +104,7 @@ export class LabView {
     // модели из библиотеки
     const by = new Map(); for (const m of L.models) { if (!by.has(m[0])) by.set(m[0], []); by.get(m[0]).push(m); }
     await Promise.all([...by].map(async ([name, all]) => { const v = await this.model(`Лаборатория/${MODELS[name]}.mob.json`); if (v && this.token === token) root.add(this.instances(v, all, SELF.has(name) ? 0.45 : 0)); }));
+    this.things = []; await Promise.all(Q.things.map(async (t) => { const v = await this.model(`Лаборатория/${MODELS[t.m[0]]}.mob.json`); if (v && this.token === token) { const mesh = this.instances(v, [t.m], 0); mesh.visible = !!t.show(); root.add(mesh); this.things.push({ t, mesh }); } }));
     this.mobs = []; if (Q.mobs.length) { const o = await libFile('Мобы/Зомби-варден (анимации).mob.json'); if (o && this.token === token) for (const m of Q.mobs) { const doc = new Doc('mob'); await doc.load(o); const v = new ModelView(); v.build(doc); v.texture.colorSpace = THREE.NoColorSpace; const mat = this.spriteMat(v.texture, 0.12); for (const q of v.meshes) q.material = mat; v.group.scale.setScalar(1 / 16); root.add(v.group); this.mobs.push({ m, v, doc }); } }
   }
   quads(buf, b, at) {
@@ -181,6 +182,7 @@ export class LabView {
       for (let i = 0; i < 3; i++) { U.p[i] += (p[i] - U.p[i]) * sp; U.r[i] += (r[i] - U.r[i]) * sp; } m.position.set(U.base[0] + U.p[0], U.base[1] + U.p[1], U.base[2] + U.p[2]); m.rotation.set(...U.r);
     }
     if (Q.cables && Q.cables.version() !== this.cableV) { this.cableV = Q.cables.version(); const b = new Buf(); for (const q of Q.cables.boxes()) this.quads(b, q); this.cable.geometry.dispose(); this.cable.geometry = b.geometry() || new THREE.BufferGeometry(); }
+    for (const { t, mesh } of this.things || []) mesh.visible = !!t.show();
     this.syncTexts(cam);
     for (const { m, v, doc } of this.mobs || []) { v.group.position.set(m.p[0], 1, m.p[2]); v.group.rotation.y = m.yaw; const a = doc.animations.find((q) => q.name === m.anim); m.clock = (m.clock || 0) + dt; v.applyPose(a, a ? m.clock % (a.length || 1) : 0); }
     for (const s of Q.steam) if (s.on()) { const b = s.box; if (Math.hypot((b[0] + b[3]) / 2 - cam.x, (b[2] + b[5]) / 2 - cam.z) > 40) continue; for (let i = 0; i < (s.thin ? 1 : 3); i++) if (Math.random() < 0.8) this.emit([b[0] + Math.random() * (b[3] - b[0]), b[1] + Math.random() * 1.2, b[2] + Math.random() * (b[5] - b[2])], [(Math.random() - 0.5) * 0.5, 1 + Math.random(), (Math.random() - 0.5) * 0.5], [0.85, 0.9, 0.92], 1.5); }

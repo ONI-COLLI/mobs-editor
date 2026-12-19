@@ -9,10 +9,14 @@ import { icon } from './icons.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 /** Имена моделей в редакторе, которые отличаются от имён в плагине. */
-const ALIAS = { my_zombie: 'sculk_zombie', my_skeleton: 'sculk_skeleton' };
+const ALIAS = { my_zombie: 'sculk_zombie', my_skeleton: 'sculk_skeleton', warden_beast: 'sculk_beast' };
 /** Подписи звуков; остальные показываются именем анимации. */
 const LABEL = { ambient: 'Фон', hurt: 'Урон', death: 'Смерть', attack: 'Атака', aim: 'Прицел', fire: 'Выстрел', charge: 'Замах', dash: 'Рывок', recover: 'Передышка',
-  smash: 'Крушение', cast: 'Заклинание', summon: 'Призыв', blink: 'Телепорт', melee: 'Удар', jump: 'Прыжок', spawn: 'Появление', emerge: 'Выход из земли', mine: 'Копает', build: 'Строит' };
+  smash: 'Крушение', cast: 'Заклинание', summon: 'Призыв', blink: 'Телепорт', melee: 'Удар', jump: 'Прыжок', spawn: 'Появление', emerge: 'Выход из земли', mine: 'Копает', build: 'Строит',
+  listen: 'Слушает', heard: 'Услышал', search: 'Ищет', alert: 'Опасность', heartbeat: 'Сердце', roar: 'Рёв', step: 'Шаг', walk: 'Ходьба', run: 'Бег', turn_left: 'Поворот влево', turn_right: 'Поворот вправо', run_front: 'Бег: передние', run_rear: 'Бег: задние', run_breath: 'Дыхание на бегу',
+  tail_strike: 'Мах хвостом', tail_stab: 'Укол хвостом', tail_slam: 'Удар хвостом сверху', tail_spin: 'Вертушка', tail_rattle: 'Гремит иглами', tail_flick: 'Щелчок хвостом', shrug: 'Встряска', burrow: 'Уходит в землю' };
+/** Звуки шагов: повторяются каждый цикл анимации, слой звучит в свой момент цикла (касание лапы). */
+const GAIT = /^(walk|run|turn_left|turn_right)$/;
 /** Если у анимации нет своего звука — общий по типу. */
 const EVENT_OF = [[/death/, 'death'], [/hurt|exposed/, 'hurt'], [/attack|melee|strike|swipe|slam|smash/, 'attack'], [/idle/, 'ambient']];
 
@@ -33,15 +37,28 @@ export function soundPanel() {
   function play(layers) {
     if (!files) { toast('Звуки Minecraft не публикуются на сайте: послушать можно в локальном редакторе (node tools/extract-vanilla-sounds.mjs)'); return; }
     playing.forEach((a) => a.pause()); playing = [];
-    for (const l of layers) {
-      const list = files[l.s]; if (!list || !list.length) continue;
-      const total = list.reduce((s, f) => s + f.w, 0); let r = Math.random() * total, f = list[0];
-      for (const x of list) { r -= x.w; if (r <= 0) { f = x; break; } }
-      const a = new Audio(BASE + 'vanilla/sounds/' + enc(f.f) + '.ogg');
-      a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
-      a.playbackRate = Math.min(4, Math.max(0.25, l.p * f.p)); a.volume = Math.min(1, l.v * f.v * +vol.value);
-      playing.push(a); setTimeout(() => a.play().catch(() => {}), (l.d || 0) * 1000);
-    }
+    for (const l of layers) sample(l, l.d);
+  }
+  function sample(l, delay = 0) {
+    const list = files[l.s]; if (!list || !list.length) return;
+    const total = list.reduce((s, f) => s + f.w, 0); let r = Math.random() * total, f = list[0];
+    for (const x of list) { r -= x.w; if (r <= 0) { f = x; break; } }
+    const a = new Audio(BASE + 'vanilla/sounds/' + enc(f.f) + '.ogg');
+    a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
+    a.playbackRate = Math.min(4, Math.max(0.25, l.p * f.p)); a.volume = Math.min(1, l.v * f.v * +vol.value);
+    if (playing.length > 24) playing.shift();
+    playing.push(a); setTimeout(() => a.play().catch(() => {}), (delay || 0) * 1000);
+  }
+  let gait = 0;
+  function walkSound(a, layers) {
+    const id = ++gait; let prev = -1;
+    const frame = () => {
+      if (id !== gait || !app.anim.on || !app.anim.playing || app.docs.mob.anim !== a || app.tab !== 'mob' || !auto.checked) return;
+      const t = app.anim.time;
+      for (const l of layers) if (t >= prev ? l.d > prev && l.d <= t : l.d > prev || l.d <= t) sample(l);
+      prev = t; requestAnimationFrame(frame);
+    };
+    frame();
   }
   const mobId = () => { const n = app.docs.mob.name; const id = ALIAS[n] || n; return data && data.mobs[id] ? id : null; };
   const buttons = (id, big) => Object.entries(data.mobs[id].sounds).map(([ev, layers]) =>
@@ -68,7 +85,7 @@ export function soundPanel() {
     if (key && key !== lastAnim && auto.checked && app.tab === 'mob' && files) {
       const id = mobId(), snd = id && data.mobs[id].sounds, rule = EVENT_OF.find(([re]) => re.test(a.name));
       const ev = snd && (snd[a.name] ? a.name : rule && rule[1]);
-      if (ev && snd[ev]) play(snd[ev]);
+      if (ev && GAIT.test(ev)) walkSound(a, snd[ev]); else if (ev && snd[ev]) play(snd[ev]);
     }
     lastAnim = key;
   });

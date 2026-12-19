@@ -50,7 +50,9 @@ export default async (ed) => {
     for (const [b, chs] of Object.entries(out)) for (const [ch, { def, k }] of Object.entries(chs)) {
       if (k.every((q) => q.slice(1).every((v) => Math.abs(v - def) < 0.02))) continue;
       if (loop === 'loop') k[k.length - 1] = [k.at(-1)[0], ...k[0].slice(1)];
-      const keep = k.filter((q, i) => { if (!i || i === k.length - 1) return true; const a = k[i - 1], c = k[i + 1], u = (q[0] - a[0]) / (c[0] - a[0]); return q.slice(1).some((v, j) => Math.abs(v - lerp(a[j + 1], c[j + 1], u)) > 0.015); });   // лишние ключи на прямых убираем
+      const tol = ch === 'scale' ? 0.002 : ch === 'position' ? 0.03 : 0.08, on = new Set([0, k.length - 1]);   // упрощение кривой: отклонение не больше tol
+      const cut = (i0, i1) => { let m = 0, at = -1; for (let i = i0 + 1; i < i1; i++) { const u = (k[i][0] - k[i0][0]) / (k[i1][0] - k[i0][0]), d = Math.max(...[1, 2, 3].map((j) => Math.abs(k[i][j] - lerp(k[i0][j], k[i1][j], u)))); if (d > m) { m = d; at = i; } } if (m > tol) { on.add(at); cut(i0, at); cut(at, i1); } };
+      cut(0, k.length - 1); const keep = k.filter((_, i) => on.has(i));
       (res[b] ||= {})[ch] = keep;
     }
     ed.addAnimation({ name, length, loop, bones: res }); console.log(name, 'промах стоп', r2(worst), who);
@@ -84,6 +86,14 @@ export default async (ed) => {
       r.body = [0.5 * b, 1.4 * s, 0]; r.chest = [-0.8 * b, -1.8 * s, 1.6 * w(t, L, 1, 0.2)]; r.neck = [1.6 * w(t, L, 2, 0.25), -3 * w(t, L, 1, 0.1), 0]; r.head = [-1.6 * w(t, L, 2, 0.35), 4 * w(t, L, 1, 0.12), -2 * w(t, L, 1, 0.2)]; r.jaw = [-3 + 1.2 * b, 0, 0];
       tail(r, (i) => [1.1 * w(t, L, 2, 0.06 * i), (2.5 + i * 0.95) * w(t, L, 1, 0.07 * i), 0]); frill(r, 2 * w(t, L, 2, 0.3), 1.5 * w(t, L, 2, 0.4));
       return { r, legs: gait(t, L, 0.64, 6, 4.5, { r_left: 0, f_left: 0.75, r_right: 0.5, f_right: 0.25 }, 20), p: { body: [0, 0.4 * b - 1.8, 0] } };
+    }); }
+
+  // ---------- разворот на месте: переступает мелкими шагами, тело дугой — грудь и голова уже смотрят туда, хвост огибает
+  for (const [name, d] of [['turn_left', 1], ['turn_right', -1]]) { const L = 1.2; make(name, L, 'loop', 0.05, (t) => {
+      const b = w(t, L, 2, 0.1), s = w(t, L, 1, 0.05), r = {};
+      r.body = [0.6 * b, 2 * d + 1.2 * s, 0]; r.chest = [-0.8 * b, 8 * d - 1.4 * s, 2.5 * d + 1.2 * s]; r.neck = [1.4 * w(t, L, 2, 0.25), 12 * d, 0]; r.head = [-1.4 * w(t, L, 2, 0.35), 12 * d + 2 * s, -3 * d]; r.jaw = [-4, 0, 0];
+      tail(r, (i) => [1.1 * w(t, L, 2, 0.06 * i), (i < 2 ? 2 : 6.5) * -d + (1 + i * 0.35) * w(t, L, 1, 0.07 * i), 0]); frill(r, 2 * b, 2);
+      return { r, legs: gait(t, L, 0.6, 2.2, 4.5, { r_left: 0, f_left: 0.75, r_right: 0.5, f_right: 0.25 }, 16), p: { body: [0, 0.4 * b - 2, 0] } };
     }); }
 
   // ---------- бег: стелющийся галоп — задние толкают, спина складывается и растягивается, хвост балансирует

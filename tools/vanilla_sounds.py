@@ -154,11 +154,38 @@ SOUNDS = {
     'recover': [L('entity.ravager.stunned', 0.9), L('block.chain.place', 0.9, 0.7)],
     'hurt': [L('entity.ravager.hurt', 0.8), L('item.armor.equip_iron', 0.7, 0.4)],
     'death': [L('entity.ravager.death', 0.75), L('block.anvil.land', 0.6, 0.4, 0.5)]},
+  # зверь: та же таблица, что SculkBeastSounds.java плагина; шаги звучат на касании лапы (walk — step, run — run_front и run_rear)
+  'sculk_beast': {
+    'walk': [L('entity.warden.step', 0.7, 0.9, t) for t in (0, 0.4, 0.8, 1.2)] + [L('block.sculk.step', 0.6, 0.6, t + 0.05) for t in (0, 0.4, 0.8, 1.2)],
+    **{n: [L('entity.warden.step', p, 0.9, t) for t in (0, 0.3, 0.6, 0.9)] + [L('block.sculk.step', 0.6, 0.6, t + 0.05) for t in (0, 0.3, 0.6, 0.9)] for n, p in (('turn_left', 0.72), ('turn_right', 0.68))},
+    'run': [L('entity.warden.step', 0.55, 1.7, 0.3), L('block.deepslate.hit', 0.6, 0.7, 0.3), L('entity.warden.step', 0.55, 1.7, 0.4), L('block.deepslate.hit', 0.6, 0.7, 0.4),
+            L('entity.ravager.step', 0.55, 1.5, 0.7), L('block.sculk.break', 0.6, 0.7, 0.75), L('entity.ravager.step', 0.55, 1.5, 0)],
+    'listen': [L('entity.warden.listening', 0.7, 1.6), L('entity.warden.tendril_clicks', 0.6, 1.4, 0.4), L('block.sculk_sensor.clicking', 0.55, 0.8, 1.1)],
+    'heard': [L('entity.warden.tendril_clicks', 0.8, 1.5), L('block.sculk_sensor.clicking', 0.75, 0.7, 0.1)],
+    'search': [L('entity.warden.sniff', 0.6, 1.6), L('block.sculk_sensor.clicking_stop', 0.6, 0.8, 1.3)],
+    'alert': [L('entity.warden.listening_angry', 0.6, 2), L('entity.ravager.ambient', 0.55, 0.8, 0.2)],
+    'charge': [L('entity.warden.angry', 0.6, 2.4), L('entity.ravager.roar', 0.55, 0.7, 0.3)],
+    'heartbeat': [L('entity.warden.heartbeat', 0.75, 1.5)],
+    'roar': [L('entity.warden.agitated', 0.55, 1.6), L('entity.warden.roar', 0.6, 3, 0.7), L('entity.ravager.roar', 0.5, 1.2, 0.9)],
+    'step': [L('entity.warden.step', 0.7, 0.9), L('block.sculk.step', 0.6, 0.6, 0.05)],
+    'run_front': [L('entity.warden.step', 0.55, 1.7), L('block.deepslate.hit', 0.6, 0.7)],
+    'run_rear': [L('entity.ravager.step', 0.55, 1.5), L('block.sculk.break', 0.6, 0.7, 0.05)],
+    'run_breath': [L('entity.warden.agitated', 0.7, 1.1)],
+    'attack': [L('entity.warden.agitated', 0.8, 1), L('entity.player.attack.sweep', 0.5, 1.5, 0.5), L('entity.warden.attack_impact', 0.6, 1.6, 0.6)],
+    'tail_strike': [L('block.bone_block.step', 0.6, 1, 0.2), L('entity.player.attack.sweep', 0.6, 1.8, 0.7), L('entity.warden.attack_impact', 0.8, 1.2, 0.8)],
+    'tail_stab': [L('block.bone_block.place', 0.6, 1, 0.3), L('item.trident.throw', 0.5, 1.6, 0.75), L('entity.player.attack.crit', 0.5, 1.4, 0.85)],
+    'tail_slam': [L('entity.warden.tendril_clicks', 0.5, 1.2, 0.1), L('item.trident.riptide_1', 0.5, 0.7, 0.65), L('item.mace.smash_ground_heavy', 0.6, 2, 0.9)],
+    'tail_spin': [L('entity.warden.agitated', 0.65, 1.4), L('item.trident.riptide_2', 0.55, 1.2, 0.45), L('entity.player.attack.sweep', 0.45, 1.8, 0.8)],
+    'tail_rattle': [L('block.bone_block.hit', 1.5, 1.2, 0.5), L('block.bone_block.hit', 1.6, 1.2, 0.7), L('block.bone_block.hit', 1.5, 1.2, 0.9), L('block.bone_block.hit', 1.7, 1.2, 1.1), L('block.bone_block.hit', 1.5, 1.2, 1.3), L('entity.warden.agitated', 0.6, 1, 0.4)],
+    'tail_flick': [L('entity.warden.ambient', 0.6, 1), L('block.sculk.step', 0.8, 0.7, 0.9)],
+    'shrug': [L('entity.warden.hurt', 0.55, 1.2), L('block.sculk.hit', 0.6, 1, 0.05)],
+    'spawn': [L('entity.warden.emerge', 0.65, 2), L('block.rooted_dirt.break', 0.5, 1.2, 0.3)],
+    'burrow': [L('entity.warden.dig', 0.65, 2), L('block.sculk.spread', 0.5, 1, 1.2)]},
 }
 NAMES = {'sculk_zombie': 'Зомби', 'sculk_bombardier': 'Бомбардир', 'sculk_trapper': 'Ловец', 'sculk_resonator': 'Резонатор', 'sculk_alchemist': 'Алхимик',
   'sculk_skeleton': 'Скелет', 'sculk_creeper_ears': 'Крипер', 'sculk_enderman': 'Эндермен', 'sculk_conduit_spider': 'Паук-проводник', 'sculk_piglin_brute': 'Пиглин-громила',
   'sculk_pillager': 'Разбойник', 'sculk_vindicator': 'Поборник', 'sculk_evoker': 'Вызыватель', 'sculk_ravager': 'Разоритель', 'sculk_vex': 'Вредина',
-  'sculk_warden_sentinel': 'Страж', 'sculk_skeleton_general': 'Скелет-генерал'}
+  'sculk_warden_sentinel': 'Страж', 'sculk_skeleton_general': 'Скелет-генерал', 'sculk_beast': 'Варден-зверь'}
 
 if __name__ == '__main__':
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

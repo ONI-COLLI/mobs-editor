@@ -2171,6 +2171,553 @@
      }
     ]
    }
+  },
+  "sculk_beast": {
+   "name": "Варден-зверь",
+   "sounds": {
+    "walk": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.7,
+      "v": 0.9,
+      "d": 0
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.7,
+      "v": 0.9,
+      "d": 0.4
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.7,
+      "v": 0.9,
+      "d": 0.8
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.7,
+      "v": 0.9,
+      "d": 1.2
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.05
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.45
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.8500000000000001
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 1.25
+     }
+    ],
+    "turn_left": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.72,
+      "v": 0.9,
+      "d": 0
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.72,
+      "v": 0.9,
+      "d": 0.3
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.72,
+      "v": 0.9,
+      "d": 0.6
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.72,
+      "v": 0.9,
+      "d": 0.9
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.05
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.35
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.65
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.9500000000000001
+     }
+    ],
+    "turn_right": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.68,
+      "v": 0.9,
+      "d": 0
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.68,
+      "v": 0.9,
+      "d": 0.3
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.68,
+      "v": 0.9,
+      "d": 0.6
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.68,
+      "v": 0.9,
+      "d": 0.9
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.05
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.35
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.65
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.9500000000000001
+     }
+    ],
+    "run": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.55,
+      "v": 1.7,
+      "d": 0.3
+     },
+     {
+      "s": "block.deepslate.hit",
+      "p": 0.6,
+      "v": 0.7,
+      "d": 0.3
+     },
+     {
+      "s": "entity.warden.step",
+      "p": 0.55,
+      "v": 1.7,
+      "d": 0.4
+     },
+     {
+      "s": "block.deepslate.hit",
+      "p": 0.6,
+      "v": 0.7,
+      "d": 0.4
+     },
+     {
+      "s": "entity.ravager.step",
+      "p": 0.55,
+      "v": 1.5,
+      "d": 0.7
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 0.6,
+      "v": 0.7,
+      "d": 0.75
+     },
+     {
+      "s": "entity.ravager.step",
+      "p": 0.55,
+      "v": 1.5,
+      "d": 0
+     }
+    ],
+    "listen": [
+     {
+      "s": "entity.warden.listening",
+      "p": 0.7,
+      "v": 1.6,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 0.6,
+      "v": 1.4,
+      "d": 0.4
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.55,
+      "v": 0.8,
+      "d": 1.1
+     }
+    ],
+    "heard": [
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 0.8,
+      "v": 1.5,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking",
+      "p": 0.75,
+      "v": 0.7,
+      "d": 0.1
+     }
+    ],
+    "search": [
+     {
+      "s": "entity.warden.sniff",
+      "p": 0.6,
+      "v": 1.6,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk_sensor.clicking_stop",
+      "p": 0.6,
+      "v": 0.8,
+      "d": 1.3
+     }
+    ],
+    "alert": [
+     {
+      "s": "entity.warden.listening_angry",
+      "p": 0.6,
+      "v": 2,
+      "d": 0.0
+     },
+     {
+      "s": "entity.ravager.ambient",
+      "p": 0.55,
+      "v": 0.8,
+      "d": 0.2
+     }
+    ],
+    "charge": [
+     {
+      "s": "entity.warden.angry",
+      "p": 0.6,
+      "v": 2.4,
+      "d": 0.0
+     },
+     {
+      "s": "entity.ravager.roar",
+      "p": 0.55,
+      "v": 0.7,
+      "d": 0.3
+     }
+    ],
+    "heartbeat": [
+     {
+      "s": "entity.warden.heartbeat",
+      "p": 0.75,
+      "v": 1.5,
+      "d": 0.0
+     }
+    ],
+    "roar": [
+     {
+      "s": "entity.warden.agitated",
+      "p": 0.55,
+      "v": 1.6,
+      "d": 0.0
+     },
+     {
+      "s": "entity.warden.roar",
+      "p": 0.6,
+      "v": 3,
+      "d": 0.7
+     },
+     {
+      "s": "entity.ravager.roar",
+      "p": 0.5,
+      "v": 1.2,
+      "d": 0.9
+     }
+    ],
+    "step": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.7,
+      "v": 0.9,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.6,
+      "v": 0.6,
+      "d": 0.05
+     }
+    ],
+    "run_front": [
+     {
+      "s": "entity.warden.step",
+      "p": 0.55,
+      "v": 1.7,
+      "d": 0.0
+     },
+     {
+      "s": "block.deepslate.hit",
+      "p": 0.6,
+      "v": 0.7,
+      "d": 0.0
+     }
+    ],
+    "run_rear": [
+     {
+      "s": "entity.ravager.step",
+      "p": 0.55,
+      "v": 1.5,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.break",
+      "p": 0.6,
+      "v": 0.7,
+      "d": 0.05
+     }
+    ],
+    "run_breath": [
+     {
+      "s": "entity.warden.agitated",
+      "p": 0.7,
+      "v": 1.1,
+      "d": 0.0
+     }
+    ],
+    "attack": [
+     {
+      "s": "entity.warden.agitated",
+      "p": 0.8,
+      "v": 1,
+      "d": 0.0
+     },
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 0.5,
+      "v": 1.5,
+      "d": 0.5
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 0.6,
+      "v": 1.6,
+      "d": 0.6
+     }
+    ],
+    "tail_strike": [
+     {
+      "s": "block.bone_block.step",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.2
+     },
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 0.6,
+      "v": 1.8,
+      "d": 0.7
+     },
+     {
+      "s": "entity.warden.attack_impact",
+      "p": 0.8,
+      "v": 1.2,
+      "d": 0.8
+     }
+    ],
+    "tail_stab": [
+     {
+      "s": "block.bone_block.place",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.3
+     },
+     {
+      "s": "item.trident.throw",
+      "p": 0.5,
+      "v": 1.6,
+      "d": 0.75
+     },
+     {
+      "s": "entity.player.attack.crit",
+      "p": 0.5,
+      "v": 1.4,
+      "d": 0.85
+     }
+    ],
+    "tail_slam": [
+     {
+      "s": "entity.warden.tendril_clicks",
+      "p": 0.5,
+      "v": 1.2,
+      "d": 0.1
+     },
+     {
+      "s": "item.trident.riptide_1",
+      "p": 0.5,
+      "v": 0.7,
+      "d": 0.65
+     },
+     {
+      "s": "item.mace.smash_ground_heavy",
+      "p": 0.6,
+      "v": 2,
+      "d": 0.9
+     }
+    ],
+    "tail_spin": [
+     {
+      "s": "entity.warden.agitated",
+      "p": 0.65,
+      "v": 1.4,
+      "d": 0.0
+     },
+     {
+      "s": "item.trident.riptide_2",
+      "p": 0.55,
+      "v": 1.2,
+      "d": 0.45
+     },
+     {
+      "s": "entity.player.attack.sweep",
+      "p": 0.45,
+      "v": 1.8,
+      "d": 0.8
+     }
+    ],
+    "tail_rattle": [
+     {
+      "s": "block.bone_block.hit",
+      "p": 1.5,
+      "v": 1.2,
+      "d": 0.5
+     },
+     {
+      "s": "block.bone_block.hit",
+      "p": 1.6,
+      "v": 1.2,
+      "d": 0.7
+     },
+     {
+      "s": "block.bone_block.hit",
+      "p": 1.5,
+      "v": 1.2,
+      "d": 0.9
+     },
+     {
+      "s": "block.bone_block.hit",
+      "p": 1.7,
+      "v": 1.2,
+      "d": 1.1
+     },
+     {
+      "s": "block.bone_block.hit",
+      "p": 1.5,
+      "v": 1.2,
+      "d": 1.3
+     },
+     {
+      "s": "entity.warden.agitated",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.4
+     }
+    ],
+    "tail_flick": [
+     {
+      "s": "entity.warden.ambient",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.step",
+      "p": 0.8,
+      "v": 0.7,
+      "d": 0.9
+     }
+    ],
+    "shrug": [
+     {
+      "s": "entity.warden.hurt",
+      "p": 0.55,
+      "v": 1.2,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.hit",
+      "p": 0.6,
+      "v": 1,
+      "d": 0.05
+     }
+    ],
+    "spawn": [
+     {
+      "s": "entity.warden.emerge",
+      "p": 0.65,
+      "v": 2,
+      "d": 0.0
+     },
+     {
+      "s": "block.rooted_dirt.break",
+      "p": 0.5,
+      "v": 1.2,
+      "d": 0.3
+     }
+    ],
+    "burrow": [
+     {
+      "s": "entity.warden.dig",
+      "p": 0.65,
+      "v": 2,
+      "d": 0.0
+     },
+     {
+      "s": "block.sculk.spread",
+      "p": 0.5,
+      "v": 1,
+      "d": 1.2
+     }
+    ]
+   }
   }
  }
 }

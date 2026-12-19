@@ -11,6 +11,7 @@
 """
 import gzip
 import json
+import math
 import random
 import struct
 from pathlib import Path
@@ -349,13 +350,6 @@ def floor1():
 
 
 # ================================================================ технический этаж
-WALL2 = {
-    'K': ['spruce_planks', 'barrel', 'stripped_spruce_log', 'barrel'], 'P': ['cut_copper', 'weathered_cut_copper', 'oxidized_cut_copper', 'exposed_cut_copper'],
-    'R': ['cobbled_deepslate', 'cobblestone', 'tuff', 'cobbled_deepslate', 'gravel', 'deepslate'], 'C': ['gray_concrete', 'polished_deepslate', 'gray_concrete', 'iron_block'],
-    'V': ['iron_block', 'coal_block', 'raw_iron_block', 'gray_concrete'], 'D': ['iron_block', 'light_gray_concrete', 'iron_block', 'smooth_stone'],
-    'S': ['sculk', 'sculk', 'sculk', 'deepslate'], 'M': ['copper_block', 'cut_copper', 'polished_deepslate'],
-    '#': ['deepslate_bricks', 'deepslate_bricks', 'cracked_deepslate_bricks', 'deepslate_tiles'], '~': ['polished_deepslate'], '%': ['coarse_dirt'],
-}
 H2 = dict(store=6, pumps=6)           # остальные — 5
 
 
@@ -369,8 +363,21 @@ def floor2():
     carve(17, 8, 27, 12); carve(17, 7, 24, 7, 'R'); carve(17, 13, 24, 13, 'R'); P['field'] = [17, 8]
     carve(72, 29, 93, 47); P['pipes'] = [75, 32]
     carve(125, 55, 159, 70); P['tracks'] = T = dict(x=155, z=56, dx=-4, dz=3)
+    # лабиринты стоят по сетке с шагом 4: одиночные камни и огрызки стен в проходах убираем
+    LAT = dict(cables=(0, 0), flood=(1, 0)); rooms = {r['id']: r['r'] for r in data['rooms']}; keep = lambda x, z: 15 < x < 29 and 6 < z < 14
+    for rid, c in (('collapse', 'R'), ('pipes', 'P'), ('store', 'K'), ('sculk', 'S'), ('ducts', 'D'), ('depot', 'V')):
+        x1, z1, x2, z2 = rooms[rid]; cells = [(x, z) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1) if g[z][x] == c]
+        ax, az = LAT[rid] = tuple(max(range(4), key=lambda m: sum(p[k] % 4 == m for p in cells)) for k in (0, 1)); n = 0
+        for x, z in cells:
+            ox, oz = x % 4 == ax, z % 4 == az
+            if keep(x, z) or ox and oz: continue
+            if ox: run = [(x, z - (z - az) % 4 + i) for i in (1, 2, 3)]
+            elif oz: run = [(x - (x - ax) % 4 + i, z) for i in (1, 2, 3)]
+            else: run = []
+            if not run or any(x1 <= a <= x2 and z1 <= b <= z2 and (a, b) not in cells and g[b][a] == '.' for a, b in run): g[z][x] = '.'; n += 1
+        print('  ', rid, 'сетка', LAT[rid], 'убрано одиночных', n)
     data['grid'] = [''.join(r) for r in g]
-    F = Floor(data, 9); R = F.R; rnd = F.rnd; locks = data['locks']
+    F = Floor(data, 9); R = F.R; locks = data['locks']
     hgt = lambda x, z: H2.get(F.room.get((x, z)), 5)
     full = [(49, 34, 53, 38), (55, 49, 57, 53), (88, 75, 91, 79), (105, 55, 109, 59), (17, 7, 24, 7), (17, 13, 24, 13)]
     inside = lambda x, z, r: r[0] <= x <= r[2] and r[1] <= z <= r[3]
@@ -383,37 +390,90 @@ def floor2():
             if n not in prev and F.at(*n) == '.' and 120 < n[0] < 180 and n[1] <= 20: prev[n] = c; q.append(n)
     wool, c = [], goal
     while c: wool.append(c); c = prev[c]
-    P['wool'] = wool; sensors = []
+    P['wool'] = wool; sensors, trail = [], set(wool)
+    # --- оболочка: цоколь, кладка, рёбра каждые 6 блоков (по ним же балки тоннелей) и цветная полоса зоны
+    STRIPE = dict(collapse='gray_terracotta', cables='red_terracotta', flood='cyan_terracotta', pipes='orange_terracotta', pumps='orange_terracotta', store='yellow_terracotta', ducts='light_gray_concrete', depot='light_blue_terracotta', safe='white_concrete')
+    moss = lambda x, z: 2 + round(1.2 * math.sin(x / 5) + 1.1 * math.sin(z / 4 + x / 9))      # докуда поднялся скалк: плавная линия, а не крапинки
+    def shell(x, z, near, h):
+        ids = {F.room[q] for q in near if q in F.room}; u = z if (x - 1, z) in near or (x + 1, z) in near else x; st = next((STRIPE[i] for i in STRIPE if i in ids), None)
+        for y in range(1, h + 2):
+            n = 'polished_deepslate' if y in (1, h + 1) or u % 6 == 1 else st if y == 3 and st else 'deepslate_bricks'
+            if 'sculk' in ids and y <= moss(x, z): n = 'sculk'
+            F.set(x, y, z, n)
+    # --- стены зон: предметы, а не стены. node — стойка на пересечении сетки, u — место вдоль предмета
+    def rack(x, z, h, node):                # склад: стеллаж
+        for y in range(1, 5): F.set(x, y, z, 'stripped_spruce_log' if node else 'barrel' if y % 2 else 'spruce_planks')
+    def pipes(x, z, h, node):               # трубный зал: стояк и три трубы, между ними просвет
+        for y in range(1, h + 1):
+            if node: F.set(x, y, z, 'polished_deepslate' if y == 3 else 'copper_block')
+            elif y in (1, 2, 4): F.set(x, y, z, 'cut_copper' if y == 2 else 'oxidized_cut_copper')
+    def cabinet(x, z, h, node):             # кабельная: ряд шкафов с лотком поверху
+        for y in range(1, h + 1): F.set(x, y, z, 'polished_deepslate' if y == 1 else 'iron_block' if y == 4 else 'light_gray_concrete' if y == 5 else 'gray_concrete')
+    def timber(x, z, h, node):              # обрушение: крепь держит породу
+        for y in range(1, h + 1): F.set(x, y, z, 'stripped_spruce_log' if node else 'spruce_planks' if y in (2, 4) else 'cobbled_deepslate')
+    def duct(x, z, h, node):                # вентиляция: короб со стыками и решётками
+        for y in range(1, h + 1): F.set(x, y, z, 'light_gray_concrete' if y == h else 'iron_block' if node else 'gray_concrete' if y == 1 else 'light_gray_concrete')
+        if not node and (x + z) % 4 == 2: F.set(x, 3, z, 'gray_concrete')
+    def wagon(x, z, h, node):               # депо: состав, сцепка на стыках
+        for y, n in enumerate(('black_concrete', 'iron_block', 'iron_block', 'raw_iron_block') if not node else ('polished_deepslate', 'iron_block', 'iron_block'), 1): F.set(x, y, z, n)
+    def growth(x, z, h, node):              # разлом: старая кладка, снизу зарастает скалком
+        for y in range(1, h + 1): F.set(x, y, z, 'sculk' if y <= moss(x, z) else 'polished_deepslate' if node else 'deepslate_bricks')
+    ZONE = dict(store=rack, pipes=pipes, cables=cabinet, collapse=timber, ducts=duct, depot=wagon, sculk=growth, flood=pipes)
+    # предметы в тоннелях и машины насосной: связный кусок плана — один предмет
+    blob, done = {}, set()
     for z in range(F.H):
         for x in range(F.W):
-            c = F.at(x, z); rid = F.room.get((x, z)); k = R[rid]['kind'] if rid else '#'; hsh = rnd.random()
-            near = [q for q in ((x + i, z + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) if F.at(*q) in '.W']
-            if not near: continue
-            h = hgt(x, z) if rid else max(hgt(*q) for q in near)
-            roof = {'S': 'sculk', 'D': 'iron_block', 'K': 'polished_deepslate', 'C': 'polished_deepslate'}.get(k, 'cobbled_deepslate' if hsh < .3 else 'deepslate')
-            if rid in ('safe', 'lift1', 'link'): roof = 'smooth_stone'
-            if c in '.W':
-                fl = {'S': 'sculk' if hsh < .8 else 'deepslate', 'D': 'iron_block' if (x + z) % 4 else 'light_gray_concrete', 'K': 'polished_deepslate' if (x // 3 + z // 3) % 2 else 'polished_andesite', 'C': 'deepslate_tiles',
-                      'R': 'gravel' if hsh < .25 else 'cobbled_deepslate' if hsh < .6 else 'tuff', 'V': 'gravel' if hsh < .5 else 'cobbled_deepslate', 'P': 'polished_deepslate' if (x + z) % 3 else 'deepslate_tiles', 'M': 'polished_deepslate' if hsh < .7 else 'deepslate_tiles',
-                      'W': 'mud_bricks' if hsh < .3 else 'deepslate_tiles'}.get(k, 'polished_deepslate' if hsh < .55 else 'cracked_deepslate_tiles' if hsh < .7 else 'deepslate_tiles')
-                if rid == 'safe': fl = 'spruce_planks'
-                if rid in ('lift1', 'lift2'): fl = 'iron_block'
-                if (x, z) in prev and (x, z) in wool: fl = 'gray_wool'
-                if c == 'W' or any(inside(x, z, b) for n in ('red', 'blue') for b in locks[n]['boxes']): F.set(x, 0, z, 'water'); F.set(x, -1, z, 'mud' if hsh < .5 else 'deepslate_tiles')
-                else: F.set(x, 0, z, fl)
-                F.set(x, h + 1, z, roof)
-                if rid == 'sculk' and hsh > .97 and (x, z) not in wool and len(near) == 9: F.set(x, 1, z, 'sculk_sensor'); sensors.append([x, z])
-            else:
-                F.set(x, 0, z, 'deepslate')
-                low = rid and c in 'KRVP' and rid != 'pipes' and not any(inside(x, z, b) for b in full)
-                hh = rnd.choice((2, 3, 3, 4)) if low else 3 if rid == 'pumps' else h + 1
-                for y in range(1, hh + 1):
-                    m = WALL2[c]; n = m[(x // 2 * 3 + z // 2 * 5 + y * 7) % len(m)] if c in 'KVC' else m[(y + (x + z) // 3) % len(m)] if c == 'P' else rnd.choice(m)
-                    if c == 'P' and y in (1, h + 1): n = 'polished_deepslate'
-                    if c == '#' and rid is None and (x + z) % 8 == 0: n = 'polished_deepslate'
-                    if c == 'C' and y == 2 and (x * 3 + z * 5) % 7 == 0: n = 'copper_block'
-                    F.set(x, y, z, n)
-                if rid: F.set(x, h + 1, z, roof)
+            rid = F.room.get((x, z))
+            if (x, z) in done or not rid or F.at(x, z) not in 'KPRVM' or rid in ZONE and not any(inside(x, z, b) for b in full): continue
+            c, part, todo = F.at(x, z), [], [(x, z)]; done.add((x, z))
+            for a, b in todo:
+                part.append((a, b))
+                for q in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                    if q in F.room and F.at(*q) == c and q not in done and (F.room[q] not in ZONE) == (rid not in ZONE): done.add(q); todo.append(q)
+            xs, zs = [p[0] for p in part], [p[1] for p in part]
+            for q in part: blob[q] = (c, min(xs), min(zs), max(xs), max(zs), set(part))
+    def thing(x, z, h):
+        c, x1, z1, x2, z2, part = blob[x, z]; e = min(x - x1, x2 - x, z - z1, z2 - z); big = min(x2 - x1, z2 - z1) >= 2; long = x2 - x1 >= z2 - z1; u, n = (x - x1, x2 - x1) if long else (z - z1, z2 - z1)
+        if c == 'M':                        # насос 5x5: плита, корпус, медный колпак, труба в потолок
+            mid = x * 2 == x1 + x2 and z * 2 == z1 + z2; col = ['polished_deepslate', 'gray_concrete' if e else 'iron_block' if x in (x1, x2) and z in (z1, z2) else 'cut_copper'] + (['cut_copper'] if e else []) + (['copper_block'] + ['cut_copper'] * (h - 4) if mid else [])
+        elif c == 'P': col = ['polished_deepslate'] + ['iron_block' if u in (0, n) else 'cut_copper'] * 2 + (['cut_copper'] * (h - 3) if 2 * u in (n, n - 1) and e * 2 >= min(x2 - x1, z2 - z1) - 1 else [])
+        elif c == 'K': col = ['barrel', 'spruce_planks'] + (['barrel'] if u < n or n < 2 else [])
+        elif c == 'V': col = ['black_concrete' if u in (0, n) else 'polished_deepslate', 'iron_block', 'coal_block' if e or not big else 'iron_block']
+        elif any(inside(x, z, b) for b in full): col = ['cobbled_deepslate'] * 2 + ['cobblestone'] * (h - 2)
+        else:                               # осыпь: к середине выше
+            k = 0
+            while k < 2 and all((x + i, z + j) in part for i in range(-k - 1, k + 2) for j in range(-k - 1, k + 2) if abs(i) + abs(j) <= k + 1): k += 1
+            col = ['cobbled_deepslate', 'cobblestone', 'cobblestone', 'cobbled_deepslate'][:2 + k]
+        for y, m in enumerate(col, 1): F.set(x, y, z, m)
+    def ground(x, z, rid):
+        r = R[rid]['r']; edge = min(x - r[0], r[2] - x, z - r[1], r[3] - z)
+        if rid == 'safe': return 'spruce_planks'
+        if rid in ('lift1', 'lift2'): return 'iron_block'
+        if rid == 'sculk': return 'gray_wool' if (x, z) in trail else 'sculk'
+        if rid == 'store': return 'smooth_stone' if edge else 'polished_andesite'
+        if rid == 'ducts': return 'iron_block' if x % 4 == 0 and z % 4 == 0 else 'light_gray_concrete'
+        if rid == 'collapse': return 'cobbled_deepslate'
+        if rid == 'depot': return 'gravel' if z < 66 and x < 161 else 'polished_deepslate'
+        if rid == 'flood': return 'mud_bricks' if any(F.at(x + i, z) == 'W' for i in (-1, 1)) else 'deepslate_tiles'
+        if rid in ('pumps', 'pipes'): return 'polished_deepslate' if edge == 0 or rid == 'pipes' and (x % 4 == 2 or z % 4 == 0) else 'deepslate_tiles'
+        if rid[0] in 'ht' and len(rid) == 2: return 'polished_deepslate' if edge == 0 or (x if rid[0] == 'h' else z) % 6 == 1 else 'deepslate_tiles'
+        return 'deepslate_tiles'
+    for z in range(F.H):
+        for x in range(F.W):
+            c = F.at(x, z); rid = F.room.get((x, z)); near = [q for q in ((x + i, z + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) if F.at(*q) in '.W']
+            if not near and (x, z) not in blob: continue
+            h = hgt(x, z) if rid else max(hgt(*q) for q in near); wet = c == 'W' or any(inside(x, z, b) for n in ('red', 'blue') for b in locks[n]['boxes'])
+            if wet: F.set(x, 0, z, 'water'); F.set(x, -1, z, 'mud')
+            else: F.set(x, 0, z, ground(x, z, rid) if rid and c != '#' else 'polished_deepslate')
+            if c in '.W': pass
+            elif (x, z) in blob: thing(x, z, h)
+            elif rid in ZONE and c not in '#~%': ZONE[rid](x, z, h, x % 4 == LAT[rid][0] and z % 4 == LAT[rid][1])
+            else: shell(x, z, near, h); continue
+            F.set(x, h + 1, z, {'sculk': 'sculk', 'ducts': 'light_gray_concrete', 'safe': 'smooth_stone', 'lift1': 'smooth_stone', 'link': 'smooth_stone', 'collapse': 'cobbled_deepslate'}.get(rid, 'polished_deepslate' if rid and rid[0] in 'ht' else 'deepslate_tiles'))
+            if rid == 'collapse' and c == '.' and (x % 4 == 0 or z % 4 == 0) and not inside(x, z, (17, 8, 27, 12)): F.set(x, h, z, 'stripped_spruce_log')      # верхняк крепи
+    # датчики разлома: на перекрёстках в стороне от тропы
+    for x, z in ((126, 6), (138, 6), (142, 14), (162, 14), (170, 10)):
+        if F.at(x, z) == '.' and (x, z) not in trail: F.set(x, 1, z, 'sculk_sensor'); sensors.append([x, z])
     P['sensors'] = sensors
     for f in P['fans']:                     # вентилятор в проёме 3x2, над ним глухая стенка
         for z in range(f['y'] - 1, f['y'] + 2):
@@ -422,8 +482,8 @@ def floor2():
     for x0 in (11, 23, 35):
         for x in range(x0 - 1, x0 + 4):
             for z in range(55, 74):
-                if F.at(x, z) in '.W': F.set(x, 3, z, 'oxidized_cut_copper' if (z // 2) % 3 else 'weathered_cut_copper')
-    # балки и трубы под потолком тоннелей
+                if F.at(x, z) in '.W': F.set(x, 3, z, 'iron_block' if z % 6 == 1 else 'oxidized_cut_copper')
+    # тоннели: рёбра под потолком и труба вдоль стены
     for r in data['rooms']:
         x1, z1, x2, z2 = r['r']
         if r['id'] in ('h1', 'h2', 'h3', 't1', 't2', 't3'):
@@ -431,9 +491,9 @@ def floor2():
             for x in range(x1, x2 + 1):
                 for z in range(z1, z2 + 1):
                     u, v = (x, z - z1) if hor else (z, x - x1)
-                    if F.at(x, z) != '.' or (x, 5, z) in F.b: continue
-                    if u % 8 == 0: F.set(x, 5, z, 'polished_deepslate_slab[type=top]')
-                    elif v == 0: F.set(x, 5, z, 'weathered_cut_copper' if u % 9 else 'iron_block')
+                    if F.room.get((x, z)) != r['id'] or (x, 5, z) in F.b or hor and (49 <= x <= 53 or 115 <= x <= 119 or x >= 181) or not hor and (21 <= z <= 27 or 49 <= z <= 53 or z >= 75): continue
+                    if u % 6 == 1: F.set(x, 5, z, 'polished_deepslate')
+                    elif v == 0: F.set(x, 5, z, 'cut_copper')
     # пути депо
     cart = P['cart']; tx = lambda c: T['x'] + T['dx'] * c; gz = T['z'] + T['dz'] * cart['goal']; left = tx(cart['cols']) - 1
     for l in range(cart['lanes']):
@@ -468,7 +528,10 @@ def floor2():
         elif rid == 'flood': pts, c = [(x, z) for x in (5, 18, 30, 43) for z in (59, 69)], (3, 9, 12)
         elif rid == 'collapse': pts, c = [(20, 10), (26, 10), (5, 10), (34, 6), (40, 14)], (13, 10, 6)
         elif rid == 'stairs': pts, c = [(176, 4)], (10, 5, 14)
-        else: pts, c, pw = [(x, z) for x in range(x1 + 3, x2, 12) for z in range(z1 + min(3, (z2 - z1) // 2), z2 + 1, 12)], (12, 13, 14), 1
+        else:
+            sx, sz = (6, 12) if rid[0] == 'h' else (12, 6) if rid[0] == 't' else (8, 8); ox, oz = LAT.get(rid, (x1 + 1, z1 + 1)) if rid not in ('cables', 'flood') else (x1 + 1, z1 + 1)
+            if rid in LAT and rid != 'cables': x1 += (ox + 2 - x1) % 4 - 3; z1 += (oz + 2 - z1) % 4 - 3
+            pts, c, pw = [(x, z) for x in range(x1 + 3, x2, sx) for z in range(z1 + min(3, (z2 - z1) // 2), z2 + 1, sz)], (14, 15, 15), 1
         for x, z in pts:
             while F.at(x, z) not in '.W' and x < x2: x += 1
             if F.at(x, z) not in '.W': continue

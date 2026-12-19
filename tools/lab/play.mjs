@@ -46,7 +46,7 @@ function run(k, make) {
   const L = lab['floor' + k], Z = L.puzzle;
   const special = {
     SIMON() { for (let r = 0; r < 3; r++) { if (!r) use_('simStart'); wait(() => Q.simonReady()); for (const i of Z.simon.slice(0, [3, 5, 7][r])) { use_('pad' + i); for (let q = 0; q < 6; q++) tick(); } } if (!Q.S.contact) die('лампы не пройдены'); },
-    plate() { go([115, 4]); to(115.5, 4.5); to(116, 3.5, 4); for (const x of [119, 122, 125]) { to(x - 2.3, 3.5, 4); for (let i = 0; i < 40 && P.p[0] < x - 0.6; i++) tick(1, 0, 5, i === 0); to(x, 3.5, 4); } if (P.p[1] < 4.5) die(`полки не допрыгнуть: ${P.p.map((q) => q.toFixed(2))}`); use_('plate'); go([122, 6]); },
+    plate() { go([115, 4]); to(115.5, 4.5); to(116, 3.5, 4); for (const x of [119, 122, 125]) { to(x - 2.3, 3.5, 4); for (let i = 0; i < 40 && P.p[0] < x - 0.6; i++) tick(1, 0, 5, i === 0); to(x, 3.5, 4); } if (P.p[1] < 3.5) die(`полки не допрыгнуть: ${P.p.map((q) => q.toFixed(2))}`); use_('plate'); go([122, 6]); },
     STORE() { const p = Z.store.path; for (let i = 1; i < p.length; i++) { Q.storeMove(p[i - 1], p[i]); for (let q = 0; q < 30; q++) tick(); } },
     CABLES() { for (let i = 0; i < 6; i++) { const w = Z.cables[i].way; reach(`cl${i}_0`); go(w[0]); Q.act('cl' + i + '_0'); for (const [x, z] of w.slice(1)) if (!to(x + 0.5, z + 0.5)) die('кабель: застрял'); if (!Q.cableDone(i)) die(`кабель ${i} не лёг: ${said.at(-1)}`); } },
     MINES() { for (const [x, y, safe] of Z.mines.order) { const id = x + y * Z.mines.w; if (safe && !Q.S.stone.includes(id)) use_('st' + id); else if (!safe) Q.byId.get('st' + id).alt(); } },

@@ -49,18 +49,19 @@ export function createQuest(L, world, ui, saved) {
   /** Записка в осях предмета: плашмя на столе. */
   Q.deskPaper = (id, p, lx, name, title, html, o) => { const D = p.f % 2 ? p.w : p.h; Q.paper(id, name, Q.box(p, lx, 0.9, D - 0.75, lx + 0.5, 0.93, D - 0.15), title, html, o); };
 
-  // ---------- двери: створки разъезжаются в стены
+  // ---------- двери из целых блоков: механические раздвигают поршни (по блоку за толчок), обычные исчезают
   Q.opened = (id) => !!S.open[id];
   Q.unlock = (id) => { if (!S.open[id]) { S.open[id] = 1; ui.sfx('door'); } };
-  Q.door = (id, box, axis, mech, block = 'iron_block') => {
-    const [x1, z1, x2, z2] = box, along = axis === 'x', a0 = along ? z1 : x1, a1 = (along ? z2 : x2) + 1, mid = along ? (x1 + x2 + 1) / 2 : (z1 + z2 + 1) / 2, m = (a0 + a1) / 2, t = mech ? 0.35 : 0.12;
-    const mk = (u0, u1, y0, y1, n, e = 0) => (along ? [mid - t - e, y0, u0, mid + t + e, y1, u1, n] : [u0, y0, mid - t - e, u1, y1, mid + t + e, n]);
-    for (const s of [-1, 1]) {
-      const u0 = s < 0 ? a0 : m, u1 = s < 0 ? m : a1, w = u1 - u0, edge = s < 0 ? u1 : u0;
-      const parts = mech ? [mk(u0, u1, 1, 4, block), mk(u0, u1, 1.9, 2.15, 'yellow_concrete', 0.02), mk(Math.min(edge, edge + s * 0.18), Math.max(edge, edge + s * 0.18), 1, 4, 'gray_concrete', 0.03), mk(u0 + w * 0.3, u1 - w * 0.3, 2.6, 3.4, 'light_blue_concrete', 0.03)] : [mk(u0, u1, 1, 4, 'light_gray_concrete'), mk(u0 + 0.1, u1 - 0.1, 2.4, 3.3, 'light_blue_concrete', 0.02)];
-      Q.draw(parts, () => ({ p: S.open[id] ? (along ? [0, 0, s * w * 1.02] : [s * w * 1.02, 0, 0]) : [0, 0, 0], sp: 2.5 }));
+  Q.door = (id, box, axis, mech) => {
+    const [x1, z1, x2, z2] = box, along = axis === 'x', a0 = along ? z1 : x1, n = (along ? z2 - z1 : x2 - x1) + 1, line = Math.floor((along ? x1 + x2 : z1 + z2) / 2), half = n >> 1;
+    const cell = (k, y, h, b) => (along ? [line, y, a0 + k, line + 1, y + h, a0 + k + 1, b] : [a0 + k, y, line, a0 + k + 1, y + h, line + 1, b]);
+    let t0 = S.open[id] ? -99 : null; const since = () => { if (!S.open[id]) { t0 = null; return -1; } t0 ??= Q.now; return Q.now - t0; };
+    for (let k = 0; k < n; k++) {
+      const s = k < half ? -1 : 1, way = s < 0 ? half : n - half, band = k % 2 ? 'black_concrete' : 'yellow_concrete';
+      const col = mech ? [cell(k, 1, 1, 'iron_block'), cell(k, 2, 1, band), cell(k, 3, 1, 'iron_block')] : [cell(k, 1, 1, 'iron_block'), cell(k, 2, 1, 'light_blue_concrete'), cell(k, 3, 1, 'iron_block')];
+      Q.draw(col, () => { const t = since(); if (!mech) return { show: t < 0.12 * (Math.abs(k - half) + 1) }; const d = t < 0 ? 0 : s * Math.min(way, Math.floor(t / 0.3) + 1); return { p: along ? [0, 0, d] : [d, 0, 0], sp: 14, show: t < way * 0.3 + 1.5 }; });
     }
-    Q.solids.push(() => (S.open[id] ? null : mk(a0, a1, 1, 4, '')));
+    Q.solids.push(() => (S.open[id] ? null : along ? [line, 1, a0, line + 1, 4, a0 + n] : [a0, 1, line, a0 + n, 4, line + 1]));
   };
   /** Панель у двери: коробочка на стене с лампой. */
   Q.panel = (id, name, x, y, z, f, use, lit) => {

@@ -46,7 +46,7 @@ export function floor2(L, world, ui, saved) {
   });
   Q.storeMove = (a, b) => { const i = a.findIndex((v, k) => v !== b[k]); Q.byId.get('cr' + i).use(b[i] - a[i]); };
   for (let i = 0; i < 6; i++) { draw([[ST.x, 1, ST.y + 3 * i + 1.45, ST.x + 18, 1.03, ST.y + 3 * i + 1.55, 'iron_block'], [ST.x + 3 * i + 1.45, 1, ST.y, ST.x + 3 * i + 1.55, 1.03, ST.y + 18, 'iron_block']]); }
-  const gateUp = (id, b, on, parts) => { draw(parts || [[...cells(b), 'iron_block'], [b[0] - 0.03, 2, b[1], b[2] + 1.03, 2.4, b[3] + 1, 'yellow_concrete']], () => ({ p: on() ? [0, -3.02, 0] : [0, 0, 0], sp: 2 })); Q.solids.push(() => (on() ? null : cells(b))); };
+  const gateUp = (id, b, on, parts) => { draw(parts || [1, 2, 3].map((y) => [b[0], y, b[1], b[2] + 1, y + 1, b[3] + 1, y === 2 ? 'yellow_concrete' : 'iron_block']), () => ({ p: on() ? [0, -3.02, 0] : [0, 0, 0], sp: 2 })); Q.solids.push(() => (on() ? null : cells(b))); };
   gateUp('trolley', K.trolley.box, () => S.trolley);
   text([55.03, 4.4, 63.5], EAST, 0.4, 'БУФЕР ТЕЛЕЖКИ', { c: '#ff8a5c', bg: '#15191d' });
   panel('storeReset', 'Пульт склада: вернуть ящики', 73.5, 1.9, 74, NORTH, () => { if (S.trolley) { ui.say('Тележка уже у буфера'); return; } S.crate = ST.path[0].slice(); S.moves = 0; ui.sfx('crate'); ui.say('Ящики возвращены на места'); }, () => S.trolley);

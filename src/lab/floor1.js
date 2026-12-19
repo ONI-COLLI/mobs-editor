@@ -282,7 +282,7 @@ export function floor1(L, world, ui, saved) {
 
   // мастерская: пластина наверху, трубка в ящике, контакт за панелью ламп
   const part = (id, item, name, b, tint, on = () => true) => { draw([...b, 'white_concrete', tint], () => ({ show: on() && !S[id], glow: 0.4 })); ent({ id, name, b: grow(b, 0.2), on: () => on() && !S[id], use() { S[id] = 1; Q.give(item); } }); };
-  part('plate', 'Медная пластина', 'Медная пластина', [124.7, 5, 3.3, 125.3, 5.08, 3.7], '#e08a4a');
+  part('plate', 'Медная пластина', 'Медная пластина', [124.7, 4, 3.3, 125.3, 4.08, 3.7], '#e08a4a');
   part('keyW', 'Ключ от ящика', 'Ключ от ящика', box(prop('desk', 127, 6), 0.8, 0.9, 1, 1.2, 0.95, 1.3), '#e8c53a');
   const ws = prop('safe', 128, 13);
   ent({ id: 'boxW', name: 'Ящик мастера', b: box(ws, 0, 0, 0, 2, 1.55, 1.05), use() { if (S.tube) { ui.say('Пусто'); return; } if (!Q.has('Ключ от ящика')) { ui.sfx('bad'); ui.say('Заперто. Ключ где-то в мастерской', 'bad'); return; } S.tube = 1; Q.take('Ключ от ящика'); Q.give('Стеклянная трубка'); } });

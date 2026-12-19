@@ -114,12 +114,29 @@ def engine(W, D, c='cut_copper', top=4.9):
     return p
 
 
-def car(c):
-    p = [(.5, .5, .3, 4.5, 1.35, 8.7, c), (.8, 1.35, 2.4, 4.2, 2.15, 7.0, 'gray_stained_glass'), (.75, 2.15, 2.8, 4.25, 2.3, 6.7, c), (.5, .35, .2, 4.5, .6, .3, 'light_gray_concrete'), (.5, .35, 8.7, 4.5, .6, 8.8, 'light_gray_concrete'),
-         (.7, .85, 8.7, 1.5, 1.15, 8.76, 'sea_lantern'), (3.5, .85, 8.7, 4.3, 1.15, 8.76, 'sea_lantern'), (.7, .85, .24, 1.4, 1.1, .3, 'redstone_block'), (3.6, .85, .24, 4.3, 1.1, .3, 'redstone_block')]
-    for a in (.4, 4.0):
-        for b in (1.2, 6.4): p.append((a, .05, b, a + .6, 1.0, b + 1.2, 'black_concrete'))
-    return p
+def car(F, x, z, c):
+    """Машина из целых блоков, 5x9, мордой на юг: колёса, кузов, стёкла, ковёр вместо крыши."""
+    for a in range(5):
+        for b in range(9):
+            side, wheel = a in (0, 4), b in (1, 2, 6, 7)
+            F.set(x + a, 1, z + b, 'black_concrete' if side and wheel else 'gray_concrete' if b in (0, 8) else f'{c}_concrete')
+            F.set(x + a, 2, z + b, ('sea_lantern' if b == 8 else 'redstone_block') if side and b in (0, 8) else 'iron_block' if b == 8 else f'{c}_concrete')
+            if 1 <= b <= 5:
+                if side or b in (1, 5): F.set(x + a, 3, z + b, f'{c}_concrete' if side and b in (1, 3) else 'gray_stained_glass')
+                F.set(x + a, 4, z + b, f'{c}_carpet') if side or b in (1, 5) else F.set(x + a, 3, z + b, f'{c}_concrete' if b in (2, 4) else 'black_concrete')
+                if not (side or b in (1, 5)): F.set(x + a, 4, z + b, f'{c}_carpet')
+
+
+def checkpoint(F):
+    """КПП из блоков: будка дежурного у северной стены, полосатые барьеры с двумя проходами, лампы над воротами."""
+    for x in range(25, 30):
+        F.set(x, 1, 38, 'iron_block'); F.set(x, 3, 38, 'smooth_stone'); F.set(x, 4, 38, 'smooth_stone_slab[type=bottom]'); F.set(x, 4, 37, 'smooth_stone_slab[type=bottom]')
+        F.set(x, 2, 38, 'iron_block' if x in (25, 29) else 'gray_stained_glass')
+    for x in (25, 29):
+        for y in (1, 2, 3): F.set(x, y, 37, 'iron_block')
+    for z in (39, 41, 43): F.set(30, 1, z, 'yellow_concrete' if z == 41 else 'black_concrete'); F.set(30, 2, z, 'black_concrete' if z == 41 else 'yellow_concrete')
+    for z in range(39, 44): F.set(30, 0, z, 'yellow_concrete' if z % 2 else 'black_concrete')
+    for x in (23, 31): F.set(x, 5, 40, 'redstone_lamp[lit=true]'); F.light(x, 4, 40, (12, 5, 2))
 
 
 TOILET = [(.25, 0, .3, .75, .4, .85, 'white_concrete'), (.2, .4, .25, .8, .5, .9, 'smooth_quartz'), (.2, .4, .02, .8, 1.05, .25, 'white_concrete'), (.42, 1.05, .08, .58, 1.1, .2, 'iron_block')]
@@ -138,7 +155,8 @@ Z1 = {  # низ, второй ряд, верх, пилястра, карниз
     'hall': ('gray_concrete', 'polished_andesite', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
 }
 PRIO = ['lift', 'wash', 'tech', 'public', 'entry', 'admin', 'living', 'hall']
-HEIGHT = dict(yard=8, garage=6, hall=7, generator=7, workshop=7, reception=6, boiler=6, vent=6, gym=6, canteen=6, wc1=4, wc2=4, wc3=4, wc4=4, shower=4, cable1=4, cable2=4, winch=4)
+# потолок: 5 блоков, в больших залах 6 — лампы видны и достают светом до пола
+HEIGHT = dict.fromkeys(('yard', 'garage', 'hall', 'generator', 'workshop', 'reception', 'boiler', 'vent', 'gym', 'canteen'), 6)
 
 
 def floor1():
@@ -236,7 +254,7 @@ def floor1():
         p['f'] = f; W, D = (w, d) if f % 2 == 0 else (d, w); tr = F.tr(x, z, w, d, f)
         def q(parts, solid=0): F.put(x, z, w, d, f, parts, solid)
         def mon(lx, y=1.9, lz=.4): a, b = tr(lx, lz); F.model('monitor', a, y, b, f)
-        if k == 'car': q(car('red_concrete' if x < 10 else 'light_blue_concrete'), 2.3)
+        if k == 'car': car(F, x, z, 'red' if x < 10 else 'light_blue')
         elif k == 'plant': q(plant(), 1.6) if w == 1 else q([(0, 0, 0, W, .6, D, 'smooth_stone'), (.2, .6, .2, W - .2, 2.0, D - .2, 'azalea_leaves')], 2)
         elif k == 'desk' and rid == 'gym': q([(0, .1, 0, W, .3, D, 'black_concrete'), (.1, .3, .1, W - .1, .4, D - .1, 'gray_wool'), (0, .4, 0, .12, 1.2, .12, 'iron_block'), (W - .12, .4, 0, W, 1.2, .12, 'iron_block'), (0, 1.2, 0, W, 1.32, .12, 'red_concrete')], 1.3)
         elif k == 'desk' and rid == 'kitchen': q([(0, 0, 0, W, .85, D, 'light_gray_concrete'), (0, .85, 0, W, .95, D, 'smooth_stone'), (.2, .95, .2, .9, 1.15, .7, 'iron_block'), (1.3, .95, .3, 1.7, 1.25, .7, 'copper_block')], .95)
@@ -267,7 +285,7 @@ def floor1():
             F.solid(x, 1, z, x + w, 3.6, z + d)
         elif k == 'gen':
             q([(0, 0, 0, W, .4, D, 'polished_deepslate'), (.5, .4, .6, W - .5, 2.6, D - .5, 'gray_concrete'), (1.2, 2.6, 1.2, W - 1.2, 3.1, D - 1.2, 'cut_copper'), (.4, 1.0, D - .5, W - .4, 1.3, D - .3, 'yellow_concrete')]
-              + [(1.4 + a * 2.2, 3.1, 1.7, 2.4 + a * 2.2, 7, 2.7, 'cut_copper') for a in range(4)] + [(1 + a * 1.8, 1.6, D - .5, 2 + a * 1.8, 2.3, D - .4, 'iron_block') for a in range(5)], 3.1)
+              + [(1.4 + a * 2.2, 3.1, 1.7, 2.4 + a * 2.2, 6, 2.7, 'cut_copper') for a in range(4)] + [(1 + a * 1.8, 1.6, D - .5, 2 + a * 1.8, 2.3, D - .4, 'iron_block') for a in range(5)], 3.1)
         elif k == 'fridge': q([(0, 0, 0, W, 2.2, .95, 'white_concrete'), (W / 2 - .02, .05, .95, W / 2 + .02, 2.15, .97, 'gray_concrete'), (W / 2 - .25, .9, .95, W / 2 - .15, 1.6, 1.0, 'iron_block'), (W / 2 + .15, .9, .95, W / 2 + .25, 1.6, 1.0, 'iron_block')], 2.2)
         elif k == 'locker': q([(.02, 0, 0, .98, 2.2, .7, 'light_gray_concrete'), (.1, .1, .7, .9, 2.1, .74, 'gray_concrete'), (.75, 1, .74, .82, 1.3, .8, 'iron_block')], 2.2)
         elif k == 'toilet': q(TOILET, 1)
@@ -286,9 +304,10 @@ def floor1():
         elif k == 'simon': q([(0, .3, 0, W, 2.5, .12, 'black_concrete')])
         elif k == 'keyboard': q([(-.1, .6, 0, W + .1, 2.1, .1, 'spruce_planks'), (0, 1.75, .1, W, 1.82, .2, 'iron_block')])
     F.box(22.9, 1, 54.05, 31.9, 1.5, 54.95, 'gray_concrete'); F.box(22.9, 1.5, 54.1, 31.9, 1.56, 54.9, 'black_concrete'); F.solid(22.9, 1, 54, 32, 1.56, 55)  # лента с чемоданами
-    for n, (x, top) in enumerate(((115, 1), (118, 2), (121, 3), (124, 4))):  # полки мастерской: выше с каждым прыжком
+    for n, (x, top) in enumerate(((115, 1), (118, 2), (121, 3), (124, 3))):  # полки мастерской: допрыгать до пластины на последней
         F.box(x, 1, 3, x + 2, 1 + top, 4, 'barrel' if n % 2 else 'spruce_planks'); F.solid(x, 1, 3, x + 2, 1 + top, 4)
 
+    checkpoint(F)
     # --- украшения вдоль свободных стен
     keep = {(x + i, z + j) for x, z in door for i in range(-2, 3) for j in range(-2, 3)} | {(x + i, z + j) for x, z in F.taken for i in (-1, 0, 1) for j in (-1, 0, 1)}
     keep |= {(x + i, z + j) for x, z in ((31, 37), (21, 36), (79, 37), (96, 48), (91, 49), (129, 65), (148, 45), (15, 17)) for i in (-1, 0, 1) for j in (-1, 0, 1)}
@@ -318,7 +337,7 @@ def floor1():
     for m, x, y, z, f in (('screen_map', 11.4, 2.5, 61.1, SOUTH), ('screen_data', 91, 2.5, 33.1, SOUTH), ('screen_map', 109, 2.5, 33.1, SOUTH), ('screen_data', 97.9, 2.5, 11, WEST), ('screen_data', 43, 2.6, 59.9, NORTH), ('screen_map', 153.9, 2.6, 5, WEST)):
         F.model(m, x, y, z, f); F.light(int(x), 3, int(z), (3, 10, 10))
     for x, z, f in ((85.1, 36.5, EAST), (85.1, 44.5, EAST), (115.9, 36.5, WEST), (115.9, 44.5, WEST), (85.1, 20.5, EAST)): F.model('tube', x, 2, z, f); F.light(int(x), 3, int(z), (3, 13, 5))
-    F.label(100, 6.1, 33.06, SOUTH, '1A', h=1.6, c='#e9f1f4'); F.label(37.06, 4.8, 33, EAST, 'ЛАБОРАТОРИЯ', h=.8, c='#39414a'); F.label(13, 5.8, 59.94, NORTH, 'ОХРАНА', h=.9, c='#f0b429'); F.label(130.5, 5, 45.06, SOUTH, 'СТОЛОВАЯ', h=.7, c='#39414a')
+    F.label(100, 5.35, 33.06, SOUTH, '1A', h=1.1, c='#e9f1f4'); F.label(37.06, 4.8, 33, EAST, 'ЛАБОРАТОРИЯ', h=.8, c='#39414a'); F.label(11.5, 5.3, 59.94, NORTH, 'ОХРАНА', h=.8, c='#f0b429'); F.label(130.5, 5, 45.06, SOUTH, 'СТОЛОВАЯ', h=.7, c='#39414a')
     # таблички над проёмами с обеих сторон
     for d in data['doors']:
         x1, z1, x2, z2 = d['box']; cx, cz = (x1 + x2 + 1) / 2, (z1 + z2 + 1) / 2
@@ -337,7 +356,7 @@ WALL2 = {
     'S': ['sculk', 'sculk', 'sculk', 'deepslate'], 'M': ['copper_block', 'cut_copper', 'polished_deepslate'],
     '#': ['deepslate_bricks', 'deepslate_bricks', 'cracked_deepslate_bricks', 'deepslate_tiles'], '~': ['polished_deepslate'], '%': ['coarse_dirt'],
 }
-H2 = dict(cables=3, ducts=2, store=6, pumps=6, safe=4, lift1=4, lift2=4, link=4, stairs=4)
+H2 = dict(store=6, pumps=6)           # остальные — 5
 
 
 def floor2():
@@ -396,6 +415,9 @@ def floor2():
                     F.set(x, y, z, n)
                 if rid: F.set(x, h + 1, z, roof)
     P['sensors'] = sensors
+    for f in P['fans']:                     # вентилятор в проёме 3x2, над ним глухая стенка
+        for z in range(f['y'] - 1, f['y'] + 2):
+            for y in (3, 4, 5): F.set(f['x'], y, z, 'iron_block' if y == 3 else 'light_gray_concrete')
     # над каналами низко идут трубы: перепрыгнуть воду нельзя
     for x0 in (11, 23, 35):
         for x in range(x0 - 1, x0 + 4):

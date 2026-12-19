@@ -1,5 +1,6 @@
 // Лаборатория, первый этаж: предметы, загадки и шаги. Числа и ответы — из lab.json (их проверил генератор плана).
 import { createQuest, SOUTH, WEST, NORTH, EAST } from './quest.js';
+import { placeBooks } from './books.js';
 
 const table = (head, rows) => `<table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 const list = (a) => `<ul>${a.map((t) => `<li>${t}</li>`).join('')}</ul>`;
@@ -361,5 +362,6 @@ export function floor1(L, world, ui, saved) {
     { id: 'brake', title: 'Тормоз лифта', goal: 'Опустите три рычага за лифтами за 25 секунд', hint: 'Входы из южного коридора: два щитка и лебёдка между ними. Начните с крайнего.', done: () => S.brakeOff, bot: ['brake0', 'brake1', 'brake2'] },
     { id: 'lift', title: 'Лифт вниз', goal: 'Откройте картой лифт 1 и нажмите «−1»', hint: 'Считыватель в холле справа от двери лифта 1, если стоять к ней лицом.', done: () => S.down, bot: ['readLift', 'down'] },
   );
+  placeBooks(Q, 0);
   return Q;
 }

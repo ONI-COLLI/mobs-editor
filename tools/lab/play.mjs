@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { World, REACH, rayBox } from '../../src/lab/world.js';
 import { floor1 } from '../../src/lab/floor1.js';
 import { floor2 } from '../../src/lab/floor2.js';
+import { BOOKS } from '../../src/lab/books.js';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/structures'), LOG = process.argv.includes('--log');
 const lab = JSON.parse(fs.readFileSync(path.join(DIR, 'lab.json'), 'utf8'));
@@ -60,15 +61,18 @@ function run(k, make) {
     SCULK() { go([150, 20]); for (const [x, z] of Z.wool.slice().reverse()) if (!to(x + 0.5, z + 0.5, 5.6)) die('разлом: застрял'); if (Q.S.noise > 30) die('тропа шумит'); for (let i = 0; i < 80 && !finished; i++) tick(1, 0.1, 3); },
   };
   Q.tick(DT);
+  for (const s of Q.steps) if (s.at && !world.free(Math.floor(s.at[0]), Math.floor(s.at[1]))) die(`начало шага «${s.title}» внутри стены`);
+  for (const b of BOOKS[k - 1]) { const q = box(Q.byId.get('book_' + b.id)), c = [0, 1, 2].map((i) => Math.floor((q[i] + q[i + 3]) / 2)); if (world.block(...c)?.solid) die('книга в стене: ' + b.title); }
   for (const s of Q.steps) {
-    if (s.done()) { if (LOG) console.log('уже', s.id); continue; } const t = Q.now;
+    if (s.done()) { if (LOG) console.log('уже', s.id); continue; } const t = Q.now; for (const b of BOOKS[k - 1]) if (b.step === s.id) use_('book_' + b.id);
     for (const a of s.bot) { const id = Array.isArray(a) ? a[0] : a; if (typeof a === 'function') a(); else if (special[id] && !(id === 'plate' && k === 2)) special[id](); else use_(id, Array.isArray(a) ? a[1] : undefined); }
     for (let i = 0; i < 60 && !s.done(); i++) tick(); if (!s.done()) die(`этаж ${k}: шаг «${s.title}» не засчитан. ${said.slice(-2).join(' | ')}`);
     console.log(`  ${s.title}: ${(Q.now - t).toFixed(0)} с`);
   }
-  if (!finished) die('нет финала'); console.log(`Этаж ${k} пройден: ${Q.steps.length} шагов, ${Math.round(dist)} блоков, ${Math.floor(Q.now / 60)} мин ${Math.round(Q.now % 60)} с без раздумий\n`);
+  if (!finished) die('нет финала'); if (Q.S.books.length !== BOOKS[k - 1].length) die('не все книги найдены'); console.log(`Этаж ${k} пройден: ${Q.steps.length} шагов, ${Math.round(dist)} блоков, ${Math.floor(Q.now / 60)} мин ${Math.round(Q.now % 60)} с без раздумий\n`);
   // пропуск любого шага из меню не должен ломать этаж
   const skipWorld = new World(load(`lab__floor${k}.bin`), L), Q2 = make(L, skipWorld, ui); Q2.teleport = () => {}; Q2.tick(DT);
   for (const s of Q2.steps) { if (!s.done()) { Q2.skip(s); Q2.tick(DT); } if (!s.done() && s.id !== 'sculk') die('пропуск не сработал: ' + s.id); }
 }
+for (const b of BOOKS.flat()) { if (b.title.length > 32) die('длинное название: ' + b.title); b.pages.forEach((t, i) => { const lines = t.split('\n').reduce((n, l) => { let w = 0, c = 1; for (const q of l.split(' ')) { if (w && w + 1 + q.length > 18) { c++; w = q.length; } else w += (w ? 1 : 0) + q.length; } return n + c; }, 0); if (lines > 14) die(`страница не влезет: ${b.title}, ${i + 1} (${lines} строк)`); }); }
 run(1, floor1); run(2, floor2); console.log('Оба этажа проходятся.');

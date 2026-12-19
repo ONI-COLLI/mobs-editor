@@ -18,7 +18,9 @@ export function dungeonPage(host) {
   const side = h('aside', { class: 'sx-side' }, h('div', { class: 'hint sx-empty' }, 'Загрузка…'));
   const article = h('div', { class: 'sx-article' });
   const viewer = structurePanel({ only: 'station' });
-  const main = h('section', { class: 'sx-main sx-dungeon' }, article, h('div', { class: 'sx-viewer' }, viewer));
+  const box = h('div', { class: 'sx-viewer' }, viewer);
+  const main = h('section', { class: 'sx-main sx-dungeon' }, article, box);
+  let lab = null;   // лаборатория: вместо просмотра блоков — прохождение от первого лица
   const el = h('div', { class: 'page sx-split' }, h('div', { class: 'sx-side-wrap' }, side), main);
   let index = null, cur = null, wanted = null;
 
@@ -70,7 +72,11 @@ export function dungeonPage(host) {
         icon('npc', 12), pickText(STORY_BUNDLE.characters[cid].name)))) : null,
     ].filter(Boolean));
     main.scrollTop = 0;
-    viewer.show(s.id);
+    const play = s.id === 'lab'; box.classList.toggle('lab-host', play); lab?.pause();
+    if (!play) { box.replaceChildren(viewer); main.append(box); viewer.show(s.id); return; }
+    main.prepend(box);
+    if (lab) box.replaceChildren(lab);
+    else import('../lab/game.js').then((m) => { lab ||= m.labView(); if (cur === 'lab') box.replaceChildren(lab); }).catch((e) => box.replaceChildren(h('div', { class: 'hint sx-empty' }, 'Не удалось загрузить лабораторию: ' + e.message)));
   }
   return { el, show };
 }

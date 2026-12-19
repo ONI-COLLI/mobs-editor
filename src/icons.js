@@ -50,6 +50,9 @@ const P = {
   sparkle: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5L18 18 M6 18l2.5-2.5 M15.5 8.5L18 6',
   image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9.5h.01',
   grid: 'M4 4h16v16H4z M4 12h16 M12 4v16',
+  bulb: 'M9 18h6M10 21h4M8.5 15.5a6 6 0 1 1 7 0V18h-7z',
+  book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6',
+  map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   tower: 'M5 21V10L3 8V4h3v2h2V4h3v2h2V4h3v4l-2 2v11z M10 21v-5a2 2 0 0 1 4 0v5 M3 21h18',
 };
 const NS = 'http://www.w3.org/2000/svg';

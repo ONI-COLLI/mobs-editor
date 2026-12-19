@@ -103,6 +103,8 @@ def main():
             shutil.rmtree(tmp, ignore_errors=True)
     if args.only:
         return
+    # выгрузка стирает папку: лаборатория (проект этажей, её в плагине ещё нет) собирается заново
+    subprocess.run([sys.executable, str(ROOT / "tools" / "lab" / "build.py")], check=True)
     cmd = [sys.executable, str(HERE / "textures.py")]
     if args.client_jar:
         cmd += ["--client-jar", args.client_jar]

@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+// Проверка лаборатории: бот сам проходит оба этажа тем же кодом, что и сайт (src/lab/world.js, floor1.js, floor2.js).
+// Он ходит с настоящими столкновениями, дотягивается до предметов не дальше 4.6 блока и не видит их сквозь стены.
+//   node tools/lab/play.mjs [--log]
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { World, REACH, rayBox } from '../../src/lab/world.js';
+import { floor1 } from '../../src/lab/floor1.js';
+import { floor2 } from '../../src/lab/floor2.js';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/structures'), LOG = process.argv.includes('--log');
+const lab = JSON.parse(fs.readFileSync(path.join(DIR, 'lab.json'), 'utf8'));
+function load(file) {
+  const b = zlib.gunzipSync(fs.readFileSync(path.join(DIR, file))), len = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + len)); let o = 8 + len + ((4 - (len % 4)) % 4); const n = b.readUInt32LE(o); o += 4;
+  const arr = (m) => { const a = Array.from({ length: n }, (_, i) => b[m](o + i * 2)); o += n * 2; return a; };
+  return { palette: head.palette, n, x: arr('readInt16LE'), y: arr('readInt16LE'), z: arr('readInt16LE'), p: arr('readUInt16LE') };
+}
+const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
+
+function run(k, make) {
+  const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
+  const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };
+  const ui = { say: (t, c) => { said.push(t); if (LOG) console.log('   ', c || '', t); }, sfx() {}, doc() {}, note() {}, hurt() { die('бота ударило: ' + said.at(-1)); }, finish: () => { finished = true; }, auto: (a, f) => { answer = a; f(); answer = undefined; },
+    code: (o, cb) => cb(use(answer)), pick: (o, cb) => cb(use(answer)), form: (o, cb) => cb(use(answer)), master: (o, cb) => { if (o.score(use(answer))[0] !== 4) die('неверные цвета'); cb(); } };
+  const Q = make(lab['floor' + k], world, ui), P = Q.player, v = [0, 0, 0]; let dist = 0, ground = true;
+  Q.teleport = (p) => { P.p = p.slice(); v.fill(0); };
+  const DT = 0.05, cell = () => [Math.floor(P.p[0]), Math.floor(P.p[2])];
+  const tick = (wx = 0, wz = 0, speed = 5.6, jump = false) => {
+    v[0] = wx * speed; v[2] = wz * speed; P.vx = v[0]; if (jump && ground) v[1] = 8.4; v[1] -= 28 * DT; const a = P.p.slice(); const r = world.move(P.p, v, DT, P.sneak ? 1.5 : 1.8); ground = r.ground; P.air = !ground; P.speed = Math.hypot(P.p[0] - a[0], P.p[2] - a[2]) / DT; dist += P.speed * DT; Q.tick(DT); return r;
+  };
+  /** Дойти до точки по прямой (прыгая, если упёрлись). */
+  const to = (x, z, speed, eps = 0.12) => { for (let i = 0, stuck = 0; i < 400; i++) { const dx = x - P.p[0], dz = z - P.p[2], l = Math.hypot(dx, dz); if (l < eps) return true; const s = Math.min(speed || 5.6, l / DT), r = tick(dx / l, dz / l, s, stuck > 0); stuck = r.wall ? stuck + 1 : 0; if (stuck > 30) return false; } return false; };
+  const go = (goal, speed, low = 1) => {
+    const p = (low === 1 && world.path(cell(), goal, 0)) || world.path(cell(), goal, low); if (!p) return false;
+    for (const [x, z] of p) if (!to(x + 0.5, z + 0.5, speed)) die(`этаж ${k}: застрял у ${cell()} по пути к ${x},${z} (${P.p.map((q) => q.toFixed(2))})`);
+    return true;
+  };
+  const box = (e) => (typeof e.b === 'function' ? e.b() : e.b);
+  const sees = (e, x, y, z) => { const b = box(e), o = [x, y + 1.62, z], c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], d = c.map((q, i) => q - o[i]), l = Math.hypot(...d), n = d.map((q) => q / l), t = rayBox(o, n, b); if (t > REACH - 0.6 || world.ray(o, n, t + 0.01) < t - 0.3) return false;
+    for (const q of Q.ents) if (q !== e && (!q.on || q.on()) && rayBox(o, n, box(q)) < t - 0.01) return false; return true; };
+  const reach = (id) => { const e = Q.byId.get(id); if (!e) die('нет предмета ' + id); if (e.on && !e.on()) die('предмет недоступен: ' + id); if (sees(e, ...P.p)) return e; if (!go((x, z) => sees(e, x + 0.5, 1, z + 0.5))) { const seen = new Set(); world.path(cell(), (x, z) => { seen.add(x + ',' + z); return false; }, 1); for (let z = 53; z < 75; z++) console.log(Array.from({ length: 100 }, (_, x) => (seen.has(x + ',' + z) ? 'o' : world.free(x, z, 1) ? '.' : '#')).join('')); die(`этаж ${k}: не дойти до «${id}» из ${cell()}`); } if (!sees(e, ...P.p)) { const c = cell(); to(c[0] + 0.5, c[1] + 0.5, 1, 0.01); } if (!sees(e, ...P.p)) die('не видно ' + id + ' из ' + P.p.map((q) => q.toFixed(2))); return e; };
+  const use_ = (id, ans) => { reach(id); Q.act([id, ans]); tick(); };
+  const wait = (f, max = 30) => { for (let t = 0; t < max; t += DT) { if (f()) return; tick(); } die('не дождался'); };
+  const L = lab['floor' + k], Z = L.puzzle;
+  const special = {
+    SIMON() { for (let r = 0; r < 3; r++) { if (!r) use_('simStart'); wait(() => Q.simonReady()); for (const i of Z.simon.slice(0, [3, 5, 7][r])) { use_('pad' + i); for (let q = 0; q < 6; q++) tick(); } } if (!Q.S.contact) die('лампы не пройдены'); },
+    plate() { go([115, 4]); to(115.5, 4.5); to(116, 3.5, 4); for (const x of [119, 122, 125]) { to(x - 2.3, 3.5, 4); for (let i = 0; i < 40 && P.p[0] < x - 0.6; i++) tick(1, 0, 5, i === 0); to(x, 3.5, 4); } if (P.p[1] < 4.5) die(`полки не допрыгнуть: ${P.p.map((q) => q.toFixed(2))}`); use_('plate'); go([122, 6]); },
+    STORE() { const p = Z.store.path; for (let i = 1; i < p.length; i++) { Q.storeMove(p[i - 1], p[i]); for (let q = 0; q < 30; q++) tick(); } },
+    CABLES() { for (let i = 0; i < 6; i++) { const w = Z.cables[i].way; reach(`cl${i}_0`); go(w[0]); Q.act('cl' + i + '_0'); for (const [x, z] of w.slice(1)) if (!to(x + 0.5, z + 0.5)) die('кабель: застрял'); if (!Q.cableDone(i)) die(`кабель ${i} не лёг: ${said.at(-1)}`); } },
+    MINES() { for (const [x, y, safe] of Z.mines.order) { const id = x + y * Z.mines.w; if (safe && !Q.S.stone.includes(id)) use_('st' + id); else if (!safe) Q.byId.get('st' + id).alt(); } },
+    PIPES() { for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) while (!Q.S.steam && Q.S.rot[y][x] % 4) use_(`pp${x}_${y}`); if (!Q.S.steam) die('трубы не сошлись'); },
+    CART() { Z.cart.good.forEach((b, i) => { if (b) use_('sw' + i); }); use_('launch'); wait(() => Q.S.rubE, 60); },
+    SWITCHES() {
+      use_('switch0'); const t0 = Q.now, f = Z.fans; go([f[0].x + 3, f[0].y]);
+      f.forEach((q, i) => { go([q.x + 2, q.y]); wait(() => Q.fanOpen(i)); to(q.x - 1, q.y + 0.5, 5.6); }); use_('switch1'); console.log(`   от рубильника до рубильника: ${(Q.now - t0).toFixed(0)} с из ${Z.limit}`);
+      for (const i of [2, 1, 0]) { const q = f[i]; go([q.x - 2, q.y]); wait(() => Q.fanOpen(i)); to(q.x + 2.5, q.y + 0.5, 5.6); }
+    },
+    SCULK() { go([150, 20]); for (const [x, z] of Z.wool.slice().reverse()) if (!to(x + 0.5, z + 0.5, 5.6)) die('разлом: застрял'); if (Q.S.noise > 30) die('тропа шумит'); for (let i = 0; i < 80 && !finished; i++) tick(1, 0.1, 3); },
+  };
+  Q.tick(DT);
+  for (const s of Q.steps) {
+    if (s.done()) { if (LOG) console.log('уже', s.id); continue; } const t = Q.now;
+    for (const a of s.bot) { const id = Array.isArray(a) ? a[0] : a; if (typeof a === 'function') a(); else if (special[id] && !(id === 'plate' && k === 2)) special[id](); else use_(id, Array.isArray(a) ? a[1] : undefined); }
+    for (let i = 0; i < 60 && !s.done(); i++) tick(); if (!s.done()) die(`этаж ${k}: шаг «${s.title}» не засчитан. ${said.slice(-2).join(' | ')}`);
+    console.log(`  ${s.title}: ${(Q.now - t).toFixed(0)} с`);
+  }
+  if (!finished) die('нет финала'); console.log(`Этаж ${k} пройден: ${Q.steps.length} шагов, ${Math.round(dist)} блоков, ${Math.floor(Q.now / 60)} мин ${Math.round(Q.now % 60)} с без раздумий\n`);
+  // пропуск любого шага из меню не должен ломать этаж
+  const skipWorld = new World(load(`lab__floor${k}.bin`), L), Q2 = make(L, skipWorld, ui); Q2.teleport = () => {}; Q2.tick(DT);
+  for (const s of Q2.steps) { if (!s.done()) { Q2.skip(s); Q2.tick(DT); } if (!s.done() && s.id !== 'sculk') die('пропуск не сработал: ' + s.id); }
+}
+run(1, floor1); run(2, floor2); console.log('Оба этажа проходятся.');

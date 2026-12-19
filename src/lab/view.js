@@ -14,7 +14,7 @@ const MODEL_YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];      // модель:
 const DIRV = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 const MODELS = { monitor: 'Монитор', screen_data: 'Экран с графиками', screen_map: 'Экран с картой', cabinet: 'Картотека', server: 'Серверная стойка', tank: 'Баллоны', hazmat: 'Костюм химзащиты', tube: 'Трубка с реагентом' };
 const SELF = new Set(['screen_data', 'screen_map', 'tube', 'monitor', 'server']);
-const CUT = 4;                                                  // в обзоре сверху видно всё ниже этой высоты
+const CUT = 4;                                                  // в обзоре сверху мебель и проёмы видно ниже этой высоты, стены — целиком, до потолка
 
 const FRAG = (body) => `
   precision highp sampler2DArray; precision highp sampler3D;
@@ -85,7 +85,13 @@ export class LabView {
     this.light(L, pal, grid, at, W, H, D, y0);
     const mats = { opaque: this.blockMat(0), glass: this.blockMat(0.3, true), glow: this.blockMat(0.22) };
     this.high = new THREE.Group(); root.add(this.high);
-    for (const [group, kept] of [[root, (x, y) => y < CUT], [this.high, (x, y) => y >= CUT]]) { const parts = meshBlocks(cur, vis, kept, atlas); for (const k in parts) { const g = parts[k].geometry(); if (g) { const m = new THREE.Mesh(g, mats[k]); if (k === 'glass') m.renderOrder = 3; group.add(m); } } }
+    // до какой высоты столбик виден в обзоре: стена — без верхнего блока (он вровень с потолком), пол комнаты — без ламп и балок, проём — без перемычки
+    const doors = new Set((L.doors || []).flatMap(({ box: [a, b, c, d] }) => { const o = []; for (let z = b; z <= d; z++) for (let x = a; x <= c; x++) o.push(z * W + x); return o; }));
+    const open = new Uint8Array(W * D).fill(6), topY = new Uint8Array(W * D);
+    for (let i = 0; i < data.n; i++) { const c = data.z[i] * W + data.x[i]; if (data.y[i] > topY[c]) topY[c] = data.y[i]; }
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const c = L.grid[z][x]; open[z * W + x] = c === '.' || c === 'W' ? CUT + 1 : doors.has(z * W + x) ? CUT : Math.max(6, topY[z * W + x]); }
+    const below = (x, y, z) => y < (x < 0 || z < 0 || x >= W || z >= D ? CUT : open[z * W + x]);
+    for (const [group, kept] of [[root, below], [this.high, (x, y, z) => !below(x, y, z)]]) { const parts = meshBlocks(cur, vis, kept, atlas); for (const k in parts) { const g = parts[k].geometry(); if (g) { const m = new THREE.Mesh(g, mats[k]); if (k === 'glass') m.renderOrder = 3; group.add(m); } } }
     // неподвижная мебель и части без анимации — одной сеткой
     const low = new Buf(), top = new Buf(), glassy = new Buf(); for (const b of L.boxes) this.quads(/glass/.test(b[6]) ? glassy : b[1] >= CUT + 0.2 ? top : low, b);
     this.dyn = []; for (const d of Q.dyn) { if (!d.get) { for (const b of d.boxes) this.quads(b[1] >= CUT + 0.2 ? top : low, b, d.at); continue; } this.dyn.push(this.group(d)); }

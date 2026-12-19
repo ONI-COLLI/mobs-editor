@@ -124,4 +124,5 @@ await model({ name: 'keyrack', title: 'Ключница' }, 256, [
     ['plate' + (i + 1), [x - 1, 25, -1.5], [2, 3, 0.5], brass, { noise: 3 }],
     ['hook' + (i + 1), [x - 0.5, 26, -3.5], [1, 1, 2], brass, { noise: 3 }], ['tip' + (i + 1), [x - 0.5, 26, -4], [1, 2, 0.5], '#e2bd66', { noise: 3 }]]),
 ]);
+await (await import('./models_art.mjs')).default({ OUT, ROOT, Doc, createAPI, rnd, pixels });
 console.log(fs.readdirSync(OUT).join('\n'));

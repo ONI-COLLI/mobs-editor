@@ -275,7 +275,10 @@ def floor1():
                 if free(cx, cz): F.put(cx, cz, 1, 1, f, chair('gray_wool' if i % 2 else 'black_wool'))
         elif k == 'bed': q(bed(W, D, 'light_blue_wool' if rid == 'medbay' else blankets[i % 4]), .6)
         elif k == 'shelf':
-            if rid == 'library': q([(0, 0, 0, W, 3, D, 'bookshelf'), (-.04, 3, -.04, W + .04, 3.1, D + .04, 'dark_oak_planks')], 3.1)
+            if rid == 'library':  # стеллаж с двух сторон: каркас, перегородка посередине, книги — модели секциями по блоку
+                q([(0, 0, 0, .08, 3.1, D, 'dark_oak_planks'), (W - .08, 0, 0, W, 3.1, D, 'dark_oak_planks'), (.08, 0, .46, W - .08, 3.1, .54, 'spruce_planks')] + [(.08, y, 0, W - .08, y + .08, D, 'dark_oak_planks') for y in (0, .75, 1.5, 2.25, 3.02)], 3.1)
+                for side, lz in ((f, .54), ((f + 2) % 4, .46)):
+                    for a in range(W): b, c = tr(a + .5, lz); F.model(f'books_{(a * 3 + x + side) % 4 + 1}', b, 1, c, side)
             else: q(shelf(W, D, FILES if rid in ('archive', 'director', 'medbay') else TOOLS if rid in ('armory', 'workshop') else BOXES), 2.6)
         elif k == 'rug': q([(0, 0, 0, W, .05, D, 'gray_wool'), (.5, .05, .5, W - .5, .06, D - .5, 'cyan_wool')])
         elif k == 'terminal': q([(0, 0, .1, W, .95, .95, 'smooth_quartz'), (0, .95, .05, W, 1.05, 1, 'gray_concrete')], 1.05); mon(.7, 2.05); mon(W - .7, 2.05)
@@ -335,7 +338,7 @@ def floor1():
                     if F.at(a, b) == '.' and (a, b) not in keep:
                         F.put(a, b, 1, 1, f, [(.1, .42, .25, .9, .52, .85, 'light_gray_concrete'), (.1, .52, .15, .9, 1.1, .25, 'light_gray_concrete'), (.15, 0, .3, .2, .42, .8, 'iron_block'), (.8, 0, .3, .85, .42, .8, 'iron_block')]); F.solid(a, 1, b, a + 1, 1.5, b + 1)
     # экраны на стенах, светящиеся трубки, крупные надписи
-    for m, x, y, z, f in (('screen_map', 11.4, 2.5, 61.1, SOUTH), ('screen_data', 91, 2.5, 33.1, SOUTH), ('screen_map', 109, 2.5, 33.1, SOUTH), ('screen_data', 97.9, 2.5, 11, WEST), ('screen_data', 43, 2.6, 59.9, NORTH), ('screen_map', 153.9, 2.6, 5, WEST)):
+    for m, x, y, z, f in (('screen_map', 1.1, 2.5, 66.5, EAST), ('screen_data', 91, 2.8, 33.1, SOUTH), ('screen_map', 109, 2.5, 33.1, SOUTH), ('screen_data', 97.9, 2.5, 11, WEST), ('screen_data', 39.5, 2.6, 59.9, NORTH), ('screen_map', 153.9, 2.6, 5, WEST)):
         F.model(m, x, y, z, f); F.light(int(x), 3, int(z), (3, 10, 10))
     for x, z, f in ((85.1, 36.5, EAST), (85.1, 44.5, EAST), (115.9, 36.5, WEST), (115.9, 44.5, WEST), (85.1, 20.5, EAST)): F.model('tube', x, 2, z, f); F.light(int(x), 3, int(z), (3, 13, 5))
     F.label(100, 5.35, 33.06, SOUTH, '1A', h=1.1, c='#e9f1f4'); F.label(37.06, 4.8, 33, EAST, 'ЛАБОРАТОРИЯ', h=.8, c='#39414a'); F.label(11.5, 5.3, 59.94, NORTH, 'ОХРАНА', h=.8, c='#f0b429'); F.label(130.5, 5, 45.06, SOUTH, 'СТОЛОВАЯ', h=.7, c='#39414a')

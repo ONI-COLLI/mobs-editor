@@ -1,6 +1,7 @@
 // Лаборатория, первый этаж: предметы, загадки и шаги. Числа и ответы — из lab.json (их проверил генератор плана).
 import { createQuest, SOUTH, WEST, NORTH, EAST } from './quest.js';
 import { placeBooks } from './books.js';
+import { placeLibrary } from './library.js';
 
 const table = (head, rows) => `<table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 const list = (a) => `<ul>${a.map((t) => `<li>${t}</li>`).join('')}</ul>`;
@@ -45,8 +46,7 @@ export function floor1(L, world, ui, saved) {
   paper('passes', 'Доска пропусков', box(pa, 2, 0.8, 0.08, 3, 1.5, 0.14), 'Сданные пропуска', '<p>На доске висит один пропуск: <b>Дорн, 7064</b>. Приписка: «ушёл через служебную дверь, пропуск сдал, в журнале не отметился».</p>', { note: 'Дорн ушёл, его пропуск сдан' });
   deskPaper('garage', prop('desk', 15, 16), 0.7, 'Лист выезда', 'Гараж: выезд', '<p>09:30, серый фургон. За рулём: <b>Сыч</b>. Обратно не возвращался.</p>', { note: 'Сыч уехал на фургоне' });
   const cal = prop('calendar'), cb = wall(cal.x + 0.5, 2, 61, SOUTH, 0.9, 1.1, 0.06);
-  paper('cal', 'Календарь', cb, 'Календарь', `<p>Сегодня <b>${P.day}-е</b>. Число обведено.</p>`, { note: `Сегодня ${P.day}-е число` });
-  text(front(cb, SOUTH, 0.45), SOUTH, 0.6, String(P.day), { c: '#c8342a' });
+  paper('cal', 'Календарь', cb, 'Календарь', `<p>Сегодня <b>${P.day}-е</b>. Число обведено.</p>`, { note: `Сегодня ${P.day}-е число`, model: ['calendar', cal.x + 0.5, 2, 61, SOUTH] });
   const rb = wall(25.5, 1.9, 61, SOUTH, 2.4, 1.5, 0.06);
   paper('roster', 'График дежурств', rb, 'График дежурств на КПП', `<p>Дежурные сменяются по кругу, начиная с 1-го числа:</p><p><b>${P.duty.join(' → ')} → ${P.duty[0]} → …</b></p>${table([1, 2, 3, 4, 5, 6, '…'], [[...P.duty, ...P.duty, '…']])}<p>Жетон дежурного лежит в его чемодане на досмотре.</p>`, { note: 'Дежурят по кругу с 1-го числа: ' + P.duty.join(', ') });
   text(front(rb, SOUTH, 0.8), SOUTH, 0.3, 'ДЕЖУРСТВА', { c: '#1c1f24' });
@@ -141,8 +141,7 @@ export function floor1(L, world, ui, saved) {
   paper('menu', 'Меню', mn, 'Меню столовой на две недели', `${table(['День', 'Нечётная неделя', '№', 'Чётная неделя', '№'], P.menu)}`, { note: 'Меню висит в столовой: недели чередуются, у блюд есть номера' });
   text(front(mn, SOUTH, 0.75), SOUTH, 0.5, 'МЕНЮ', { c: '#1c1f24' });
   const wk = wall(149, 2.1, 45, SOUTH, 0.9, 1, 0.06);
-  paper('week', 'Календарь кухни', wk, 'Календарь кухни', `<p>Идёт <b>${P.week}-я</b> неделя года.</p>`, { note: `Сейчас ${P.week}-я неделя` });
-  text(front(wk, SOUTH, 0.6), SOUTH, 0.26, 'НЕДЕЛЯ', { c: '#1c1f24' }); text(front(wk, SOUTH, 0.25), SOUTH, 0.42, String(P.week), { c: '#c8342a' });
+  paper('week', 'Календарь кухни', wk, 'Календарь кухни', `<p>Идёт <b>${P.week}-я</b> неделя года.</p>`, { note: `Сейчас ${P.week}-я неделя`, model: ['week', 149, 2.1, 45, SOUTH] });
   const fg = prop('fridge'), mg = box(fg, 1.25, 1.65, 0.97, 1.7, 2.0, 1.02);
   paper('magnet', 'Магниты на холодильнике', mg, 'Холодильник', `<p>Два магнита-цифры: <b>${[...P.magnet].join(' и ')}</b>.</p>`, { note: `Магниты на холодильнике: ${P.magnet}`, tint: '#e8c53a' });
   text(front(mg, SOUTH), SOUTH, 0.26, P.magnet, { c: '#1c1f24' });
@@ -170,9 +169,9 @@ export function floor1(L, world, ui, saved) {
   });
   const COAT = ['#dfe6e8', '#cfd8d2', '#e6dfd0', '#d2dbe6'];
   P.tags.forEach(([n, day], i) => {
-    const x = 164.15 + i * 0.86, b = [x, 1.6, 73.35, x + 0.66, 3.15, 73.65];
-    draw([[...b, 'white_wool', COAT[i % 4]], [x + 0.3, 3.15, 73.47, x + 0.36, 3.42, 73.53, 'iron_block']], () => ({ show: !(S.bedkey && n === P.tag) }));
-    for (const f of [NORTH, SOUTH]) text(front(b, f, 0.7), f, 0.28, () => (S.bedkey && n === P.tag ? null : `${n} ${day}`), { c: '#1c1f24', bg: '#e9c86a' });
+    const x = 164.15 + i * 0.86, b = [x, 1.6, 73.35, x + 0.66, 3.15, 73.65], tag = [x + 0.08, 2.4, 73.33, x + 0.58, 2.92, 73.67];
+    draw([[...b, 'white_wool', COAT[i % 4]], [x + 0.3, 3.15, 73.47, x + 0.36, 3.42, 73.53, 'iron_block'], [...tag, 'white_concrete', '#e9c86a']], () => ({ show: !(S.bedkey && n === P.tag) }));
+    for (const f of [NORTH, SOUTH]) for (const [s, up, hh] of [[String(n), 0.7, 0.2], [day, 0.25, 0.18]]) text(front(tag, f, up), f, hh, () => (S.bedkey && n === P.tag ? null : s), { c: '#1c1f24' });
     ent({ id: 'tag' + n, name: `Халат, бирка ${n}, ${day}`, b: grow(b, 0.03), on: () => !(S.bedkey && n === P.tag), use() {
       if (S.bedkey) { ui.say('Ключ уже у вас'); return; } if (!S.receipt) { ui.say('Без квитанции халат не выдать', 'bad'); ui.sfx('bad'); return; } if (Q.busy()) return;
       if (n === P.tag) { S.bedkey = 1; Q.take('Квитанция «2?8, Вт»'); Q.give('Ключ от спальни'); } else Q.bad('Бирка не подходит к квитанции.', 5);
@@ -182,7 +181,8 @@ export function floor1(L, world, ui, saved) {
   // ================= зеркала, библиотека, спальни
   L.props.filter((p) => p.k === 'mirror').forEach((p, i) => {
     const b = box(p, 0.15, 1.35, 0.06, 1.85, 2.45, 0.1);
-    draw([...b, 'white_concrete', '#c9dbe2'], () => ({ show: !S.mir[i] })); text(front(b, p.f), p.f, 0.42, () => (S.mir[i] ? P.mirrors[i] : null), { c: '#16323c' });
+    const m = box(p, 1, 0, 0, 1, 0, 0), at = [m[0], 1, m[2], p.f];   // надпись нарисована на самом стекле: tools/lab/models_art.mjs
+    Q.thing(['mirror_fog', ...at], () => !S.mir[i]); Q.thing(['mirror_' + (i + 1), ...at], () => !!S.mir[i]);
     ent({ id: 'mir' + i, name: () => (S.mir[i] ? `Зеркало: «${P.mirrors[i]}»` : 'Запотевшее зеркало'), b: grow(b, 0.1), use() { S.mir[i] = 1; ui.sfx('paper'); Q.note(`На зеркале №${i + 1}: «${P.mirrors[i]}»`); ui.say(`Проступила надпись: «${P.mirrors[i]}»`); } });
   });
   deskPaper('beds', prop('desk', 147, 42), 1.2, 'План расселения', 'План расселения, спальни 1–6', `${list(P.bedRules)}<p>Живут: Вершинин, Кантор, Лисина, Мельник, Рябова, Юдин. По одному в комнате. Номера идут подряд от входа из северного конца коридора.</p>`, { note: 'Расселение: ' + P.bedRules.join('; ') });
@@ -362,6 +362,6 @@ export function floor1(L, world, ui, saved) {
     { id: 'brake', title: 'Тормоз лифта', goal: 'Опустите три рычага за лифтами за 25 секунд', hint: 'Входы из южного коридора: два щитка и лебёдка между ними. Начните с крайнего.', done: () => S.brakeOff, bot: ['brake0', 'brake1', 'brake2'] },
     { id: 'lift', title: 'Лифт вниз', goal: 'Откройте картой лифт 1 и нажмите «−1»', hint: 'Считыватель в холле справа от двери лифта 1, если стоять к ней лицом.', done: () => S.down, bot: ['readLift', 'down'] },
   );
-  placeBooks(Q, 0);
+  placeBooks(Q, 0); placeLibrary(Q);
   return Q;
 }

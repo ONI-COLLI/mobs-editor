@@ -10,6 +10,7 @@ import { World, REACH, rayBox } from '../../src/lab/world.js';
 import { floor1 } from '../../src/lab/floor1.js';
 import { floor2 } from '../../src/lab/floor2.js';
 import { BOOKS } from '../../src/lab/books.js';
+import { LIBRARY } from '../../src/lab/library.js';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/structures'), LOG = process.argv.includes('--log');
 const lab = JSON.parse(fs.readFileSync(path.join(DIR, 'lab.json'), 'utf8'));
@@ -64,11 +65,14 @@ function run(k, make) {
   for (const s of Q.steps) if (s.at && !world.free(Math.floor(s.at[0]), Math.floor(s.at[1]))) die(`начало шага «${s.title}» внутри стены`);
   for (const b of BOOKS[k - 1]) { const q = box(Q.byId.get('book_' + b.id)), c = [0, 1, 2].map((i) => Math.floor((q[i] + q[i + 3]) / 2)); if (world.block(...c)?.solid) die('книга в стене: ' + b.title); }
   for (const s of Q.steps) {
-    if (s.done()) { if (LOG) console.log('уже', s.id); continue; } const t = Q.now; for (const b of BOOKS[k - 1]) if (b.step === s.id) use_('book_' + b.id);
+    if (s.done()) { if (LOG) console.log('уже', s.id); continue; } const t = Q.now; for (const b of BOOKS[k - 1]) if (b.step === s.id) use_('book_' + b.id); if (s.id === 'bed') for (const b of LIBRARY) use_(b.id);
     for (const a of s.bot) { const id = Array.isArray(a) ? a[0] : a; if (typeof a === 'function') a(); else if (special[id] && !(id === 'plate' && k === 2)) special[id](); else use_(id, Array.isArray(a) ? a[1] : undefined); }
     for (let i = 0; i < 60 && !s.done(); i++) tick(); if (!s.done()) die(`этаж ${k}: шаг «${s.title}» не засчитан. ${said.slice(-2).join(' | ')}`);
     console.log(`  ${s.title}: ${(Q.now - t).toFixed(0)} с`);
   }
+  if (k === 1 && Q.S.lib.length !== LIBRARY.length) die('не все тома библиотеки прочитаны');
+  for (const d of L.doors || []) if (d.mech && Q.opened(d.id)) { const [a, b, c, e] = d.box, x = (a + c) >> 1, z = (b + e) >> 1; for (const [X, Z] of d.axis === 'x' ? [[x, b - 1], [x, e + 1]] : [[a - 1, z], [c + 1, z]]) if (!world.block(X, 2, Z) && !Q.colliders().some((q) => q[0] <= X && q[3] > X && q[2] <= Z && q[5] > Z)) die(`дыра у двери ${d.id}: ${X},${Z}`); }
+  for (const m of L.models) if (/screen/.test(m[0])) for (const d of L.doors || []) { const [a, b, c, e] = d.box, s = m[4] % 2, p = s ? m[3] : m[1], q = s ? m[1] : m[3]; if (p + 1.5 > (s ? b : a) && p - 1.5 < (s ? e : c) + 1 && q > (s ? a : b) - 1 && q < (s ? c : e) + 2) die(`экран загораживает проход ${d.id}`); }
   if (!finished) die('нет финала'); if (Q.S.books.length !== BOOKS[k - 1].length) die('не все книги найдены'); console.log(`Этаж ${k} пройден: ${Q.steps.length} шагов, ${Math.round(dist)} блоков, ${Math.floor(Q.now / 60)} мин ${Math.round(Q.now % 60)} с без раздумий\n`);
   // пропуск любого шага из меню не должен ломать этаж
   const skipWorld = new World(load(`lab__floor${k}.bin`), L), Q2 = make(L, skipWorld, ui); Q2.teleport = () => {}; Q2.tick(DT);

@@ -45,7 +45,7 @@ export function createQuest(L, world, ui, saved) {
   Q.ok = (t) => { ui.sfx('ok'); if (t) ui.say(t, 'ok'); };
   /** Бумага: лежит или висит, при чтении ставит флаг и пишет строку в блокнот. */
   Q.paper = (id, name, b, title, html, o = {}) => {
-    Q.draw([...b, o.block || 'white_concrete', o.tint || '#f2ead2']);
+    if (o.model) Q.thing(o.model, () => true); else Q.draw([...b, o.block || 'white_concrete', o.tint || '#f2ead2']);
     Q.ent({ id, name, b: Q.grow(b, 0.12), use() { S[id] = 1; if (o.note) Q.note(o.note); ui.sfx('paper'); ui.doc({ title, html: typeof html === 'function' ? html() : html }); o.then?.(); }, on: o.on });
   };
   /** Записка в осях предмета: плашмя на столе. */
@@ -59,10 +59,11 @@ export function createQuest(L, world, ui, saved) {
     const cell = (k, y, h, b) => (along ? [line, y, a0 + k, line + 1, y + h, a0 + k + 1, b] : [a0 + k, y, line, a0 + k + 1, y + h, line + 1, b]);
     let t0 = S.open[id] ? -99 : null; const since = () => { if (!S.open[id]) { t0 = null; return -1; } t0 ??= Q.now; return Q.now - t0; };
     for (let k = 0; k < n; k++) {
-      const s = k < half ? -1 : 1, way = s < 0 ? half : n - half, band = k % 2 ? 'black_concrete' : 'yellow_concrete';
+      const s = k < half ? -1 : 1, way = s < 0 ? half : n - half, band = k === half - 1 || k === half ? 'yellow_concrete' : 'black_concrete';
       const col = mech ? [cell(k, 1, 1, 'iron_block'), cell(k, 2, 1, band), cell(k, 3, 1, 'iron_block')] : [cell(k, 1, 1, 'iron_block'), cell(k, 2, 1, 'light_blue_concrete'), cell(k, 3, 1, 'iron_block')];
-      Q.draw(col, () => { const t = since(); if (!mech) return { show: t < 0.12 * (Math.abs(k - half) + 1) }; const d = t < 0 ? 0 : s * Math.min(way, Math.floor(t / 0.3) + 1); return { p: along ? [0, 0, d] : [d, 0, 0], sp: 14, show: t < way * 0.3 + 1.5 }; });
+      Q.draw(col, () => { const t = since(); if (!mech) return { show: t < 0.12 * (Math.abs(k - half) + 1) }; const d = t < 0 ? 0 : s * Math.min(way, Math.floor(t / 0.3) + 1); return { p: along ? [0, 0, d] : [d, 0, 0], sp: 14, show: t < way * 0.3 + 1.5 || k === half - 1 || k === half }; });   // две средние колонны встают в пазы стены и закрывают их
     }
+    if (mech) for (const k of [-1, n]) Q.solids.push(() => (S.open[id] ? cell(k, 1, 3, '').slice(0, 6) : null));
     Q.solids.push(() => (S.open[id] ? null : along ? [line, 1, a0, line + 1, 4, a0 + n] : [a0, 1, line, a0 + n, 4, line + 1]));
   };
   /** Панель у двери: коробочка на стене с лампой. */

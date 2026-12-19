@@ -8,11 +8,11 @@ import { libFile } from '../libapi.js';
 import { colorOf } from '../structblocks.js';
 import { Buf, FACES, SHADE, meshBlocks, noiseTexture, paletteInfo, rgbOf } from '../structmesh.js';
 import { UP } from './quest.js';
+import { MODELS } from './modelnames.js';
 
 const YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2];            // надпись: плоскость смотрит на +Z
 const MODEL_YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];      // модель: перёд — север
 const DIRV = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-const MODELS = { monitor: 'Монитор', screen_data: 'Экран с графиками', screen_map: 'Экран с картой', cabinet: 'Картотека', server: 'Серверная стойка', tank: 'Баллоны', hazmat: 'Костюм химзащиты', tube: 'Трубка с реагентом', keyrack: 'Ключница', key_1: 'Ключ латунный', key_2: 'Ключ стальной', key_3: 'Ключ медный', key_4: 'Ключ чёрный' };
 const SELF = new Set(['screen_data', 'screen_map', 'tube', 'monitor', 'server']);
 const CUT = 4;                                                  // в обзоре сверху мебель и проёмы видно ниже этой высоты, стены — целиком, до потолка
 

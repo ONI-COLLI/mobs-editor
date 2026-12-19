@@ -78,14 +78,6 @@ await model({ name: 'tank', title: 'Баллоны' }, 128, [
   ['tall', [-7, 0, -3], [6, 24, 6], '#3f7a8a', { north: [['......', '......', '......', '......', '......', 'yyyyyy', 'kkyykk', 'yyyyyy'], {}] }], ['cap1', [-5, 24, -1], [2, 4, 2], C.steel], ['valve1', [-6, 26, -2], [4, 1, 4], C.red],
   ['low', [1, 0, -2], [6, 18, 6], '#9a4034', { north: [['......', '......', '......', 'wwwwww'], {}] }], ['cap2', [3, 18, 0], [2, 3, 2], C.steel], ['strap', [-8, 12, -4], [16, 1, 8], C.grey],
 ]);
-await model({ name: 'hazmat', title: 'Костюм химзащиты' }, 128, [
-  ['plate', [-5, 0, -4], [10, 1, 8], C.grey], ['leg_r', [1, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}], south: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
-  ['leg_l', [-5, 1, -2], [4, 12, 4], C.yellow2, { north: [['', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk', 'kkkk'], {}] }],
-  ['torso', [-5, 13, -2.5], [10, 12, 5], C.yellow, { north: [['.....k....', '.....k....', '.kk..k....', '.kk..k....', '.....k....', '.....k....', 'kkkkkkkkkk'], {}] }],
-  ['arm_r', [5, 13, -2], [4, 12, 4], C.yellow, { bone: 'right', pivot: [6, 24, 0], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
-  ['arm_l', [-9, 13, -2], [4, 12, 4], C.yellow, { bone: 'left', pivot: [-6, 24, 0], north: [['', '', '', '', '', '', '', '', '', '', 'kkkk', 'kkkk'], {}] }],
-  ['hood', [-4.5, 25, -4.5], [9, 9, 9], C.yellow, { north: [['', '', '.kkkkkkk.', '.kbbbbbk.', '.kb##obk.', '.kboobbk.', '.kkkkkkk.'], {}] }], ['filter', [-1.5, 26, -6.5], [3, 3, 2], C.dark, { north: [['sks', 'ksk', 'sks'], {}] }], ['pack', [-4, 15, 2.5], [8, 9, 3], C.grey],
-]);
 await model({ name: 'tube', title: 'Трубка с реагентом' }, 128, [
   ['back', [-5, -2, 6], [10, 28, 2], C.grey], ['low', [-5, -2, 1], [10, 3, 5], C.steel], ['top', [-5, 23, 1], [10, 3, 5], C.steel],
   ['glass_r', [1, 1, 2], [3, 22, 3], '#2fd85a', { noise: 8, north: [Array.from({ length: 22 }, (_, y) => ['g..', '.w.', '...', 'w..', '..g', '...'][y % 6]), {}] }], ['glass_l', [-4, 1, 2], [3, 22, 3], '#2fd85a', { noise: 8, north: [Array.from({ length: 22 }, (_, y) => ['...', 'w..', '.g.', '...', '..w', 'g..'][y % 6]), {}] }],
@@ -125,4 +117,8 @@ await model({ name: 'keyrack', title: 'Ключница' }, 256, [
     ['hook' + (i + 1), [x - 0.5, 26, -3.5], [1, 1, 2], brass, { noise: 3 }], ['tip' + (i + 1), [x - 0.5, 26, -4], [1, 2, 0.5], '#e2bd66', { noise: 3 }]]),
 ]);
 await (await import('./models_art.mjs')).default({ OUT, ROOT, Doc, createAPI, rnd, pixels });
+// ---------- химзащита, мебель, обстановка
+const PZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/structures/lab.json'), 'utf8')).floor1.puzzle, put = (await import('./kit.mjs')).kit({ OUT, Doc, createAPI, rnd }), F = await import('./models_furniture.mjs');
+(await import('./models_hazmat.mjs')).default(put); F.default(put); (await import('./models_props.mjs')).default(put);
+PZ.cases.forEach((c, i) => F.suitcase(put, 'Чемодан ' + (i + 1), c)); F.suitcase(put, 'Чемодан открытый', PZ.cases[PZ.owners.indexOf('Орлов')], true);
 console.log(fs.readdirSync(OUT).join('\n'));

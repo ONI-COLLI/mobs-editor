@@ -30,7 +30,7 @@ export function floor1(L, world, ui, saved) {
     ent({ id: 'hook' + n, name: `Ключ с крючка ${n}`, b: grow(k, 0.12), on: () => S.key !== n && !S.k3, use() { S.key = n; ui.sfx('item'); ui.say(`Вы взяли ключ с крючка ${n}`); } });
   }
   const d3 = prop('desk', 26, 26), g2 = prop('desk', 24, 33);
-  text(front(box(d3, 0.2, 0.3, 1, 2.8, 0.75, 1.94), NORTH), NORTH, 0.4, 'СТОЛ №3', { c: '#fff', bg: '#23272c' });
+  text(front(box(d3, 2.15, 0.5, 1, 2.85, 0.72, 1.94), NORTH), NORTH, 0.17, 'СТОЛ №3', { c: '#fff', bg: '#23272c' });
   const journal = () => table(['Сотрудник', 'Вход', 'Выход', 'Пропуск'], P.journal.map((r) => [r[0], r[1], r[2] || '—', r[3]])) + '<p>На полях: «Код ворот — пропуск того, кто вошёл и до сих пор внутри».</p>';
   ent({ id: 'desk3', name: () => (S.k3 ? 'Журнал входа' : 'Ящик стола №3'), b: box(d3, 0.4, 0, 1.2, 2.6, 1.4, 2.1), use() {
     if (!S.k3) {
@@ -57,9 +57,9 @@ export function floor1(L, world, ui, saved) {
 
   // ================= досмотр
   P.cases.forEach((c, i) => {
-    const x = 23 + i * 2, b = [x - 0.1, 2.56, 54.2, x + 1.1, 3.06, 54.8];
-    draw([[...b, 'white_concrete', c], [x + 0.35, 3.06, 54.45, x + 0.65, 3.16, 54.55, 'gray_concrete']], () => ({ r: [S.token && i === P.owners.indexOf('Орлов') ? -0.2 : 0, 0, 0] }), [x + 0.5, 2.56, 54.5]);
-    for (const f of [NORTH, SOUTH]) text(front(b, f), f, 0.3, '№' + (i + 1), { c: '#fff' });
+    const x = 23 + i * 2, b = [x - 0.1, 1.56, 54.2, x + 1.1, 2.06, 54.8];
+    const open = () => !!S.token && i === P.owners.indexOf('Орлов'); Q.thing(['case_' + (i + 1), x + 0.5, 1.56, 54.5, NORTH], () => !open()); if (P.owners[i] === 'Орлов') Q.thing(['case_open', x + 0.5, 1.56, 54.5, NORTH], open);
+    for (const f of [NORTH, SOUTH]) text(front([b[0], 1.56, 54.19, b[3], 1.86, 54.81], f), f, 0.24, '№' + (i + 1), { c: '#1c1f24', bg: '#f2ead2' });
     ent({ id: 'case' + i, name: `Чемодан №${i + 1}, ${HEX[c]}`, b: grow(b, 0.1), use() {
       if (S.token) { ui.say('Жетон уже у вас'); return; } if (Q.busy()) return;
       if (P.owners[i] === 'Орлов') { S.token = 1; Q.give('Жетон дежурного'); } else { ui.sfx('siren'); Q.bad('Сирена! Чемодан чужой.', 8); }
@@ -116,7 +116,7 @@ export function floor1(L, world, ui, saved) {
 
   // ================= архив
   P.dossiers.forEach(([n, dep, boss], j) => {
-    const x = 40 + 4 * Math.floor(j / 3), z = 3 + (j % 3) * 1.8, b = [x - 0.1, 2.35, z, x + 0.1, 2.85, z + 0.36];
+    const x = 40 + 4 * Math.floor(j / 3), z = 3 + (j % 3) * 1.8, b = [x - 0.16, 2.0, z, x + 0.04, 2.56, z + 0.36];
     draw([[...b, 'white_concrete', dep === 'Охрана' ? '#7c8a4a' : '#b98a4a'], [b[0] + 0.02, b[1] + 0.3, z + 0.08, b[3] + 0.01, b[1] + 0.42, z + 0.28, 'white_concrete']]);
     ent({ id: 'dos' + j, name: `Досье: ${n}`, b: grow(b, 0.14), use() { S.dos = { ...S.dos, [j]: 1 }; ui.sfx('paper'); ui.doc({ title: 'Досье: ' + n, html: `<p>Отдел: <b>${dep}</b></p><p>Руководитель: <b>${boss || 'подчиняется дирекции'}</b></p><p class="dim">Прочитано: ${Object.keys(S.dos).length} из 12</p>` }); } });
   });
@@ -133,7 +133,7 @@ export function floor1(L, world, ui, saved) {
   // ================= три листа
   deskPaper('hr', prop('desk', 68, 50), 2.2, 'Анкета', 'Анкета сотрудника', `<p><b>${P.fio}</b></p><p>Должность: начальник лаборатории. Доступ: уровень 3.</p>`, { note: 'Полное имя начальника: ' + P.fio });
   const ms = prop('shelf', 53, 47);
-  paper('med', 'Медкарта Вершинина', box(ms, 1.6, 1.15, 0.7, 2.1, 1.75, 1.05), 'Медкарта', '<p>Вершинин А. П. Диета: <b>по вторникам суп</b>, порция та же, что номером стоит в меню.</p><p>Повторный приём: когда снова забудет код от шкафчика.</p>', { note: 'Медкарта: Вершинин ест суп по вторникам' });
+  paper('med', 'Медкарта Вершинина', box(ms, 1.6, 1.0, 0.62, 2.1, 1.6, 0.7), 'Медкарта', '<p>Вершинин А. П. Диета: <b>по вторникам суп</b>, порция та же, что номером стоит в меню.</p><p>Повторный приём: когда снова забудет код от шкафчика.</p>', { note: 'Медкарта: Вершинин ест суп по вторникам' });
   deskPaper('acc', prop('desk', 48, 73), 2.2, 'Ведомость', 'Ведомость на спецодежду', `<p>Вершинин А. П.: халат, 2 шт. Шкафчик <b>№${P.locker}</b> в раздевалке.</p><p>Код шкафчика: «номер блюда из меню и то, что на холодильнике».</p>`, { note: `Шкафчик Вершинина №${P.locker}. Код: номер блюда из меню + магнит на холодильнике` });
 
   // ================= столовая и часы
@@ -167,10 +167,9 @@ export function floor1(L, world, ui, saved) {
       ui.code({ title: `Шкафчик №${p.n}`, n: 3, html: '<p>Владелец: Вершинин А. П.</p>' }, (v) => { if (v === P.lockCode) { S.receipt = 1; Q.give('Квитанция «2?8, Вт»'); Q.note('Квитанция прачечной: номер 2?8, сдано во вторник'); } else Q.bad('Неверный код.', 5); });
     } });
   });
-  const COAT = ['#dfe6e8', '#cfd8d2', '#e6dfd0', '#d2dbe6'];
   P.tags.forEach(([n, day], i) => {
-    const x = 164.15 + i * 0.86, b = [x, 1.6, 73.35, x + 0.66, 3.15, 73.65], tag = [x + 0.08, 2.4, 73.33, x + 0.58, 2.92, 73.67];
-    draw([[...b, 'white_wool', COAT[i % 4]], [x + 0.3, 3.15, 73.47, x + 0.36, 3.42, 73.53, 'iron_block'], [...tag, 'white_concrete', '#e9c86a']], () => ({ show: !(S.bedkey && n === P.tag) }));
+    const x = 164.15 + i * 0.86, b = [x, 1.6, 73.35, x + 0.66, 3.15, 73.65], tag = [x + 0.08, 2.4, 73.29, x + 0.58, 2.92, 73.71];
+    const here = () => !(S.bedkey && n === P.tag); Q.thing(['robe_' + (i % 2 + 1), x + 0.33, 1.6, 73.5, SOUTH], here); draw([...tag, 'white_concrete', '#e9c86a'], () => ({ show: here() }));
     for (const f of [NORTH, SOUTH]) for (const [s, up, hh] of [[String(n), 0.7, 0.2], [day, 0.25, 0.18]]) text(front(tag, f, up), f, hh, () => (S.bedkey && n === P.tag ? null : s), { c: '#1c1f24' });
     ent({ id: 'tag' + n, name: `Халат, бирка ${n}, ${day}`, b: grow(b, 0.03), on: () => !(S.bedkey && n === P.tag), use() {
       if (S.bedkey) { ui.say('Ключ уже у вас'); return; } if (!S.receipt) { ui.say('Без квитанции халат не выдать', 'bad'); ui.sfx('bad'); return; } if (Q.busy()) return;

@@ -43,7 +43,7 @@ export function placeLibrary(Q) {
     Q.thing([look, x, 2.58, z, f], () => true); if (!k) return;
     const far = x + (f === 3 ? 0.5 : -0.5);
     Q.ent({ id: k.id, name: () => `Читать: «${k.title}»${read().includes(k.id) ? ' (прочитано)' : ''}`, b: [Math.min(x, far), 2.56, z - 0.14, Math.max(x, far), 3.2, z + 0.14], use() {
-      const r = read(); if (!r.includes(k.id)) { r.push(k.id); if (k.kind === 'draft') Q.note(`Библиотека: «${k.title}»`); } ui.sfx('paper');
+      const r = read(); if (!r.includes(k.id)) { r.push(k.id); } ui.sfx('paper');
       ui.doc({ title: k.title, html: k.pages.map((t) => `<p>${t}</p>`).join('') + `<p><i>${k.author}</i></p><p class="dim">Прочитано в библиотеке: ${r.length} из ${LIBRARY.length}</p>` });
     } });
   });

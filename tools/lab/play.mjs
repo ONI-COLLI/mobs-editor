@@ -10,6 +10,7 @@ import { World, REACH, rayBox } from '../../src/lab/world.js';
 import { floor1 } from '../../src/lab/floor1.js';
 import { floor2 } from '../../src/lab/floor2.js';
 import { BOOKS } from '../../src/lab/books.js';
+import { hidden } from '../../src/lab/diary.js';
 import { LIBRARY } from '../../src/lab/library.js';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/structures'), LOG = process.argv.includes('--log');
@@ -20,11 +21,12 @@ function load(file) {
   return { palette: head.palette, n, x: arr('readInt16LE'), y: arr('readInt16LE'), z: arr('readInt16LE'), p: arr('readUInt16LE') };
 }
 const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
+{ const w = lab.floor1.puzzle.word, got = [...hidden(1)].reverse().join(''); if (got !== w) die(`в дневнике спрятано «${got}», а пароль «${w}»`); if (hidden(0) !== 'НЕСПУСКАЙСЯ') die('послание жёлтых записей: ' + hidden(0)); }
 
 function run(k, make) {
   const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
   const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };
-  const ui = { say: (t, c) => { said.push(t); if (LOG) console.log('   ', c || '', t); }, sfx() {}, doc() {}, note() {}, hurt() { die('бота ударило: ' + said.at(-1)); }, finish: () => { finished = true; }, auto: (a, f) => { answer = a; f(); answer = undefined; },
+  const ui = { say: (t, c) => { said.push(t); if (LOG) console.log('   ', c || '', t); }, sfx() {}, doc() {}, diary() {}, hurt() { die('бота ударило: ' + said.at(-1)); }, finish: () => { finished = true; }, auto: (a, f) => { answer = a; f(); answer = undefined; },
     code: (o, cb) => cb(use(answer)), pick: (o, cb) => cb(use(answer)), form: (o, cb) => cb(use(answer)), master: (o, cb) => { if (o.score(use(answer))[0] !== 4) die('неверные цвета'); cb(); } };
   const Q = make(lab['floor' + k], world, ui), P = Q.player, v = [0, 0, 0]; let dist = 0, ground = true;
   Q.teleport = (p) => { P.p = p.slice(); v.fill(0); };

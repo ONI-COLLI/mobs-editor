@@ -1,17 +1,19 @@
-// Окна лаборатории: записки, кодовые панели, выбор, «цвета», блокнот, схема этажа, финал. Это же — интерфейс ui для сценария (quest.js).
+// Окна лаборатории: записки, кодовые панели, выбор, «цвета», блокнот, дневник, схема этажа, финал. Это же — интерфейс ui для сценария (quest.js).
 import { h } from '../util.js';
+import { store } from '../state.js';
+import { PAGES, parts, sketch, SW, SH, GOLD, RED } from './diary.js';
 
 const ZCOL = { entry: '#4a4138', admin: '#5a5140', hall: '#4b5560', wash: '#3f6a74', living: '#3f5a45', tech: '#4a4660', public: '#5d6b7a', lift: '#8a6a2a', R: '#4d4640', C: '#40385f', W: '#2c4d6a', P: '#6a4c2c', M: '#3a5644', K: '#5c4427', S: '#123f45', D: '#4c5962', V: '#424a52' };
 
 export function dialogs(G) {
   let dialog = null, auto, silent = false; const { shade, say, hurt, sfx } = G, Q = () => G.Q(), S = () => G.Q().S;
   const btn = (t, f, cls = 'btn') => h('button', { class: cls, onclick: f }, t), leaveBtn = () => btn('Отойти', () => close()), html = (t) => t && h('div', { class: 'lab-html', innerHTML: t }), row = (...k) => h('div', { class: 'lab-row' }, ...k);
-  function open(node, onkey) { dialog = { onkey }; shade.replaceChildren(node); shade.hidden = false; G.opened(); const f = node.querySelector('input,select'); if (f) setTimeout(() => f.focus(), 30); }
+  function open(node, onkey) { dialog = { onkey }; shade.replaceChildren(node); shade.hidden = false; G.opened(); const f = node.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus(), 30); }
   function close(relock = true) { if (!dialog) return; dialog = null; shade.hidden = true; shade.replaceChildren(); G.closed(relock); }
-  shade.addEventListener('pointerdown', (e) => { if (e.target === shade && shade.querySelector('.lab-paper, .wide, .map')) close(); });
+  shade.addEventListener('pointerdown', (e) => { if (e.target === shade && shade.querySelector('.lab-paper, .lab-diary, .wide, .map')) close(); });
 
   const ui = {
-    sfx: (n) => !silent && sfx(n), note() {},
+    sfx: (n) => !silent && sfx(n),
     say(t, cls = '') { if (silent) return; const m = h('div', { class: 'lab-msg ' + cls }, t); say.append(m); while (say.children.length > 3) say.firstChild.remove(); setTimeout(() => m.classList.add('out'), 4400); setTimeout(() => m.remove(), 5000); },
     hurt() { hurt.classList.remove('on'); void hurt.offsetWidth; hurt.classList.add('on'); },
     auto(a, f) { auto = a; silent = true; try { f(); } finally { silent = false; auto = undefined; } },
@@ -33,6 +35,13 @@ export function dialogs(G) {
       const put = (c) => { if (g.length >= o.n) return; g.push(c); sfx('click'); draw(); if (g.length < o.n) return; const r = o.score(g); hist.push([g, r]); rows.append(line([g, r])); rows.scrollTop = 1e5; g = []; setTimeout(draw, 250); if (r[0] === o.n) { close(); cb(); } else sfx('bad'); };
       open(h('div', { class: 'lab-panel' }, h('h3', null, o.title), h('div', { class: 'lab-html' }, `Нужны ${o.n} цвета по порядку, цвета могут повторяться. После каждой попытки видно, сколько угадано.`), rows, cur, h('div', { class: 'lab-colors' }, ...o.colors.map((c, i) => h('button', { style: { background: c }, 'aria-label': `Цвет ${i + 1}`, onclick: () => put(i) }))), row(btn('Стереть', () => { g.pop(); draw(); }), leaveBtn())), (e) => { if (+e.key >= 1 && +e.key <= o.colors.length) put(+e.key - 1); else if (e.key === 'Backspace') { g.pop(); draw(); } });
     },
+    /** Дневник начальника: разворот — две страницы, горящие буквы в тексте, рисунки карандашом. */
+    diary(n) {
+      if (silent) return; const pic = (k) => { const c = h('canvas', { width: SW, height: SH }), g = c.getContext('2d'); g.fillStyle = '#8a6a34'; sketch(k).forEach((l, y) => [...l].forEach((q, x) => q === '#' && g.fillRect(x, y, 1, 1))); return c; };
+      const turn = (k) => { if (n + k < 0 || n + k >= PAGES.length) return; sfx('paper'); ui.diary(n + k); };
+      const side = (e, k) => h('div', { class: 'side' }, e && h('h4', { style: { color: e[1] ? RED : GOLD } }, `Запись ${e[0]}`), ...(e ? e[2].split('\n').map((l) => h('p', null, ...parts(l).map((p) => (p.glow ? h('b', null, p.t) : p.t)))) : []), pic(k), h('small', null, k + 1));
+      open(h('div', { class: 'lab-diary' }, h('div', { class: 'spread' }, side(PAGES[n][0], n * 2), side(PAGES[n][1], n * 2 + 1)), row(h('button', { class: 'btn', disabled: !n, onclick: () => turn(-1) }, 'Назад'), h('button', { class: 'btn', disabled: n === PAGES.length - 1, onclick: () => turn(1) }, 'Дальше'), btn('Закрыть', () => close(), 'btn primary'))), (e) => { if (/^(ArrowRight|KeyD)$/.test(e.code)) turn(1); else if (/^(ArrowLeft|KeyA)$/.test(e.code)) turn(-1); });
+    },
     finish(n) { if (silent) return; G.finish(n); setTimeout(() => ending(n), 700); },
   };
 
@@ -41,12 +50,16 @@ export function dialogs(G) {
     open(h('div', { class: 'lab-panel' }, h('h3', null, first ? 'Первый этаж пройден' : 'Технический этаж пройден'), h('p', null, first ? `Время: ${t}. Лифт дёрнулся, погас свет, и кабина встала этажом ниже.` : `Время: ${t}. Лестница ведёт в шлюз лаборатории, дверь за спиной закрылась. Следующий этап ещё не построен.`),
       row(first && btn('Дальше, на технический этаж', () => { close(false); G.leave(); G.next(); }, 'btn primary'), btn('В обзор', () => { close(false); G.leave(); }, first ? 'btn' : 'btn primary'))));
   }
+  /** Блокнот: пустой, пишет в него сам игрок. Один на оба этажа, хранится в браузере отдельно от прохождения. */
   function notebook() {
-    const i = Q().stepIndex(), steps = Q().steps, notes = S().notes;
-    open(h('div', { class: 'lab-panel wide' }, h('h3', null, 'Блокнот'), h('div', { class: 'lab-cols' },
-      h('div', null, h('h4', null, 'Записи'), notes.length ? h('ul', null, ...notes.map((t) => h('li', null, t))) : h('p', { class: 'dim' }, 'Пусто')),
-      h('div', null, h('h4', null, `Шаги: ${i} из ${steps.length}`), h('div', { class: 'lab-steps' }, ...steps.map((s, k) => h('button', { class: s.done() ? 'done' : k === i ? 'now' : '', onclick: () => { close(); if (k === i) G.place(s); else G.jump(k); } }, h('span', null, k + 1), s.title))), h('p', { class: 'dim' }, 'Нажмите на шаг, чтобы перенестись к нему. Всё, что до него, решится само.'))),
-    row(btn('Закрыть', () => close(), 'btn primary'), i < steps.length - 1 && btn('Пропустить текущий шаг', () => { close(); G.jump(i + 1); }))));
+    const t = h('textarea', { class: 'lab-pad', spellcheck: false, placeholder: 'Пишите сюда всё, что пригодится: коды, имена, числа.', oninput: () => store.set('lab.pad', t.value) }); t.value = store.get('lab.pad', '');
+    open(h('div', { class: 'lab-panel wide' }, h('h3', null, 'Блокнот'), t, row(btn('Закрыть', () => close(), 'btn primary'), S().diary && btn('Открыть дневник', () => { sfx('paper'); ui.diary(0); }))));
+  }
+  function stepsList() {
+    const i = Q().stepIndex(), steps = Q().steps;
+    open(h('div', { class: 'lab-panel wide' }, h('h3', null, `Шаги: ${i} из ${steps.length}`),
+      h('div', { class: 'lab-steps' }, ...steps.map((s, k) => h('button', { class: s.done() ? 'done' : k === i ? 'now' : '', onclick: () => { close(); if (k === i) G.place(s); else G.jump(k); } }, h('span', null, k + 1), s.title))), h('p', { class: 'dim' }, 'Нажмите на шаг, чтобы перенестись к нему. Всё, что до него, решится само.'),
+      row(btn('Закрыть', () => close(), 'btn primary'), i < steps.length - 1 && btn('Пропустить текущий шаг', () => { close(); G.jump(i + 1); }))));
   }
   function map() {
     const L = Q().L, [W, D] = L.size, k = 5, c = h('canvas', { width: W * k, height: D * k, class: 'lab-map' }), g = c.getContext('2d'), secret = G.floor() === 1 && !S().board, known = (id) => !secret || /^(h1|t\d|safe|lift1)$/.test(id) || /^link/.test(id);
@@ -63,9 +76,9 @@ export function dialogs(G) {
   }
 
   return {
-    ui, close, notebook, map, open: () => !!dialog,
+    ui, close, notebook, stepsList, map, open: () => !!dialog,
     quiet(f) { silent = true; try { f(); } finally { silent = false; } },
     ask: (t, text, yes, f) => open(h('div', { class: 'lab-panel' }, h('h3', null, t), h('p', null, text), row(btn(yes, () => { close(); f(); }, 'btn primary'), btn('Отмена', () => close())))),
-    key(e, typing) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (!typing && /^(KeyE|Tab|KeyM)$/.test(e.code) && shade.querySelector('.lab-paper, .wide, .map')) { e.preventDefault(); close(); } else dialog.onkey?.(e); },
+    key(e, typing) { if (e.key === 'Escape' || (e.code === 'Tab' && shade.querySelector('.lab-pad'))) { e.preventDefault(); close(); } else if (!typing && /^(KeyE|Tab|KeyM)$/.test(e.code) && shade.querySelector('.lab-paper, .lab-diary, .wide, .map')) { e.preventDefault(); close(); } else dialog.onkey?.(e); },
   };
 }

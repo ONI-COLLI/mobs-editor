@@ -45,3 +45,9 @@
 .sx-viewer.lab-host { height: calc(100vh - 120px); min-height: 460px; }
 @container (max-width: 700px) { .lab-cols { grid-template-columns: 1fr; } .lab-keys { display: none; } .lab-goal { font-size: 12px; } .lab-goal b { font-size: 13px; } .lab-tools { top: auto; bottom: 230px; flex-direction: column; } .lab-right { margin-left: 0; } .lab-prompt { white-space: normal; text-align: center; width: max-content; } .lab-say { bottom: 190px; } .lab-inv { bottom: 4px; } }
 @media (max-width: 760px) { .lab.playing { position: fixed; inset: 37px 0 0; z-index: 1000; } .sx-viewer.lab-host { height: 420px; min-height: 0; } }
+
+.lab-pad { min-height: 300px; height: 46cqh; resize: none; background: #efe8d4 repeating-linear-gradient(#0000 0 25px, #cfc4a6 25px 26px); color: #26221a; border: 0; border-radius: 4px; padding: 2px 14px; font: 15px/26px "Segoe UI", sans-serif; outline: none; }
+.lab-diary { width: min(780px, 100%); display: grid; gap: 12px; justify-items: center; } .lab-diary .spread { display: grid; grid-template-columns: 1fr 1fr; width: 100%; background: #17130c; border: 6px solid #0b0906; border-radius: 6px; box-shadow: 0 8px 40px #000; }
+.lab-diary .side { position: relative; min-height: min(400px, 62cqh); padding: 26px 28px 34px; display: flex; flex-direction: column; gap: 12px; color: #a99b7a; font: 17px/1.55 Consolas, "Courier New", monospace; background: #211b11; } .lab-diary .side + .side { border-left: 3px solid #0b0906; } .lab-diary h4, .lab-diary p { margin: 0; } .lab-diary h4 { font-size: 18px; }
+.lab-diary .side b { font-weight: 400; color: #ffe9b0; text-shadow: 0 0 5px #ffb52e, 0 0 12px #ff9d1e; } .lab-diary canvas { width: 100%; margin-top: auto; image-rendering: pixelated; } .lab-diary small { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; color: #6d5f43; }
+@container (max-width: 700px) { .lab-diary .side { padding: 14px; font-size: 13px; min-height: 0; } }

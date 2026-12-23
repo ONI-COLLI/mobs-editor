@@ -1,4 +1,4 @@
-// Лаборатория, общий каркас этажа: предметы, двери, шаги, записи. Без three.js — тот же код проходит бот tools/lab/play.mjs.
+// Лаборатория, общий каркас этажа: предметы, двери, шаги. Без three.js — тот же код проходит бот tools/lab/play.mjs.
 // Этаж (floor1.js, floor2.js) собирает объект Q:
 //   ents  — до чего можно дотянуться: { id, name, b: [x0,y0,z0,x1,y1,z1] | () => b, use(), alt?(), on?() }
 //   dyn   — подвижные группы коробок:  { boxes: [[x0,y0,z0,x1,y1,z1, блок, '#цвет'?]], at: пивот, get: () => ({ p, r, show, glow }) }
@@ -7,7 +7,7 @@
 export const SOUTH = 0, WEST = 1, NORTH = 2, EAST = 3, UP = 4;
 
 export function createQuest(L, world, ui, saved) {
-  const S = saved || { open: {}, items: [], notes: [], t: 0 };
+  const S = saved || { open: {}, items: [], t: 0 };
   const Q = { L, world, ui, S, ents: [], dyn: [], texts: [], steps: [], solids: [], ticks: [], steam: [], mobs: [], now: 0, lock: 0, player: { p: [...L.spawn.slice(0, 3)], yaw: 0, sneak: false, speed: 0 }, power: () => 0 };
   const byId = new Map();
 
@@ -35,18 +35,17 @@ export function createQuest(L, world, ui, saved) {
   Q.things = []; Q.thing = (m, show) => { Q.things.push({ m, show }); };
   Q.byId = byId;
 
-  // ---------- предметы и записи
+  // ---------- предметы
   Q.has = (n) => S.items.includes(n);
   Q.give = (n) => { if (!Q.has(n)) { S.items.push(n); ui.sfx('item'); ui.say(`Получено: ${n}`, 'ok'); } };
   Q.take = (n) => { S.items = S.items.filter((i) => i !== n); };
-  Q.note = (t) => { if (!S.notes.includes(t)) { S.notes.push(t); ui.note?.(t); } };
   Q.bad = (t, sec = 6) => { Q.lock = Q.now + sec; ui.sfx('bad'); ui.say(`${t} Пауза ${sec} с.`, 'bad'); };
   Q.busy = () => { if (Q.lock > Q.now) { ui.say(`Подождите ещё ${Math.ceil(Q.lock - Q.now)} с`, 'bad'); return true; } return false; };
   Q.ok = (t) => { ui.sfx('ok'); if (t) ui.say(t, 'ok'); };
-  /** Бумага: лежит или висит, при чтении ставит флаг и пишет строку в блокнот. */
+  /** Бумага: лежит или висит, при чтении ставит флаг. В блокнот игрок пишет сам. */
   Q.paper = (id, name, b, title, html, o = {}) => {
     if (o.model) Q.thing(o.model, () => true); else Q.draw([...b, o.block || 'white_concrete', o.tint || '#f2ead2']);
-    Q.ent({ id, name, b: Q.grow(b, 0.12), use() { S[id] = 1; if (o.note) Q.note(o.note); ui.sfx('paper'); ui.doc({ title, html: typeof html === 'function' ? html() : html }); o.then?.(); }, on: o.on });
+    Q.ent({ id, name, b: Q.grow(b, 0.12), use() { S[id] = 1; ui.sfx('paper'); ui.doc({ title, html: typeof html === 'function' ? html() : html }); o.then?.(); }, on: o.on });
   };
   /** Записка в осях предмета: плашмя на столе. */
   Q.deskPaper = (id, p, lx, name, title, html, o) => { const D = p.f % 2 ? p.w : p.h; Q.paper(id, name, Q.box(p, lx, 0.9, D - 0.75, lx + 0.5, 0.93, D - 0.15), title, html, o); };

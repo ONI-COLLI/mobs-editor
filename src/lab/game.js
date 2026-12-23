@@ -17,7 +17,7 @@ import './lab.css';
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const FLOORS = [['floor1', 'Первый этаж', floor1], ['floor2', 'Технический этаж', floor2]];
 const SPAWN_YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];
-const KEYS = [['WASD', 'идти'], ['Мышь', 'смотреть'], ['ЛКМ', 'взять, нажать'], ['Shift', 'красться'], ['Пробел', 'прыжок'], ['F', 'фонарь'], ['Tab', 'блокнот'], ['M', 'схема'], ['H', 'подсказка']];
+const KEYS = [['WASD', 'идти'], ['Мышь', 'смотреть'], ['ЛКМ', 'взять, нажать'], ['Shift', 'красться'], ['Пробел', 'прыжок'], ['F', 'фонарь'], ['Tab', 'блокнот'], ['J', 'дневник'], ['M', 'схема'], ['H', 'подсказка']];
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const box = (e) => (typeof e.b === 'function' ? e.b() : e.b), label = (e) => (typeof e.name === 'function' ? e.name() : e.name);
 
@@ -37,7 +37,7 @@ export function labView() {
   const resetBtn = h('button', { class: 'btn small', onclick: () => D.ask('Начать этаж заново?', 'Сохранение этого этажа сотрётся.', 'Начать заново', () => { store.set(key(), null); start(fi); }) }, 'Сначала');
   const stats = h('div', { class: 'lab-stats' }), bar = h('div', { class: 'lab-bar' }, h('div', { class: 'lab-tabs' }, ...tabs), stats, h('div', { class: 'lab-right' }, texBtn, resetBtn, playBtn));
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.().catch(() => {}));
-  const tools = h('div', { class: 'lab-tools' }, tool('bulb', 'Подсказка (H)', () => showHint()), tool('book', 'Блокнот (Tab)', () => D.notebook()), tool('map', 'Схема этажа (M)', () => D.map()), tool('fit', 'На весь экран', full), tool('close', 'Выйти в обзор', () => leave()));
+  const tools = h('div', { class: 'lab-tools' }, tool('bulb', 'Подсказка (H)', () => showHint()), tool('book', 'Блокнот (Tab)', () => D.notebook()), tool('check', 'Шаги (L)', () => D.stepsList()), tool('map', 'Схема этажа (M)', () => D.map()), tool('fit', 'На весь экран', full), tool('close', 'Выйти в обзор', () => leave()));
   const pad = h('div', { class: 'lab-stick' }, h('i')), tb = (t, down, up) => h('button', { class: 'lab-tb', onpointerdown: (e) => { e.preventDefault(); down(e.currentTarget); }, onpointerup: () => up?.(), onpointercancel: () => up?.() }, t);
   const touchUI = h('div', { class: 'lab-touch', hidden: true }, pad, h('div', { class: 'lab-tbs' }, tb('Метка', (b) => { flagMode = !flagMode; b.classList.toggle('on', flagMode); }), tb('Свет', () => torch()), tb('Красться', (b) => { crouch = crouch ? 0 : 1; b.classList.toggle('on', !!crouch); }), tb('Прыжок', () => keys.add('Space'), () => keys.delete('Space'))));
   const hud = h('div', { class: 'lab-hud', hidden: true }, goal, h('div', { class: 'lab-cross' }), prompt, timer, noise, inv, tools, keysHint, touchUI);
@@ -118,7 +118,7 @@ export function labView() {
     if (D.open()) { D.key(e, typing); e.stopPropagation(); return; }
     if (typing) return; e.stopPropagation(); if (/^(Space|Tab|Arrow)/.test(e.code)) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey) return;
     keys.add(e.code);
-    const f = { KeyE: () => use(), KeyG: () => use(true), KeyF: torch, KeyH: showHint, KeyM: D.map, Tab: D.notebook, KeyN: D.notebook }[e.code]; f?.();
+    const f = { KeyE: () => use(), KeyG: () => use(true), KeyF: torch, KeyH: showHint, KeyM: D.map, Tab: D.notebook, KeyN: D.notebook, KeyL: D.stepsList, KeyJ: () => (Q.S.diary ? D.ui.diary(0) : D.ui.say('Дневника пока нет')) }[e.code]; f?.();
   }, true);
   window.addEventListener('keyup', (e) => { keys.delete(e.code); if (active()) e.stopPropagation(); }, true);
   window.addEventListener('blur', () => keys.clear());

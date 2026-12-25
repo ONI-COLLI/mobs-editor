@@ -11,6 +11,7 @@ import { floor1 } from '../../src/lab/floor1.js';
 import { floor2 } from '../../src/lab/floor2.js';
 import { BOOKS } from '../../src/lab/books.js';
 import { hidden } from '../../src/lab/diary.js';
+import { noteKey } from '../../src/lab/notes.js';
 import { LIBRARY } from '../../src/lab/library.js';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/structures'), LOG = process.argv.includes('--log');
@@ -20,13 +21,14 @@ function load(file) {
   const arr = (m) => { const a = Array.from({ length: n }, (_, i) => b[m](o + i * 2)); o += n * 2; return a; };
   return { palette: head.palette, n, x: arr('readInt16LE'), y: arr('readInt16LE'), z: arr('readInt16LE'), p: arr('readUInt16LE') };
 }
+const DOCS = new Map();
 const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
 { const w = lab.floor1.puzzle.word, got = [...hidden(1)].reverse().join(''); if (got !== w) die(`в дневнике спрятано «${got}», а пароль «${w}»`); if (hidden(0) !== 'НЕСПУСКАЙСЯ') die('послание жёлтых записей: ' + hidden(0)); }
 
 function run(k, make) {
   const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
   const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };
-  const ui = { say: (t, c) => { said.push(t); if (LOG) console.log('   ', c || '', t); }, sfx() {}, doc() {}, diary() {}, hurt() { die('бота ударило: ' + said.at(-1)); }, finish: () => { finished = true; }, auto: (a, f) => { answer = a; f(); answer = undefined; },
+  const ui = { say: (t, c) => { said.push(t); if (LOG) console.log('   ', c || '', t); }, sfx() {}, doc(o) { DOCS.set(noteKey(o), o); }, diary() {}, hurt() { die('бота ударило: ' + said.at(-1)); }, finish: () => { finished = true; }, auto: (a, f) => { answer = a; f(); answer = undefined; },
     code: (o, cb) => cb(use(answer)), pick: (o, cb) => cb(use(answer)), form: (o, cb) => cb(use(answer)), master: (o, cb) => { if (o.score(use(answer))[0] !== 4) die('неверные цвета'); cb(); } };
   const Q = make(lab['floor' + k], world, ui), P = Q.player, v = [0, 0, 0]; let dist = 0, ground = true;
   Q.teleport = (p) => { P.p = p.slice(); v.fill(0); };
@@ -82,4 +84,12 @@ function run(k, make) {
   for (const s of Q2.steps) { if (!s.done()) { Q2.skip(s); Q2.tick(DT); } if (!s.done() && s.id !== 'sculk') die('пропуск не сработал: ' + s.id); }
 }
 for (const b of BOOKS.flat()) { if (b.title.length > 32) die('длинное название: ' + b.title); b.pages.forEach((t, i) => { const lines = t.split('\n').reduce((n, l) => { let w = 0, c = 1; for (const q of l.split(' ')) { if (w && w + 1 + q.length > 18) { c++; w = q.length; } else w += (w ? 1 : 0) + q.length; } return n + c; }, 0); if (lines > 14) die(`страница не влезет: ${b.title}, ${i + 1} (${lines} строк)`); }); }
-run(1, floor1); run(2, floor2); console.log('Оба этажа проходятся.');
+run(1, floor1); run(2, floor2);
+// записки, мимо которых бот проходит: трогаем каждый предмет на нетронутом этаже
+for (const [k, make] of [[1, floor1], [2, floor2]]) {
+  const L = lab['floor' + k], w = new World(load(`lab__floor${k}.bin`), L), no = () => {}, ui = { say: no, sfx: no, hurt: no, finish: no, auto: no, code: no, pick: no, form: no, master: no, diary: no, doc(o) { DOCS.set(noteKey(o), o); } }, Q = make(L, w, ui); Q.teleport = no; Q.tick(0.05);
+  for (const e of Q.ents) { if (/^(down|hook|st\d)/.test(e.id)) continue; try { e.use(); } catch { /* предмету нужен свой черёд */ } }
+}
+if (process.env.LAB_DOCS) fs.writeFileSync(process.env.LAB_DOCS, JSON.stringify([...DOCS].map(([key, o]) => ({ key, title: o.title, html: o.html })), null, 1));
+else for (const [key, o] of DOCS) if (!fs.existsSync(path.join(DIR, 'notes', key + '.png'))) die(`нет картинки записки «${o.title}» — запустите node tools/lab/notes.mjs`);
+console.log(`Оба этажа проходятся. Записок: ${DOCS.size}`);

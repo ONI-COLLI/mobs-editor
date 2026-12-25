@@ -118,7 +118,7 @@ export function floor1(L, world, ui, saved) {
   P.dossiers.forEach(([n, dep, boss], j) => {
     const x = 40 + 4 * Math.floor(j / 3), z = 3 + (j % 3) * 1.8, b = [x - 0.16, 2.0, z, x + 0.04, 2.56, z + 0.36];
     draw([[...b, 'white_concrete', dep === 'Охрана' ? '#7c8a4a' : '#b98a4a'], [b[0] + 0.02, b[1] + 0.3, z + 0.08, b[3] + 0.01, b[1] + 0.42, z + 0.28, 'white_concrete']]);
-    ent({ id: 'dos' + j, name: `Досье: ${n}`, b: grow(b, 0.14), use() { S.dos = { ...S.dos, [j]: 1 }; ui.sfx('paper'); ui.doc({ title: 'Досье: ' + n, html: `<p>Отдел: <b>${dep}</b></p><p>Руководитель: <b>${boss || 'подчиняется дирекции'}</b></p><p class="dim">Прочитано: ${Object.keys(S.dos).length} из 12</p>` }); } });
+    ent({ id: 'dos' + j, name: `Досье: ${n}`, b: grow(b, 0.14), use() { S.dos = { ...S.dos, [j]: 1 }; ui.sfx('paper'); ui.doc({ title: 'Досье: ' + n, html: `<p>Отдел: <b>${dep}</b></p><p>Руководитель: <b>${boss || 'подчиняется дирекции'}</b></p>`, foot: `Прочитано: ${Object.keys(S.dos).length} из 12` }); } });
   });
   const ad = prop('desk', 39, 11), bosses = P.dossiers.map((d) => d[0]);
   ent({ id: 'archDesk', name: 'Стол выдачи досье', b: box(ad, 0.4, 0.5, 0, 3.6, 1.6, 1), use() {

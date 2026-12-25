@@ -44,7 +44,7 @@ export function placeLibrary(Q) {
     const far = x + (f === 3 ? 0.5 : -0.5);
     Q.ent({ id: k.id, name: () => `Читать: «${k.title}»${read().includes(k.id) ? ' (прочитано)' : ''}`, b: [Math.min(x, far), 2.56, z - 0.14, Math.max(x, far), 3.2, z + 0.14], use() {
       const r = read(); if (!r.includes(k.id)) { r.push(k.id); } ui.sfx('paper');
-      ui.doc({ title: k.title, html: k.pages.map((t) => `<p>${t}</p>`).join('') + `<p><i>${k.author}</i></p><p class="dim">Прочитано в библиотеке: ${r.length} из ${LIBRARY.length}</p>` });
+      ui.doc({ title: k.title, html: k.pages.map((t) => `<p>${t}</p>`).join('') + `<p><i>${k.author}</i></p>`, foot: `Прочитано в библиотеке: ${r.length} из ${LIBRARY.length}` });
     } });
   });
 }

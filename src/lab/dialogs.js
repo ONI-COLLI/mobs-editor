@@ -1,23 +1,31 @@
 // Окна лаборатории: записки, кодовые панели, выбор, «цвета», блокнот, дневник, схема этажа, финал. Это же — интерфейс ui для сценария (quest.js).
 import { h } from '../util.js';
 import { store } from '../state.js';
+import { noteKey } from './notes.js';
 import { PAGES, parts, sketch, SW, SH, GOLD, RED } from './diary.js';
 
 const ZCOL = { entry: '#4a4138', admin: '#5a5140', hall: '#4b5560', wash: '#3f6a74', living: '#3f5a45', tech: '#4a4660', public: '#5d6b7a', lift: '#8a6a2a', R: '#4d4640', C: '#40385f', W: '#2c4d6a', P: '#6a4c2c', M: '#3a5644', K: '#5c4427', S: '#123f45', D: '#4c5962', V: '#424a52' };
+
+const NOTES = ((import.meta.env && import.meta.env.BASE_URL) || '/') + 'structures/notes/';
 
 export function dialogs(G) {
   let dialog = null, auto, silent = false; const { shade, say, hurt, sfx } = G, Q = () => G.Q(), S = () => G.Q().S;
   const btn = (t, f, cls = 'btn') => h('button', { class: cls, onclick: f }, t), leaveBtn = () => btn('Отойти', () => close()), html = (t) => t && h('div', { class: 'lab-html', innerHTML: t }), row = (...k) => h('div', { class: 'lab-row' }, ...k);
   function open(node, onkey) { dialog = { onkey }; shade.replaceChildren(node); shade.hidden = false; G.opened(); const f = node.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus(), 30); }
   function close(relock = true) { if (!dialog) return; dialog = null; shade.hidden = true; shade.replaceChildren(); G.closed(relock); }
-  shade.addEventListener('pointerdown', (e) => { if (e.target === shade && shade.querySelector('.lab-paper, .lab-diary, .wide, .map')) close(); });
+  shade.addEventListener('pointerdown', (e) => { if (e.target === shade && shade.querySelector('.lab-paper, .lab-note, .lab-diary, .wide, .map')) close(); });
 
   const ui = {
     sfx: (n) => !silent && sfx(n),
     say(t, cls = '') { if (silent) return; const m = h('div', { class: 'lab-msg ' + cls }, t); say.append(m); while (say.children.length > 3) say.firstChild.remove(); setTimeout(() => m.classList.add('out'), 4400); setTimeout(() => m.remove(), 5000); },
     hurt() { hurt.classList.remove('on'); void hurt.offsetWidth; hurt.classList.add('on'); },
     auto(a, f) { auto = a; silent = true; try { f(); } finally { silent = false; auto = undefined; } },
-    doc(o) { if (!silent) open(h('div', { class: 'lab-paper' }, h('h3', null, o.title), html(o.html), btn('Закрыть', () => close(), 'btn primary'))); },
+    doc(o) {
+      if (silent) return; const foot = () => o.foot && h('div', { class: 'lab-foot' }, o.foot), shut = () => btn('Закрыть', () => close(), 'btn primary');
+      const plain = () => h('div', { class: 'lab-paper' }, h('h3', null, o.title), html(o.html), foot(), shut());
+      const img = h('img', { src: NOTES + noteKey(o) + '.png', alt: `${o.title}. ${html(o.html).textContent}`, draggable: 'false' }), node = h('div', { class: 'lab-note' }, h('div', { class: 'lab-sheet' }, img), foot(), shut());
+      img.addEventListener('error', () => { if (node.isConnected) node.replaceWith(plain()); }); open(node);   // нет картинки — обычный текст
+    },
     code(o, cb) {
       if (silent) return cb(auto); let v = ''; const cells = h('div', { class: 'lab-cells' }), draw = () => cells.replaceChildren(...Array.from({ length: o.n }, (_, i) => h('span', { class: i === v.length ? 'cur' : '' }, v[i] || '')));
       const put = (c) => { if (c === 'del') v = v.slice(0, -1); else if (v.length < o.n) v += c; else return; sfx('click'); draw(); if (v.length === o.n && c !== 'del') setTimeout(() => { if (!dialog) return; close(); cb(v); }, 180); }; draw();
@@ -79,6 +87,6 @@ export function dialogs(G) {
     ui, close, notebook, stepsList, map, open: () => !!dialog,
     quiet(f) { silent = true; try { f(); } finally { silent = false; } },
     ask: (t, text, yes, f) => open(h('div', { class: 'lab-panel' }, h('h3', null, t), h('p', null, text), row(btn(yes, () => { close(); f(); }, 'btn primary'), btn('Отмена', () => close())))),
-    key(e, typing) { if (e.key === 'Escape' || (e.code === 'Tab' && shade.querySelector('.lab-pad'))) { e.preventDefault(); close(); } else if (!typing && /^(KeyE|Tab|KeyM)$/.test(e.code) && shade.querySelector('.lab-paper, .lab-diary, .wide, .map')) { e.preventDefault(); close(); } else dialog.onkey?.(e); },
+    key(e, typing) { if (e.key === 'Escape' || (e.code === 'Tab' && shade.querySelector('.lab-pad'))) { e.preventDefault(); close(); } else if (!typing && /^(KeyE|Tab|KeyM)$/.test(e.code) && shade.querySelector('.lab-paper, .lab-note, .lab-diary, .wide, .map')) { e.preventDefault(); close(); } else dialog.onkey?.(e); },
   };
 }

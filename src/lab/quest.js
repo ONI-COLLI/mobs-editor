@@ -45,7 +45,7 @@ export function createQuest(L, world, ui, saved) {
   /** Бумага: лежит или висит, при чтении ставит флаг. В блокнот игрок пишет сам. */
   Q.paper = (id, name, b, title, html, o = {}) => {
     if (o.model) Q.thing(o.model, () => true); else Q.draw([...b, o.block || 'white_concrete', o.tint || '#f2ead2']);
-    Q.ent({ id, name, b: Q.grow(b, 0.12), use() { S[id] = 1; ui.sfx('paper'); ui.doc({ title, html: typeof html === 'function' ? html() : html }); o.then?.(); }, on: o.on });
+    Q.ent({ id, name, b: Q.grow(b, 0.12), use() { S[id] = 1; ui.sfx('paper'); ui.doc({ title, html: typeof html === 'function' ? html() : html, foot: o.foot }); o.then?.(); }, on: o.on });
   };
   /** Записка в осях предмета: плашмя на столе. */
   Q.deskPaper = (id, p, lx, name, title, html, o) => { const D = p.f % 2 ? p.w : p.h; Q.paper(id, name, Q.box(p, lx, 0.9, D - 0.75, lx + 0.5, 0.93, D - 0.15), title, html, o); };

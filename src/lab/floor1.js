@@ -31,7 +31,7 @@ export function floor1(L, world, ui, saved) {
   }
   const d3 = prop('desk', 26, 26), g2 = prop('desk', 24, 33);
   text(front(box(d3, 2.15, 0.5, 1, 2.85, 0.72, 1.94), NORTH), NORTH, 0.17, 'СТОЛ №3', { c: '#fff', bg: '#23272c' });
-  const journal = () => table(['Сотрудник', 'Вход', 'Выход', 'Пропуск'], P.journal.map((r) => [r[0], r[1], r[2] || '—', r[3]])) + '<p>На полях: «Код ворот — пропуск того, кто вошёл и до сих пор внутри».</p>';
+  const journal = () => table(['Сотрудник', 'Вход', 'Выход', 'Пропуск'], P.journal.map((r) => [r[0], r[1], r[2] || '—', r[3]])) + '<p>На полях: «Код ворот: к номеру пропуска того, кто до сих пор внутри, прибавить сегодняшнее число».</p>';
   ent({ id: 'desk3', name: () => (S.k3 ? 'Журнал входа' : 'Ящик стола №3'), b: box(d3, 0.4, 0, 1.2, 2.6, 1.4, 2.1), use() {
     if (!S.k3) {
       if (!S.key) { ui.sfx('bad'); ui.say('Заперто. Ключи висят на доске у стены', 'bad'); return; }
@@ -52,7 +52,7 @@ export function floor1(L, world, ui, saved) {
   text(front(rb, SOUTH, 0.8), SOUTH, 0.3, 'ДЕЖУРСТВА', { c: '#1c1f24' });
   panel('gate', () => (Q.opened('yard|kpp') ? 'Ворота открыты' : 'Кодовый замок ворот'), 22, 1.9, 36.5, WEST, () => {
     if (Q.opened('yard|kpp') || Q.busy()) return;
-    ui.code({ title: 'Замок ворот КПП', n: 4, html: '<p>Наклейка: «код = пропуск + сегодняшнее число».</p>' }, (v) => { if (v === P.kpp) { Q.ok('Ворота открываются'); Q.unlock('yard|kpp'); } else Q.bad('Неверный код.', 5); });
+    ui.code({ title: 'Замок ворот КПП', n: 4, html: '<p>Наклейка: «к номеру пропуска прибавить сегодняшнее число».</p>' }, (v) => { if (v === P.kpp) { Q.ok('Ворота открываются'); Q.unlock('yard|kpp'); } else Q.bad('Неверный код.', 5); });
   }, () => Q.opened('yard|kpp'));
 
   // ================= досмотр
@@ -78,7 +78,7 @@ export function floor1(L, world, ui, saved) {
     if (S.card) { ui.say('Карта уже выдана'); return; }
     if (!(Q.has('Половинка карты А') && Q.has('Половинка карты Б'))) {
       S.termSeen = 1; 
-      ui.doc({ title: 'Терминал допуска', html: '<p>Допуск в лифтовой холл только по карте <b>начальника лаборатории</b>.</p><p>Карта повреждена. Чтобы восстановить, положите обе половинки, введите полное ФИО владельца и пароль.</p>' }); return;
+      ui.doc({ title: 'Терминал допуска', html: '<p>Допуск в лифтовой холл только по карте <b>начальника лаборатории</b>.</p><p>Карта повреждена. Чтобы восстановить, положите обе половинки, введите полное ФИО владельца и пароль.</p><p>Половинки хранятся раздельно: одна у владельца в <b>спальне</b>, вторая в <b>сейфе секретаря</b>.</p><p>Имя владельца смотрите в личном деле: <b>архив</b>, коридор администрации. Архив закрыт пожарной блокировкой: в системе <b>нет воды</b>.</p>' }); return;
     }
     if (Q.busy()) return;
     const names = ['Громов Сергей Игоревич', 'Вершинин Алексей Петрович', P.fio, 'Вершинина Анна Павловна'];
@@ -106,7 +106,7 @@ export function floor1(L, world, ui, saved) {
     ent({ id: 'fire_' + n, name: `Кнопка «${n}»`, b: grow(b, 0.04), use() {
       if (S.fire >= 5) return; if (!S.water) { S.fireSeen = 1; ui.sfx('bad'); ui.say('Щит мигает: «Нет воды. Откройте оба вентиля стояка в туалетах»', 'bad'); return; } if (Q.busy()) return;
       if (P.fire[S.fire] !== n) { S.fire = 0; Q.bad('Неверный порядок, щит сброшен.', 4); return; }
-      S.fire++; ui.sfx('click'); if (S.fire === 5) { Q.ok('Блокировка архива снята'); Q.unlock('archive|cor_adm'); }
+      S.fire++; ui.sfx('click'); if (S.fire === 5) { Q.ok('Блокировка архива снята'); Q.unlock('archive|cor_adm'); } else ui.say(`Принято: ${S.fire} из 5`, 'ok');
     } });
   });
   text(front(box(fp, 0, 1.45, 0, 3, 1.85, 0.12), SOUTH), SOUTH, 0.24, () => (S.water ? (S.fire >= 5 ? 'АРХИВ ОТКРЫТ' : 'НАЖМИТЕ ПО ИНСТРУКЦИИ') : 'НЕТ ВОДЫ'), { c: '#c8342a' });
@@ -153,7 +153,7 @@ export function floor1(L, world, ui, saved) {
   });
   panel('lockDoor', () => (Q.opened('cor_s3|lockers') ? 'Раздевалка открыта' : 'Замок раздевалки'), 134, 1.9, 66, NORTH, () => {
     if (Q.opened('cor_s3|lockers') || Q.busy()) return;
-    ui.code({ title: 'Замок раздевалки', n: 3, html: `<p>Под кнопками три наклейки: ${P.doorOrder.map((c) => `<i class="dot" style="background:${c}"></i>${{ '#e0483e': 'красная', '#3f7be0': 'синяя', '#46b35a': 'зелёная' }[c]}`).join(', ')}. Нарисованы маленькие часы.</p>` }, (v) => { if (v === P.clockCode) { Q.ok('Замок щёлкнул'); Q.unlock('cor_s3|lockers'); } else Q.bad('Неверный код.', 5); });
+    ui.code({ title: 'Замок раздевалки', n: 3, html: `<p>Под кнопками три наклейки: ${P.doorOrder.map((c) => `<i class="dot" style="background:${c}"></i>${{ '#e0483e': 'красная', '#3f7be0': 'синяя', '#46b35a': 'зелёная' }[c]}`).join(', ')}. На каждой нарисованы часы: по цифре с настоящих часов того же цвета.</p>` }, (v) => { if (v === P.clockCode) { Q.ok('Замок щёлкнул'); Q.unlock('cor_s3|lockers'); } else Q.bad('Неверный код.', 5); });
   }, () => Q.opened('cor_s3|lockers'));
   P.doorOrder.forEach((c, i) => draw([...wall(134.2 - i * 0.2, 1.72, 66, NORTH, 0.14, 0.14, 0.05), 'white_concrete', c]));
 
@@ -173,7 +173,7 @@ export function floor1(L, world, ui, saved) {
     for (const f of [NORTH, SOUTH]) for (const [s, up, hh] of [[String(n), 0.7, 0.2], [day, 0.25, 0.18]]) text(front(tag, f, up), f, hh, () => (S.bedkey && n === P.tag ? null : s), { c: '#1c1f24' });
     ent({ id: 'tag' + n, name: `Халат, бирка ${n}, ${day}`, b: grow(b, 0.03), on: () => !(S.bedkey && n === P.tag), use() {
       if (S.bedkey) { ui.say('Ключ уже у вас'); return; } if (!S.receipt) { ui.say('Без квитанции халат не выдать', 'bad'); ui.sfx('bad'); return; } if (Q.busy()) return;
-      if (n === P.tag) { S.bedkey = 1; Q.take('Квитанция «2?8, Вт»'); Q.give('Ключ от спальни'); } else Q.bad('Бирка не подходит к квитанции.', 5);
+      if (n === P.tag) { S.bedkey = 1; Q.take('Квитанция «2?8, Вт»'); Q.give('Ключ от стола в спальне'); ui.say('Ключ лежал в кармане халата Вершинина. Кто где живёт, написано в плане расселения, в библиотеке'); } else Q.bad('Бирка не подходит к квитанции.', 5);
     } });
   });
 
@@ -190,25 +190,25 @@ export function floor1(L, world, ui, saved) {
     const p = prop('desk', 172, 10 * i + 2);
     deskPaper('diary' + i, p, 0.2, 'Бумаги на столе', `Спальня ${i + 1}`, `<p>${i === P.bed ? 'Фотография начальника лаборатории. На обороте: «вторая половина у секретаря».' : DIARY[i]}</p>`);
     ent({ id: 'bed' + i, name: 'Ящик стола', b: box(p, 1, 0.2, 0.2, 2.6, 0.85, 1.05), use() {
-      if (S.halfA) { ui.say('Пусто'); return; } if (!Q.has('Ключ от спальни')) { ui.sfx('bad'); ui.say('Ящик заперт, нужен ключ', 'bad'); return; } if (Q.busy()) return;
-      if (i === P.bed) { S.halfA = 1; Q.take('Ключ от спальни'); Q.give('Половинка карты А'); ui.say('В ящике половинка карты и записка: «вторая у секретаря»', 'ok'); } else Q.bad('Ключ не подходит к этому столу.', 5);
+      if (S.halfA) { ui.say('Пусто'); return; } if (!Q.has('Ключ от стола в спальне')) { ui.sfx('bad'); ui.say('Ящик заперт, нужен ключ', 'bad'); return; } if (Q.busy()) return;
+      if (i === P.bed) { S.halfA = 1; Q.take('Ключ от стола в спальне'); Q.give('Половинка карты А'); ui.say('В ящике половинка карты и записка: «вторая у секретаря»', 'ok'); } else Q.bad('Ключ не подходит к этому столу.', 5);
     } });
   }
 
   // ================= секретарь, сейф, дневник начальника
-  const missing = { 0: ['Снимок A', 'снимок в копировальной'], 2: ['Снимок B', 'снимок у дежурного'] };
+  const missing = { 0: ['Снимок из копировальной', 'снимок в копировальной'], 2: ['Снимок из дежурной', 'снимок в дежурной'] };
   P.photos.forEach(([date, red], i) => {
     const p = L.props.filter((q) => q.k === 'photo')[i], b = wall(p.x + 0.5, 2, 21, SOUTH, 1.3, 1.1, 0.06), m = missing[i], shown = () => !m || S['frame' + i];
     draw([[...b, 'dark_oak_planks']]); draw([...wall(p.x + 0.5, 2.1, 21, SOUTH, 1.1, 0.9, 0.075), 'white_concrete', '#8fa9b5'], () => ({ show: !!shown() }));
     text(front(b, SOUTH, 0.5), SOUTH, 0.36, () => (shown() ? date : null), { c: red ? '#c8342a' : '#1c1f24', ring: red, bg: '#f2ead2' });
     text([p.x + 0.5, 1.8, 21.02], SOUTH, 0.18, () => (shown() ? `рамка ${i + 1}` : m[1]), { c: '#fff', bg: '#23272c' });
-    ent({ id: 'frame' + i, name: () => (shown() ? `Снимок ${date}${red ? ', дата обведена красным' : ''}` : 'Пустая рамка'), b: grow(b, 0.1), use() {
+    ent({ id: 'frame' + i, name: () => (shown() ? `Снимок ${date}${red ? ', дата обведена красным' : ''}` : 'Пустая рамка для снимка'), b: grow(b, 0.1), use() {
       if (shown()) { ui.say(red ? `${date}: дата обведена красным кружком` : `${date}: дата не обведена`); return; }
       if (!Q.has(m[0])) { ui.sfx('bad'); ui.say(`Рамка пуста. Подпись: «${m[1]}»`, 'bad'); return; }
       Q.take(m[0]); S['frame' + i] = 1; Q.ok('Снимок на месте');
     } });
   });
-  [['photoA', prop('desk', 38, 74), 'Снимок A'], ['photoB', prop('desk', 64, 70), 'Снимок B']].forEach(([id, p, n]) => {
+  [['photoA', prop('desk', 38, 74), 'Снимок из копировальной'], ['photoB', prop('desk', 64, 70), 'Снимок из дежурной']].forEach(([id, p, n]) => {
     const b = box(p, 2.1, 0.9, 0.2, 2.7, 0.93, 0.75);
     draw([...b, 'white_concrete', '#8fa9b5'], () => ({ show: !S[id] })); ent({ id, name: 'Фотография', b: grow(b, 0.15), on: () => !S[id], use() { S[id] = 1; Q.give(n); } });
   });
@@ -220,7 +220,7 @@ export function floor1(L, world, ui, saved) {
     ui.code({ title: 'Сейф секретаря', n: 6, html: '<p>Гравировка: «числа красных дней, слева направо».</p>' }, (v) => { if (v === P.safe.replace(/-/g, '')) { S.halfB = 1; Q.give('Половинка карты Б'); Q.give('Фонарь без батареек'); } else Q.bad('Неверный код.', 5); });
   } });
   const cp = wall(69, 1.9, 21, SOUTH, 1.8, 1.1, 0.06);
-  paper('cipher', 'Памятка на стене', cp, 'Памятка себе', '<p>Пароль терминала не записывать. Он в моём дневнике, на столе: спрятан в буквах.</p><p>Как читать, я оставил там, где моют руки.</p><p>Батарейки к фонарю лежат в кладовой.</p>');
+  paper('cipher', 'Памятка на стене', cp, 'Памятка себе', '<p>Пароль терминала не записывать. Он в моём дневнике, на столе: спрятан в буквах.</p><p>Как читать, я оставил там, где моют руки, в жилом блоке.</p><p>Батарейки к фонарю лежат в кладовой.</p>');
   text(front(cp, SOUTH), SOUTH, 0.34, 'НЕ ЗАБЫТЬ', { c: '#1c1f24' });
   // дневник: горящие буквы, см. diary.js. Игрок забирает его с собой
   const dd = box(prop('desk', 71, 25), 3.4, 0.9, 0.6, 3.95, 1.0, 1.3), dg = (e) => [dd[0] + e, dd[2] + e, dd[3] - e, dd[5] - e], [ax, az, bx, bz] = dg(0), [cx, cz, ex, ez] = dg(0.02);
@@ -233,14 +233,14 @@ export function floor1(L, world, ui, saved) {
 
   // ================= холл, пар
   cardReader('readHall', 'cor_main|hall', 80, 1.9, 37.5, WEST);
-  cardReader('readTech', 'cor_tech|hall', 96.5, 1.9, 33, SOUTH, () => (S.steamOff ? '' : 'За дверью пар. Сначала его нужно перекрыть'));
+  cardReader('readTech', 'cor_tech|hall', 96.5, 1.9, 33, SOUTH, () => (S.steamOff ? '' : 'За дверью пар. Его перекрывают в котельной, вход из южного коридора'));
   cardReader('readLift', 'hall|lift1', 90.5, 1.9, 50, NORTH, () => (!S.power ? 'Лифт обесточен. Нужен генератор в техкрыле' : !S.brakeOff ? 'Кабину держит тормоз: три рычага за лифтами' : ''));
   panel('readLift2', 'Считыватель, лифт 2', 104.5, 1.9, 50, NORTH, () => { ui.sfx('bad'); ui.say('Лифт 2 не отвечает. Кабины на месте нет', 'bad'); }, () => false);
   Q.ticks.push(() => { if (!S.hallSeen && Q.inRect(Q.room('hall'))) { S.hallSeen = 1; } });
   Q.steam.push({ box: [98.2, 1, 29, 102.8, 3.8, 32.6], on: () => !S.steamOff }, { box: [99, 1, 33, 102, 3, 34.5], on: () => !S.steamOff, thin: 1 });
   const svg = () => { const X = (i) => 40 + i * 70, n = P.ladder.length; return `<svg viewBox="0 0 290 ${n * 26 + 74}" class="pipes">${[0, 1, 2, 3].map((i) => `<path d="M${X(i)} 24V${n * 26 + 46}"/><text x="${X(i)}" y="16">вентиль ${i + 1}</text><text x="${X(i)}" y="${n * 26 + 64}">${P.pipes[i]}</text>`).join('')}${P.ladder.map((a, k) => `<path d="M${X(a)} ${44 + k * 26}H${X(a + 1)}" class="x"/>`).join('')}</svg>`; };
   const vs = wall(96.5, 1.9, 67, SOUTH, 2.4, 1.7, 0.06);
-  paper('vent', 'Схема пара', vs, 'Схема паропроводов', () => `${svg()}<p>На каждой перемычке пар всегда уходит в соседнюю трубу и дальше идёт вниз по ней.</p>`);
+  paper('vent', 'Схема пара', vs, 'Схема паропроводов', () => `${svg()}<p>Как найти вентиль: от нужной надписи внизу ведите пальцем вверх. На каждой перемычке переходите в соседнюю трубу. Куда придёте наверху, тот вентиль и закрывать.</p>`);
   text(front(vs, SOUTH, 0.75), SOUTH, 0.3, 'СХЕМА ПАРА', { c: '#1c1f24' });
   for (let i = 0; i < 4; i++) {
     const p = prop('valve', 101, 69 + 2 * i), y = 2.3, z = p.y + 0.5;

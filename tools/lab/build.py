@@ -349,7 +349,8 @@ def floor1():
         x1, z1, x2, z2 = d['box']; cx, cz = (x1 + x2 + 1) / 2, (z1 + z2 + 1) / 2
         ends = ((cx, z1 - .06, NORTH, (int(cx), z2 + 1)), (cx, z2 + 1.06, SOUTH, (int(cx), z1 - 1))) if d['axis'] == 'y' else ((x1 - .06, cz, WEST, (x2 + 1, int(cz))), (x2 + 1.06, cz, EAST, (x1 - 1, int(cz))))
         for x, z, f, to in ends:
-            if to in F.room: F.label(x, 4.5, z, f, R[F.room[to]]['name'], h=.4, bg='#15191d')
+            sign = {79.94: ('Котельная, жилой блок', .3), 85.06: ('Приёмная, архив', .3), 115.94: ('Жилой блок', .4), 121.06: ('Котельная, приёмная', .3)}.get(round(x, 2)) if z == 63.5 else None   # три части южного коридора зовутся одинаково: пишем, куда он ведёт
+            if to in F.room: F.label(x, 4.5, z, f, sign[0] if sign else R[F.room[to]]['name'], h=sign[1] if sign else .4, bg='#15191d')
     F.spawn = [9.5, 1, 40.5, EAST]
     return F
 

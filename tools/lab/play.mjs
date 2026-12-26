@@ -25,6 +25,7 @@ const DOCS = new Map();
 const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
 { const w = lab.floor1.puzzle.word, got = [...hidden(1)].reverse().join(''); if (got !== w) die(`в дневнике спрятано «${got}», а пароль «${w}»`); if (hidden(0) !== 'НЕСПУСКАЙСЯ') die('послание жёлтых записей: ' + hidden(0)); }
 
+{ const s = lab.floor1.puzzle.levers; for (let m = 0; m < 32; m++) { const on = [0, 1, 2, 3, 4].filter((i) => m >> i & 1); if (on.length < 3 && s.every((v, k) => (v + on.filter((i) => Math.abs(i - k) < 2).length) % 2)) die('рычаги генератора решаются слишком быстро: ' + on.map((i) => i + 1)); } }
 function run(k, make) {
   const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
   const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };

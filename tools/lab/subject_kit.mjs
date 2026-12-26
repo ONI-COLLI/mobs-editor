@@ -36,7 +36,7 @@ export function createRig(seed) {
     bones, by, cubes, r, seed, tip: {},
     bone(name, parent, o) { const b = { name, parent, o: [...o] }; bones.push(b); by[name] = b; return name; },
     /** Деталь: материал, минимальный угол, размер; o.r — поворот куба, o.o — вокруг чего, paint(g, грань), t — сдвиг тона */
-    box(bone, mat, from, size, o = {}) { cubes.push({ bone, mat, from: [...from], size: [...size], r: o.r || null, o: o.o || from.map((v, i) => v + size[i] / 2), paint: o.paint, t: o.t || 0, name: `${bone}_${cubes.length}` }); return rig; },
+    box(bone, mat, from, size, o = {}) { cubes.push({ bone, mat, from: [...from], size: [...size], r: o.r || null, o: o.o || from.map((v, i) => v + size[i] / 2), paint: o.paint, key: o.key, t: o.t || 0, name: `${bone}_${cubes.length}` }); return rig; },
     fk(pose, name) { const chain = []; for (let n = name; n; n = by[n].parent) chain.unshift(by[n]); let R = rot([0, 0, 0]), T = [0, 0, 0];
       for (const b of chain) { T = add(T, mv(R, add(b.o, pose.p[b.name] || [0, 0, 0]))); R = mm(R, rot(pose.r[b.name] || [0, 0, 0])); T = sub(T, mv(R, b.o)); } return { R, T }; },
     world(pose, name, pt = by[name].o) { const { R, T } = rig.fk(pose, name); return add(mv(R, pt), T); },
@@ -95,12 +95,12 @@ export const FP = { k: '#050412', w: BONE[3], W: BONE[4], b: BONE[1], s: '#275a6
 export const feeler = (R, Z, name, parent, [x, y, z], s) => { R.bone(name, parent, [x, y, z]); R.box(name, M.sculk, [s > 0 ? x : x - 6, y, z], [6, 6, 0], { paint: copy(Z[s > 0 ? 'tendril_right' : 'tendril_left']) }); };
 
 /** Мягкие части: пружинный маятник отстаёт от родителя и докачивается. Частота, Гц; затухание; доля инерции; предел, градусы. */
-const SOFT = [[/rag/, 1.5, 0.22, 0.8, 38], [/tendril|ear_up/, 2.1, 0.2, 0.75, 34], [/top_|side_|back_|ridge_/, 1.8, 0.2, 0.8, 30], [/tube/, 1.6, 0.2, 0.7, 24], [/jaw/, 3.2, 0.35, 0.3, 8]];
+const SOFT = [[/^fin|fluke/, 1.3, 0.25, 0.55, 26], [/rag/, 1.5, 0.22, 0.8, 38], [/tendril|ear_up/, 2.1, 0.2, 0.75, 34], [/top_|side_|back_|ridge_/, 1.8, 0.2, 0.8, 30], [/tube/, 1.6, 0.2, 0.7, 24], [/jaw/, 3.2, 0.35, 0.3, 8]];
 const rotvec = (v) => { const a = len(v); if (a < 1e-9) return rot([0, 0, 0]); const [x, y, z] = mulS(v, 1 / a), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
 const logvec = (m) => { const a = Math.acos(Math.max(-1, Math.min(1, (m[0] + m[4] + m[8] - 1) / 2))); return a < 1e-6 ? [0, 0, 0] : mulS([m[7] - m[5], m[2] - m[6], m[3] - m[1]], a / (2 * Math.sin(a))); };
 export function soften(R, list, step, cyc) {
   const N = list.length - 1;
-  for (const b of R.bones) { const S = SOFT.find((q) => q[0].test(b.name)); if (!S || !b.parent) continue; const [, hz, z, gain, lim] = S, w0 = hz * 2 * Math.PI, max = lim * D, own = R.cubes.filter((c) => c.bone === b.name), L = own.length ? sub(own[0].from.map((v, i) => v + own[0].size[i] / 2), b.o) : [0, 3, 0], l2 = Math.max(6, dot(L, L));
+  for (const b of R.bones) { const S = SOFT.find((q) => q[0].test(b.name)); if (!S || !b.parent || R.hard?.test(b.name)) continue; const [, hz, z, gain, lim] = S, w0 = hz * 2 * Math.PI, max = lim * D, own = R.cubes.filter((c) => c.bone === b.name), L = own.length ? sub(own[0].from.map((v, i) => v + own[0].size[i] / 2), b.o) : [0, 3, 0], l2 = Math.max(6, dot(L, L));
     const F = list.map((P) => R.fk(P, b.parent)), at = F.map((f) => add(mv(f.R, b.o), f.T)), idx = (i) => (cyc ? ((i % N) + N) % N : Math.max(0, Math.min(N, i)));
     const W = (i) => mulS(logvec(mm(tr(F[idx(i - 1)].R), F[idx(i)].R)), 1 / step), V = (i) => mulS(sub(at[idx(i)], at[idx(i - 1)]), 1 / step); let f = [0, 0, 0], v = [0, 0, 0]; const res = [], from = cyc ? -4 * N : 1; res[0] = f;
     for (let i = from; i <= (cyc ? N - 1 : N); i++) { const dw = sub(W(i), W(i - 1)), dv = mv(tr(F[idx(i)].R), sub(V(i), V(i - 1))), kick = add(dw, mulS(cross(L, dv), 1 / l2)); v = sub(v, mulS(kick, gain));
@@ -117,7 +117,7 @@ export function save(R, { title, name, OUT, Doc, createAPI, rest, anims }) {
     const F = {}; for (const c of R.cubes) { const f = (F[c.bone] ||= R.fk(P, c.bone)), q = rot(c.r || [0, 0, 0]); for (let k = 0; k < 8; k++) { const v = c.from.map((x, j) => x + (k >> j & 1 ? c.size[j] : 0)), y = add(mv(f.R, add(mv(q, sub(v, c.o)), c.o)), f.T)[1]; if (y < low - 1e-3) { low = y; lw = `${c.name}@${(i * step).toFixed(2)}`; } } } }); return `${Math.round(jerk)}°/с ${who}${low < -0.25 ? ` ПОЛ ${low.toFixed(1)} ${lw}` : ''}`; };
   const report = Object.fromEntries([['покой', check([rest], 1)], ...Object.entries(frames).map(([n, f]) => [n, check(f, anims[n].step || 0.05)])]);
   const px = (v) => Math.max(1, Math.ceil(v - 1e-6)), dim = (c) => c.size.map(px), area = [], seen = new Map();
-  for (const c of R.cubes) { const k = c.paint ? null : `${c.mat.c[2]}|${dim(c)}|${c.t}`, l = k && (seen.get(k) || seen.set(k, []).get(k)); if (l && l.length > 1) { c.same = l[R.cubes.indexOf(c) % 2]; continue; } l?.push(c); const [w, h, d] = dim(c); area.push({ c, w: 2 * (w + d), h: d + h }); }
+  for (const c of R.cubes) { const k = c.key ? `${c.key}|${dim(c)}` : c.paint ? null : `${c.mat.c[2]}|${dim(c)}|${c.t}`, l = k && (seen.get(k) || seen.set(k, []).get(k)); if (l && l.length > (c.key ? 0 : 1)) { c.same = l[R.cubes.indexOf(c) % l.length]; continue; } l?.push(c); const [w, h, d] = dim(c); area.push({ c, w: 2 * (w + d), h: d + h }); }
   area.sort((a, b) => b.h - a.h || b.w - a.w); let W = 64, H = 64;
   const place = () => { const rows = []; let y = 0; for (const a of area) { let q = rows.find((t) => t.x + a.w <= W && a.h <= t.h); if (!q) { if (a.w > W || y + a.h > H) return false; q = { x: 0, h: a.h, y }; rows.push(q); y += a.h; } a.c.uv = [q.x, q.y]; q.x += a.w; } return true; };
   while (!place()) { if (W <= H) W *= 2; else H *= 2; } for (const c of R.cubes) if (c.same) c.uv = c.same.uv;
@@ -131,7 +131,7 @@ export function save(R, { title, name, OUT, Doc, createAPI, rest, anims }) {
     const data = doc.img.data, node = new Map(doc.cubes().map((c) => [c.name, c]));
     R.cubes.forEach((c, i) => { if (c.same) return; const q = node.get(c.name), pal = c.mat.c.map(rgb);
       for (const f of FACE) { const [a, b, a2, b2] = q.faces[f], x0 = Math.min(a, a2), y0 = Math.min(b, b2), w = Math.abs(a2 - a), h = Math.abs(b2 - b);
-        const put = (u, v, k) => { u = Math.floor(u); v = Math.floor(v); if (u < 0 || v < 0 || u >= w || v >= h) return; const j = ((y0 + v) * W + x0 + u) * 4; if (k === null) { data[j + 3] = 0; return; } const p = typeof k === 'number' ? pal[Math.max(0, Math.min(4, k))] : rgb(k); data[j] = p[0]; data[j + 1] = p[1]; data[j + 2] = p[2]; data[j + 3] = 255; };
+        const put = (u, v, k) => { u = Math.floor(u); v = Math.floor(v); if (u < 0 || v < 0 || u >= w || v >= h) return; const j = ((y0 + v) * W + x0 + u) * 4; if (k === null) { data[j + 3] = 0; return; } const p = typeof k === 'number' ? pal[Math.max(0, Math.min(4, k))] : rgb(k); data[j] = p[0]; data[j + 1] = p[1]; data[j + 2] = p[2]; data[j + 3] = typeof k === 'string' && k.length === 9 ? parseInt(k.slice(7), 16) : 255; };
         for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { const t = tone(c.mat.k, u, v, w, h, R.seed * 31 + i, f); put(u, v, typeof t === 'string' ? t : t + c.t); }
         c.paint?.({ w, h, r: R.r, px: put, rect(x, y, ww, hh, k) { for (let v = 0; v < hh; v++) for (let u = 0; u < ww; u++) put(x + u, y + v, k); } }, f); } });
   });

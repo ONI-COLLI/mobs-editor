@@ -94,13 +94,28 @@ export const FP = { k: '#050412', w: BONE[3], W: BONE[4], b: BONE[1], s: '#275a6
 /** Отросток-плоскость 6×6 из текстуры зомби. */
 export const feeler = (R, Z, name, parent, [x, y, z], s) => { R.bone(name, parent, [x, y, z]); R.box(name, M.sculk, [s > 0 ? x : x - 6, y, z], [6, 6, 0], { paint: copy(Z[s > 0 ? 'tendril_right' : 'tendril_left']) }); };
 
+/** Мягкие части: пружинный маятник отстаёт от родителя и докачивается. Частота, Гц; затухание; доля инерции; предел, градусы. */
+const SOFT = [[/rag/, 1.5, 0.22, 0.8, 38], [/tendril|ear_up/, 2.1, 0.2, 0.75, 34], [/top_|side_|back_|ridge_/, 1.8, 0.2, 0.8, 30], [/tube/, 1.6, 0.2, 0.7, 24], [/jaw/, 3.2, 0.35, 0.3, 8]];
+const rotvec = (v) => { const a = len(v); if (a < 1e-9) return rot([0, 0, 0]); const [x, y, z] = mulS(v, 1 / a), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
+const logvec = (m) => { const a = Math.acos(Math.max(-1, Math.min(1, (m[0] + m[4] + m[8] - 1) / 2))); return a < 1e-6 ? [0, 0, 0] : mulS([m[7] - m[5], m[2] - m[6], m[3] - m[1]], a / (2 * Math.sin(a))); };
+export function soften(R, list, step, cyc) {
+  const N = list.length - 1;
+  for (const b of R.bones) { const S = SOFT.find((q) => q[0].test(b.name)); if (!S || !b.parent) continue; const [, hz, z, gain, lim] = S, w0 = hz * 2 * Math.PI, max = lim * D, own = R.cubes.filter((c) => c.bone === b.name), L = own.length ? sub(own[0].from.map((v, i) => v + own[0].size[i] / 2), b.o) : [0, 3, 0], l2 = Math.max(6, dot(L, L));
+    const F = list.map((P) => R.fk(P, b.parent)), at = F.map((f) => add(mv(f.R, b.o), f.T)), idx = (i) => (cyc ? ((i % N) + N) % N : Math.max(0, Math.min(N, i)));
+    const W = (i) => mulS(logvec(mm(tr(F[idx(i - 1)].R), F[idx(i)].R)), 1 / step), V = (i) => mulS(sub(at[idx(i)], at[idx(i - 1)]), 1 / step); let f = [0, 0, 0], v = [0, 0, 0]; const res = [], from = cyc ? -4 * N : 1; res[0] = f;
+    for (let i = from; i <= (cyc ? N - 1 : N); i++) { const dw = sub(W(i), W(i - 1)), dv = mv(tr(F[idx(i)].R), sub(V(i), V(i - 1))), kick = add(dw, mulS(cross(L, dv), 1 / l2)); v = sub(v, mulS(kick, gain));
+      for (let q = 0; q < 8; q++) { const h = step / 8; v = add(v, mulS(add(mulS(f, -w0 * w0), mulS(v, -2 * z * w0)), h)); f = add(f, mulS(v, h)); } const m = len(f); if (i >= 0) res[i] = m > 1e-6 ? mulS(f, max * Math.tanh(m / max) / m) : f; }
+    if (cyc) res[N] = res[0];
+    list.forEach((P, i) => { let q = res[i]; if (!cyc) q = mulS(q, Math.min(1, (N - i) * step / 0.4)); if (/rag|jaw/.test(b.name)) q = [Math.max(-8 * D, q[0]), 0, /rag/.test(b.name) ? q[2] * 0.5 : 0]; P.r[b.name] = euler(mm(rotvec(q), rot(P.r[b.name] || [0, 0, 0]))); }); }
+}
 /** Сборка: rest — поза покоя, anims: { имя: { len, loop, step, at(t) → поза } }. */
 export function save(R, { title, name, OUT, Doc, createAPI, rest, anims }) {
-  const frames = Object.fromEntries(Object.entries(anims).map(([an, A]) => { const step = A.step || 0.1, N = Math.round(A.len / step); return [an, Array.from({ length: N + 1 }, (_, i) => A.at(A.loop === 'loop' && i === N ? 0 : Math.round(i * step * 100) / 100))]; }));
+  const frames = Object.fromEntries(Object.entries(anims).map(([an, A]) => { const step = A.step || 0.05, N = Math.round(A.len / step); return [an, Array.from({ length: N + 1 }, (_, i) => A.at(A.loop === 'loop' && i === N ? 0 : Math.round(i * step * 100) / 100))]; }));
+  for (const [an, A] of Object.entries(anims)) soften(R, frames[an], A.step || 0.05, A.loop === 'loop');
   // проверка: настоящая угловая скорость костей (не разность углов Эйлера) и самая низкая точка
   const check = (list, step) => { let jerk = 0, who = '', low = 0, lw = '', prev = {}; list.forEach((P, i) => { for (const b of R.bones) { const Q = rot(P.r[b.name] || [0, 0, 0]); if (prev[b.name]) { const T = mm(tr(prev[b.name]), Q), a = Math.acos(Math.max(-1, Math.min(1, (T[0] + T[4] + T[8] - 1) / 2))) / D / step; if (a > jerk) { jerk = a; who = `${b.name}@${(i * step).toFixed(2)}`; } } prev[b.name] = Q; }
     const F = {}; for (const c of R.cubes) { const f = (F[c.bone] ||= R.fk(P, c.bone)), q = rot(c.r || [0, 0, 0]); for (let k = 0; k < 8; k++) { const v = c.from.map((x, j) => x + (k >> j & 1 ? c.size[j] : 0)), y = add(mv(f.R, add(mv(q, sub(v, c.o)), c.o)), f.T)[1]; if (y < low - 1e-3) { low = y; lw = `${c.name}@${(i * step).toFixed(2)}`; } } } }); return `${Math.round(jerk)}°/с ${who}${low < -0.25 ? ` ПОЛ ${low.toFixed(1)} ${lw}` : ''}`; };
-  const report = Object.fromEntries([['покой', check([rest], 1)], ...Object.entries(frames).map(([n, f]) => [n, check(f, anims[n].step || 0.1)])]);
+  const report = Object.fromEntries([['покой', check([rest], 1)], ...Object.entries(frames).map(([n, f]) => [n, check(f, anims[n].step || 0.05)])]);
   const px = (v) => Math.max(1, Math.ceil(v - 1e-6)), dim = (c) => c.size.map(px), area = [], seen = new Map();
   for (const c of R.cubes) { const k = c.paint ? null : `${c.mat.c[2]}|${dim(c)}|${c.t}`, l = k && (seen.get(k) || seen.set(k, []).get(k)); if (l && l.length > 1) { c.same = l[R.cubes.indexOf(c) % 2]; continue; } l?.push(c); const [w, h, d] = dim(c); area.push({ c, w: 2 * (w + d), h: d + h }); }
   area.sort((a, b) => b.h - a.h || b.w - a.w); let W = 64, H = 64;
@@ -122,7 +137,7 @@ export function save(R, { title, name, OUT, Doc, createAPI, rest, anims }) {
   });
   const stat = [];
   for (const [an, A] of Object.entries(anims)) {
-    const step = A.step || 0.1, N = Math.round(A.len / step), tracks = {}, prev = {}; let jerk = 0, who = '';
+    const step = A.step || 0.05, N = Math.round(A.len / step), tracks = {}, prev = {}; let jerk = 0, who = '';
     for (let i = 0; i <= N; i++) { const t = Math.round(i * step * 100) / 100, P = frames[an][i];
       for (const b of R.bones) { const r0 = rest.r[b.name] || [0, 0, 0], last = prev[b.name] || r0; let v = P.r[b.name] || [0, 0, 0]; const near = (q) => q.map((x, j) => x + Math.round((last[j] - x) / 360) * 360), alt = near([v[0] + 180, 180 - v[1], v[2] + 180]); v = near(v); const ds = (q) => q.reduce((s, x, j) => s + Math.abs(x - last[j]), 0); if (ds(alt) < ds(v) - 1e-6) v = alt;
         if (i && ds(v) / step > jerk) { jerk = ds(v) / step; who = b.name + '@' + t; } prev[b.name] = v; (tracks[b.name] ||= { rotation: [] }).rotation.push([t, ...v.map((x, j) => x - r0[j])]);

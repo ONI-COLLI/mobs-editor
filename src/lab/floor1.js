@@ -255,7 +255,7 @@ export function floor1(L, world, ui, saved) {
 
   // ================= генераторная и предохранители
   const F = ['A', 'B', 'C'], FC = ['#e0483e', '#3f7be0', '#46b35a'], sign = wall(142.5, 4.2, 8, SOUTH, 4, 0.9, 0.08);
-  draw([...sign, 'black_concrete']); text(front(sign, SOUTH, 0.7), SOUTH, 0.28, 'НЕТ ПРЕДОХРАНИТЕЛЕЙ', { c: '#ff8a5c' }); text(front(sign, SOUTH, 0.28), SOUTH, 0.22, 'A серверная · B щитовая · C мастерская', { c: '#d8f4f4' });
+  draw([...sign, 'black_concrete']); text(front(sign, SOUTH, 0.7), SOUTH, 0.28, () => (S.power ? 'ГЕНЕРАТОР РАБОТАЕТ' : S.slot0 && S.slot1 && S.slot2 ? 'ЗАЖГИТЕ ЛАМПЫ ПУЛЬТА' : 'НЕТ ПРЕДОХРАНИТЕЛЕЙ'), { c: '#ff8a5c' }); text(front(sign, SOUTH, 0.28), SOUTH, 0.22, 'A серверная · B щитовая · C мастерская', { c: '#d8f4f4' });
   F.forEach((n, i) => {
     const p = L.props.find((q) => q.k === 'slot' && q.label === n), b = box(p, 0.3, 1, 0.2, 0.7, 1.12, 0.7), on = () => S['slot' + i];
     draw([...b, 'black_concrete']); draw([[...box(p, 0.38, 1.1, 0.35, 0.62, 1.7, 0.6), 'white_concrete', FC[i]]], () => ({ show: !!on(), glow: 1 }));
@@ -317,9 +317,9 @@ export function floor1(L, world, ui, saved) {
 
   // ================= запуск и тормоз
   const lv = prop('levers'), fuses = () => S.slot0 && S.slot1 && S.slot2;
-  for (let i = 0; i < 5; i++) lever('lev' + i, `Рычаг ${i + 1}`, box(lv, 0.3 + i, 1, 0.3, 0.7 + i, 1.14, 0.7), 4, () => S.lev[i], () => {
+  for (let i = 0; i < 5; i++) lever('lev' + i, `Рычаг пульта ${i + 1}`, box(lv, 0.3 + i, 1, 0.3, 0.7 + i, 1.14, 0.7), 4, () => S.lev[i], () => {
     if (S.power) return; if (!fuses()) { ui.sfx('bad'); ui.say('Без трёх предохранителей пульт мёртв', 'bad'); return; }
-    ui.sfx('click'); for (const k of [i - 1, i, i + 1]) if (k >= 0 && k < 5) S.lev[k] = !S.lev[k]; if (S.lev.every(Boolean)) { S.power = 1; ui.sfx('power'); ui.say('Генератор запущен: свет на всём этаже', 'ok'); }
+    ui.sfx('click'); for (const k of [i - 1, i, i + 1]) if (k >= 0 && k < 5) S.lev[k] = !S.lev[k]; if (S.lev.every(Boolean)) { S.power = 1; ui.sfx('power'); ui.say('Генератор запущен: свет на всём этаже', 'ok'); } else ui.say(`Горят лампы: ${S.lev.map((v, k) => (v ? k + 1 : 0)).filter(Boolean).join(', ') || 'ни одной'}`);
   });
   text(front(box(lv, 0, 0.35, 0, 5, 0.75, 0.8), SOUTH), SOUTH, 0.24, 'ЗАЖГИТЕ ВСЕ ПЯТЬ ЛАМП', { c: '#fff', bg: '#23272c' });
   [87, 100, 113].forEach((x, i) => lever('brake' + i, `Тормоз лифта ${i + 1}`, wall(x + 0.5, 1.7, 55, SOUTH, 0.5, 0.8, 0.2), SOUTH, () => S.brakeOff || Q.now - S.brake[i] < 25, () => {

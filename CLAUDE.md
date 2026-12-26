@@ -152,7 +152,8 @@ editor.setKey('walk', 'head', 'rotation', 0.5, [4, 0, 0], 'smooth');   // точ
 - `.bbmodel` → `plugins/BetterModel/models/`, затем `/bettermodel reload`; проверка: `/bettermodel spawn <id>`.
 - `.yml` → `plugins/MythicMobs/Mobs/`; модель вешается строкой `- model{mid=<id>} @self ~onSpawn`.
 - Имена — только `a-z0-9_`. Префиксы костей BetterModel: `h_` — следует за поворотом головы, `hi_` — вместе с детьми, `b_` / `hitbox` — хитбокс, `p_` — место всадника, `tag_` — табличка с именем. Не называй кость `cape…`: BetterModel считает её плащом игрока и не рисует (у генерала поэтому `mantle`).
-- Не проверено на живом сервере: синтаксис механики `model{...}` и знаки осей анимаций при экспорте (`toBB` в `src/anim.js`: в формате Blockbench инвертированы X и Y поворота и X сдвига). Если в игре кость крутится наоборот — правка там.
+- Подопытные для сервера: `node tools/lab/subjects_server.mjs` → `export/lab-subjects` (в git не идёт) — `BetterModel/models` и пак `MythicMobs/packs/LabSubjects`: мобы, ИИ, сценки, удары и звуки по тикам из `sounds/vanilla.json`. Проверено на Paper 26.3, MythicMobs 5.14, BetterModel 3.6: `model{mid=}`, `state{s=;li=;lo=}`, `state{s=;r=true}`, `sound{}`. `Cooldown` и анимации BetterModel идут в реальных секундах, `delay` и `~onTimer` — в тиках.
+- Не проверены на живом сервере знаки осей анимаций при экспорте (`toBB` в `src/anim.js`: в формате Blockbench инвертированы X и Y поворота и X сдвига). Если в игре кость крутится наоборот — правка там.
 
 ## Чего не делать
 

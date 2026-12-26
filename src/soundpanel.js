@@ -14,9 +14,9 @@ const ALIAS = { my_zombie: 'sculk_zombie', my_skeleton: 'sculk_skeleton', warden
 const LABEL = { ambient: 'Фон', hurt: 'Урон', death: 'Смерть', attack: 'Атака', aim: 'Прицел', fire: 'Выстрел', charge: 'Замах', dash: 'Рывок', recover: 'Передышка',
   smash: 'Крушение', cast: 'Заклинание', summon: 'Призыв', blink: 'Телепорт', melee: 'Удар', jump: 'Прыжок', spawn: 'Появление', emerge: 'Выход из земли', mine: 'Копает', build: 'Строит',
   listen: 'Слушает', heard: 'Услышал', search: 'Ищет', alert: 'Опасность', heartbeat: 'Сердце', roar: 'Рёв', step: 'Шаг', walk: 'Ходьба', run: 'Бег', turn_left: 'Поворот влево', turn_right: 'Поворот вправо', run_front: 'Бег: передние', run_rear: 'Бег: задние', run_breath: 'Дыхание на бегу',
-  tail_strike: 'Мах хвостом', tail_stab: 'Укол хвостом', tail_slam: 'Удар хвостом сверху', tail_spin: 'Вертушка', tail_rattle: 'Гремит иглами', tail_flick: 'Щелчок хвостом', shrug: 'Встряска', burrow: 'Уходит в землю' };
-/** Звуки шагов: повторяются каждый цикл анимации, слой звучит в свой момент цикла (касание лапы). */
-const GAIT = /^(walk|run|turn_left|turn_right)$/;
+  tail_strike: 'Мах хвостом', tail_stab: 'Укол хвостом', tail_slam: 'Удар хвостом сверху', tail_spin: 'Вертушка', tail_rattle: 'Гремит иглами', tail_flick: 'Щелчок хвостом', shrug: 'Встряска', idle: 'Покой', cough: 'Кашель', reach: 'Тянется', panic: 'Паника', look: 'Поднимает взгляд', cower: 'Сжимается', grab: 'Хватает', scream: 'Крик', stumble: 'Спотыкается', pain: 'Боль в голове', moan: 'Стон', tear: 'Вырывается', struggle: 'Разрываются', argue: 'Ссорятся', burrow: 'Уходит в землю' };
+/** Звуки циклов (шаги, дыхание в покое): повторяются каждый цикл анимации, слой звучит в свой момент цикла (касание лапы). */
+const GAIT = /^(walk|run|turn_left|turn_right|idle|panic)$/;
 /** Если у анимации нет своего звука — общий по типу. */
 const EVENT_OF = [[/death/, 'death'], [/hurt|exposed/, 'hurt'], [/attack|melee|strike|swipe|slam|smash/, 'attack'], [/idle/, 'ambient']];
 

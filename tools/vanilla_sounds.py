@@ -181,11 +181,67 @@ SOUNDS = {
     'shrug': [L('entity.warden.hurt', 0.55, 1.2), L('block.sculk.hit', 0.6, 1, 0.05)],
     'spawn': [L('entity.warden.emerge', 0.65, 2), L('block.rooted_dirt.break', 0.5, 1.2, 0.3)],
     'burrow': [L('entity.warden.dig', 0.65, 2), L('block.sculk.spread', 0.5, 1, 1.2)]},
+  # подопытные лаборатории: еле живые, поэтому голоса тихие и сорванные. Задержки — по кадрам анимаций (tools/lab/models_subjects.mjs);
+  # idle, walk и panic повторяются вместе с циклом. ambient — тот же голос без привязки к кадрам, для сервера
+  'lab_subject_01': {   # Лежачий: хрип и слабое дыхание
+    'ambient': [L('entity.zombie_villager.ambient', 0.62, 0.35), L('entity.player.breath', 0.6, 0.35, 0.5)],
+    'idle': [L('entity.player.breath', 0.55, 0.22, 0.1), L('block.wool.step', 0.6, 0.4, 2.6), L('block.wool.step', 0.7, 0.3, 2.85), L('entity.zombie_villager.ambient', 0.6, 0.3, 5), L('entity.player.breath', 0.7, 0.35, 5.5)],
+    'listen': [L('entity.player.breath', 0.8, 0.5, 0.2), L(TC, 1.3, 0.5, 0.5), L(SC, 1.2, 0.3, 1.3), L('entity.zombie_villager.ambient', 0.7, 0.25, 2.3)],
+    'walk': [L('block.wool.step', 0.55, 0.7, 0.1), L('entity.husk.step', 0.6, 0.4, 0.3), L('block.wool.step', 0.5, 0.7, 1.3), L('entity.player.breath', 0.55, 0.3, 1.6)],
+    'cough': [L('entity.player.breath', 0.75, 0.6), L('entity.zombie_villager.hurt', 1.35, 0.45, 0.4), L('entity.llama.spit', 0.6, 0.4, 0.42), L('entity.zombie_villager.hurt', 1.25, 0.55, 0.9), L('entity.llama.spit', 0.5, 0.5, 0.92), L('entity.zombie_villager.hurt', 1.15, 0.35, 1.3), L('entity.player.breath', 0.6, 0.4, 1.8)],
+    'reach': [L('entity.zombie_villager.ambient', 0.75, 0.45, 0.3), L('entity.player.breath', 0.65, 0.4, 1.3), L('entity.player.small_fall', 0.7, 0.5, 2.25), L('block.wool.fall', 0.6, 0.6, 2.25)],
+    'hurt': [L('entity.zombie_villager.hurt', 0.7, 0.5), L('entity.player.breath', 0.9, 0.4, 0.1)],
+    'death': [L('entity.player.breath', 0.8, 0.6, 0.1), L('entity.zombie_villager.death', 0.65, 0.45, 0.4), L('block.wool.fall', 0.55, 0.6, 1.4), L('entity.player.breath', 0.5, 0.4, 1.7)]},
+  'lab_subject_02': {   # Качающийся: скулит, скрипит в такт качанию
+    'ambient': [L('entity.wolf.whine', 0.62, 0.35), L('block.sculk_vein.step', 0.8, 0.4, 0.3)],
+    'idle': [*[L('block.wool.step', q, 0.35, t) for t, q in ((0.5, 0.7), (2.5, 0.66), (4.5, 0.72), (6.5, 0.68))], L('entity.wolf.whine', 0.6, 0.25, 3.1), L(TC, 1.5, 0.35, 5.3), L('entity.player.breath', 0.75, 0.25, 7)],
+    'walk': [L('block.wool.step', 0.55, 0.7, 0.6), L('entity.husk.step', 0.75, 0.4, 0.75), L('entity.zombie.step', 0.9, 0.3, 1.6), L('entity.zombie.step', 0.85, 0.3, 1.78)],
+    'panic': [L('entity.wolf.whine', 0.85, 0.4, 0.1), *[L('block.wool.step', q, 0.6, t) for t, q in ((0.2, 0.9), (0.6, 0.8), (1, 0.95), (1.4, 0.85))], L('entity.player.breath', 1.2, 0.4, 0.9)],
+    'look': [L('block.bone_block.step', 0.7, 0.4, 0.4), L('entity.warden.tendril_clicks', 1.1, 0.4, 1.1), L('entity.villager.no', 0.55, 0.3, 1.5), L('block.wool.fall', 0.8, 0.5, 2.75)],
+    'cower': [L('entity.wolf.whine', 0.95, 0.5, 0.05), L('block.sculk_sensor.hit', 0.9, 0.6, 0.45), L('entity.villager.hurt', 0.6, 0.3, 0.6), L('entity.player.breath', 1.1, 0.4, 1.5), L('entity.player.breath', 1.0, 0.3, 2.3)],
+    'hurt': [L('entity.wolf.hurt', 0.65, 0.4), L('entity.villager.hurt', 0.7, 0.4)],
+    'death': [L('entity.wolf.whine', 0.7, 0.6, 0.1), L('entity.player.big_fall', 0.8, 0.5, 1.25), L('block.sculk_sensor.break', 0.7, 0.6, 1.3), L('block.sculk_sensor.clicking_stop', 0.7, 0.6, 1.8)]},
+  'lab_subject_03': {   # Ползущий: сухой хрип хаска, кость скребёт по полу
+    'ambient': [L('entity.husk.ambient', 0.7, 0.5), L('block.bone_block.step', 0.6, 0.4, 0.4)],
+    'idle': [L('entity.husk.ambient', 0.62, 0.3, 0.4), L('entity.zombie.step', 0.8, 0.35, 1.4), L('block.bone_block.hit', 1.2, 0.35, 3.4), L('block.bone_block.hit', 1.35, 0.3, 3.6), L('entity.player.breath', 0.5, 0.4, 5.6), L('entity.zombie.step', 0.85, 0.35, 7.45)],
+    'walk': [L('entity.zombie.step', 0.65, 0.7, 0.02), L('block.bone_block.step', 0.55, 0.5, 0.35), L('entity.husk.step', 0.55, 0.6, 0.6), L('entity.zombie.step', 0.7, 0.7, 1.22), L('block.bone_block.step', 0.6, 0.5, 1.55), L('entity.husk.step', 0.6, 0.6, 1.8)],
+    'grab': [L('entity.husk.ambient', 1.1, 0.6, 0.1), L('entity.player.attack.weak', 0.7, 0.7, 0.6), L('block.deepslate.hit', 0.8, 0.6, 0.72), L('entity.husk.step', 0.5, 0.8, 0.95)],
+    'scream': [L('entity.player.breath', 0.6, 0.7), L('entity.husk.ambient', 1.4, 0.8, 0.6), L('entity.fox.screech', 0.55, 0.6, 0.65), L('entity.goat.screaming.ambient', 0.6, 0.35, 0.75), L('entity.player.breath', 0.5, 0.5, 2.1)],
+    'hurt': [L('entity.husk.hurt', 0.75, 0.6), L('block.bone_block.break', 0.9, 0.4)],
+    'death': [L('entity.husk.death', 0.65, 0.7, 0.1), L('entity.player.small_fall', 0.6, 0.7, 0.95), L('block.bone_block.fall', 0.7, 0.8, 1.15), L('entity.player.breath', 0.5, 0.4, 1.5)]},
+  'lab_subject_04': {   # Тяжёлая голова: глухой стон, треск и звон трещин в черепе
+    'ambient': [L('entity.drowned.ambient', 0.6, 0.5), L('block.amethyst_block.step', 0.6, 0.5, 0.4)],
+    'idle': [L('entity.warden.heartbeat', 1.2, 0.3, 0.3), L('block.amethyst_block.step', 0.55, 0.4, 1.2), L('block.bone_block.step', 0.7, 0.35, 3), L('entity.drowned.ambient', 0.55, 0.3, 5.7), L('entity.warden.heartbeat', 1.2, 0.3, 5.1), L('entity.player.breath', 0.65, 0.5, 7.2)],
+    'walk': [L('entity.zombie.step', 0.55, 0.9, 0.02), L('block.amethyst_block.step', 0.65, 0.35, 0.2), L('entity.zombie.step', 0.5, 0.9, 0.92), L('block.bone_block.step', 0.6, 0.3, 1.1)],
+    'stumble': [L('entity.drowned.hurt', 0.8, 0.4, 0.3), L('entity.player.big_fall', 0.6, 0.8, 0.95), L('block.amethyst_cluster.hit', 0.6, 0.8, 1.05), L('entity.drowned.ambient', 0.65, 0.5, 1.6), L('block.bone_block.step', 0.6, 0.5, 2.5)],
+    'attack': [L('entity.drowned.ambient', 0.95, 0.6, 0.1), L('entity.player.attack.sweep', 0.5, 0.6, 0.65), L('entity.player.attack.knockback', 0.6, 1, 0.82), L('block.amethyst_cluster.break', 0.6, 0.7, 0.84)],
+    'pain': [L('block.amethyst_block.resonate', 0.6, 0.8), L('entity.drowned.hurt', 0.65, 0.6, 0.3), L('entity.warden.heartbeat', 1.5, 0.6, 0.5), L('entity.warden.heartbeat', 1.55, 0.7, 1), L('entity.warden.heartbeat', 1.6, 0.8, 1.5), L('entity.player.breath', 0.6, 0.6, 2.3)],
+    'hurt': [L('entity.drowned.hurt', 0.7, 0.6), L('block.amethyst_block.hit', 0.7, 0.7)],
+    'death': [L('entity.drowned.death', 0.6, 0.7, 0.1), L('entity.player.big_fall', 0.5, 1, 1.22), L('block.glass.break', 0.55, 0.6, 1.26), L('block.sculk_catalyst.bloom', 0.7, 0.8, 1.6)]},
+  'lab_subject_05': {   # Вросший: голос глохнет в скалке, нарост дышит
+    'ambient': [L('entity.zombie.ambient', 0.55, 0.35), L('block.sculk.charge', 0.6, 0.6, 0.2)],
+    'idle': [*[L('entity.warden.heartbeat', q, 0.35, t) for t, q in ((0.3, 0.65), (2.3, 0.62), (4.3, 0.66), (6.3, 0.63))], L('entity.zombie.ambient', 0.52, 0.3, 1.6), L(TC, 0.8, 0.45, 4.6), L('block.sculk.step', 0.6, 0.5, 6.3)],
+    'reach': [L('entity.zombie.ambient', 0.65, 0.45, 0.2), L('block.roots.break', 0.6, 0.6, 0.6), L('entity.player.attack.nodamage', 0.7, 0.35, 1.2), L('entity.player.attack.nodamage', 0.65, 0.35, 1.6), L('block.sculk.fall', 0.6, 0.7, 2.4)],
+    'moan': [L('entity.zombie.ambient', 0.5, 0.8, 0.6), L('entity.ghast.ambient', 0.55, 0.3, 0.8), L('block.sculk_shrieker.shriek', 0.55, 0.15, 0.9), L('block.sculk.charge', 0.5, 0.8, 1.2)],
+    'attack': [L('entity.zombie.ambient', 0.85, 0.5, 0.1), L('entity.player.attack.sweep', 0.65, 0.6, 0.5), L('block.sculk.hit', 0.7, 0.9, 0.66)],
+    'tear': [L('block.roots.break', 0.55, 0.8, 0.55), L('entity.zombie.hurt', 0.6, 0.4, 0.65), L('block.roots.break', 0.5, 0.9, 1.15), L('entity.zombie.hurt', 0.65, 0.5, 1.25), L('block.honey_block.slide', 0.5, 1, 1.75), L('entity.zombie.hurt', 0.55, 0.7, 2), L('entity.slime.attack', 0.5, 0.9, 2.65), L('entity.player.breath', 0.5, 0.6, 3)],
+    'hurt': [L('entity.zombie.hurt', 0.55, 0.5), L('block.sculk_catalyst.hit', 0.7, 0.8)],
+    'death': [L('entity.zombie.death', 0.52, 0.6, 0.15), L('entity.warden.heartbeat', 0.6, 0.6, 0.7), L('entity.warden.heartbeat', 0.5, 0.35, 1.7), L('block.sculk.spread', 0.6, 0.9, 1.3)]},
+  'lab_subject_06': {   # Двое: низкий голос спереди, высокий сзади
+    'ambient': [L('entity.zombie.ambient', 0.7, 0.6), L('entity.zombie_villager.ambient', 1.2, 0.4, 0.7)],
+    'idle': [L('entity.zombie.ambient', 0.68, 0.35, 0.6), L('block.slime_block.step', 0.6, 0.4, 2.2), L('entity.zombie_villager.ambient', 1.25, 0.25, 3.4), L('block.bone_block.step', 0.8, 0.35, 4.4), L('entity.zombie_villager.hurt', 1.3, 0.2, 5.9), L('block.slime_block.step', 0.65, 0.4, 6.6)],
+    'walk': [L('entity.zombie.step', 0.7, 0.8, 0.02), L('entity.zombie.step', 0.95, 0.5, 0.6), L('entity.zombie.step', 0.65, 0.8, 0.82), L('block.slime_block.step', 0.6, 0.35, 1), L('entity.zombie.step', 1.0, 0.5, 1.4)],
+    'attack': [L('entity.zombie.ambient', 1.0, 0.8, 0.1), L('entity.zombie_villager.ambient', 1.45, 0.5, 0.3), L('entity.player.attack.strong', 0.7, 1, 0.74), L('entity.player.attack.weak', 0.6, 0.7, 0.84)],
+    'struggle': [L('block.slime_block.break', 0.6, 0.7, 0.5), L('entity.zombie.hurt', 0.75, 0.6, 0.6), L('block.bone_block.hit', 0.6, 0.8, 1.1), L('entity.zombie_villager.hurt', 1.2, 0.5, 1.15), L('block.slime_block.break', 0.5, 0.8, 1.7), L('entity.zombie.hurt', 0.7, 0.7, 1.75), L('entity.zombie_villager.hurt', 1.3, 0.5, 2.3)],
+    'argue': [L('block.bone_block.step', 0.65, 0.5, 0.4), L('entity.zombie.ambient', 1.05, 0.6, 1.1), L('entity.zombie.hurt', 0.9, 0.4, 1.5), L('entity.zombie_villager.ambient', 1.4, 0.6, 1.95), L('entity.zombie_villager.hurt', 1.4, 0.4, 2.35)],
+    'hurt': [L('entity.zombie.hurt', 0.7, 0.7), L('entity.zombie_villager.hurt', 1.25, 0.5, 0.12)],
+    'death': [L('entity.zombie.death', 0.68, 0.8, 0.1), L('entity.zombie_villager.death', 1.15, 0.6, 0.45), L('entity.player.big_fall', 0.6, 0.9, 1.25), L('block.slime_block.fall', 0.5, 0.8, 1.35)]},
 }
 NAMES = {'sculk_zombie': 'Зомби', 'sculk_bombardier': 'Бомбардир', 'sculk_trapper': 'Ловец', 'sculk_resonator': 'Резонатор', 'sculk_alchemist': 'Алхимик',
   'sculk_skeleton': 'Скелет', 'sculk_creeper_ears': 'Крипер', 'sculk_enderman': 'Эндермен', 'sculk_conduit_spider': 'Паук-проводник', 'sculk_piglin_brute': 'Пиглин-громила',
   'sculk_pillager': 'Разбойник', 'sculk_vindicator': 'Поборник', 'sculk_evoker': 'Вызыватель', 'sculk_ravager': 'Разоритель', 'sculk_vex': 'Вредина',
-  'sculk_warden_sentinel': 'Страж', 'sculk_skeleton_general': 'Скелет-генерал', 'sculk_beast': 'Варден-зверь'}
+  'sculk_warden_sentinel': 'Страж', 'sculk_skeleton_general': 'Скелет-генерал', 'sculk_beast': 'Варден-зверь',
+  'lab_subject_01': '01 Лежачий', 'lab_subject_02': '02 Качающийся', 'lab_subject_03': '03 Ползущий', 'lab_subject_04': '04 Тяжёлая голова', 'lab_subject_05': '05 Вросший', 'lab_subject_06': '06 Двое'}
 
 if __name__ == '__main__':
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

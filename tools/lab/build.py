@@ -160,7 +160,7 @@ Z1 = {  # низ, второй ряд, верх, пилястра, карниз
     'wash': ('quartz_bricks', 'cyan_terracotta', 'smooth_quartz', 'quartz_pillar', 'smooth_quartz_stairs'),
     'entry': ('polished_deepslate', 'polished_deepslate', 'light_gray_concrete', 'deepslate_bricks', 'deepslate_brick_stairs'),
     'tech': ('polished_deepslate', 'deepslate_tiles', 'gray_concrete', 'cut_copper', 'cut_copper_stairs'),
-    'lift': ('iron_block', 'iron_block', 'light_gray_concrete', 'iron_block', 'smooth_stone_stairs'),
+    'lift': ('iron_block', 'iron_block', 'light_gray_concrete', 'iron_block', 'polished_andesite_stairs'),
     'hall': ('gray_concrete', 'polished_andesite', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
 }
 PRIO = ['lift', 'wash', 'tech', 'public', 'entry', 'admin', 'living', 'hall']

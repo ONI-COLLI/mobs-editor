@@ -27,8 +27,8 @@ TANK = (130, 64)                                # клетка в центре �
 STYLE = {  # низ, второй ряд, верх, пилястра, карниз
     'entry': ('polished_deepslate', 'polished_deepslate', 'light_gray_concrete', 'deepslate_bricks', 'deepslate_brick_stairs'), 'public': ('gray_concrete', 'polished_andesite', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
     'wash': ('quartz_bricks', 'cyan_terracotta', 'smooth_quartz', 'quartz_pillar', 'smooth_quartz_stairs'), 'admin': ('polished_deepslate', 'gray_concrete', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
-    'hall': ('polished_deepslate', 'gray_concrete', 'light_gray_concrete', 'iron_block', 'smooth_stone_stairs'), 'living': ('polished_andesite', 'white_concrete', 'white_concrete', 'light_gray_concrete', 'smooth_stone_stairs'),
-    'tech': ('polished_deepslate', 'gray_concrete', 'light_gray_concrete', 'iron_block', 'smooth_stone_stairs'), 'lift': ('iron_block', 'iron_block', 'light_gray_concrete', 'iron_block', 'smooth_stone_stairs'),
+    'hall': ('polished_deepslate', 'gray_concrete', 'light_gray_concrete', 'iron_block', 'polished_andesite_stairs'), 'living': ('polished_andesite', 'white_concrete', 'white_concrete', 'light_gray_concrete', 'polished_andesite_stairs'),
+    'tech': ('polished_deepslate', 'gray_concrete', 'light_gray_concrete', 'iron_block', 'polished_andesite_stairs'), 'lift': ('iron_block', 'iron_block', 'light_gray_concrete', 'iron_block', 'polished_andesite_stairs'),
     'S': ('deepslate_bricks', 'deepslate_bricks', 'deepslate_bricks', 'polished_deepslate', 'deepslate_brick_stairs'),
 }
 PRIO = ['lift', 'S', 'tech', 'wash', 'entry', 'admin', 'hall', 'public', 'living']

@@ -25,6 +25,13 @@ export function sounds() {
     spark: () => { noise(0, 0.15, 8000, 0.2); tone(1800, 0, 0.1, 'sawtooth', 0.05, 300); },
     growl: () => { tone(90, 0, 0.9, 'sawtooth', 0.12, 50); tone(64, 0.1, 0.9, 'square', 0.06, 40); },
   };
+  // третий этаж: трубы и колонки, скалк, стекло, гул ключа, голоса шести камер
+  [131, 175, 233, 311, 415].forEach((f, i) => { S['tone' + i] = () => { tone(f, 0, 0.62, 'triangle', 0.16); tone(f * 2, 0, 0.4, 'sine', 0.05); }; });
+  Object.assign(S, {
+    sculk: () => { tone(140, 0, 0.5, 'sine', 0.14, 60); noise(0.05, 0.4, 700, 0.12); }, glass: () => { for (let i = 0; i < 9; i++) tone(1500 + Math.random() * 3200, i * 0.035, 0.22, 'triangle', 0.06, 900 + Math.random() * 900); noise(0, 0.9, 9000, 0.3); }, hum: () => { tone(98, 0, 5.5, 'sine', 0.05); tone(147.5, 0, 5.5, 'sine', 0.025); },
+    voice1: () => { noise(0, 0.5, 500, 0.12); noise(0.9, 0.7, 380, 0.12); }, voice2: () => { for (let i = 0; i < 4; i++) tone(300 - (i % 2) * 50, i * 0.36, 0.3, 'triangle', 0.08, 240 - (i % 2) * 30); }, voice3: () => { for (let i = 0; i < 3; i++) noise(i * 0.4, 0.28, 2400 - i * 500, 0.14); },
+    voice4: () => { tone(82, 0, 0.8, 'sine', 0.2, 165); tone(165, 0.8, 0.8, 'sine', 0.2, 70); }, voice5: () => { tone(60, 0, 1.6, 'sawtooth', 0.09, 125); noise(0.4, 1.1, 300, 0.1); }, voice6: () => { [330, 196, 330, 196, 330].forEach((f, i) => tone(f, i * 0.27, 0.24, i % 2 ? 'sawtooth' : 'triangle', 0.07, f * 0.85)); },
+  });
   [330, 415, 523, 659].forEach((f, i) => { S['pad' + i] = () => tone(f, 0, 0.28, 'triangle', 0.12); });
   return (n) => { if (store.get('lab.mute', false)) return; try { S[n]?.(); } catch { /* звук недоступен */ } };
 }

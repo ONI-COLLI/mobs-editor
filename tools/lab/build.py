@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Лаборатория: первый и технический этажи блоками для раздела «Данжи».
+"""Лаборатория: три этажа блоками для раздела «Данжи». Третий этаж — floor3.py.
 
 Планы, двери, предметы и ответы загадок — floor1.json и floor2.json (решения проверяли генераторы плана).
 Здесь — только вид: стены, полы, потолки, свет и мебель. Пишет в public/structures:
-  lab__floor1.bin, lab__floor2.bin — блоки в том же формате, что у остальных построек (StructureExport.java);
+  lab__floor1.bin … lab__floor3.bin — блоки в том же формате, что у остальных построек (StructureExport.java);
   lab.json — мебель (коробки с текстурами блоков), модели, свет, таблички и данные загадок для src/lab.
 И добавляет постройку «lab» в index.json. tools/structures/build.py вызывает этот файл после своей выгрузки.
 
@@ -14,7 +14,11 @@ import json
 import math
 import random
 import struct
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from floor3 import floor3  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'public' / 'structures'
@@ -569,7 +573,8 @@ def floor2():
 def main():
     out, variants, blocks = {}, [], set()
     for k, F, t, note in ((1, floor1(), 'Первый этаж', 'КПП, администрация, холл с лифтами, техкрыло и жилой блок: 55 помещений.'),
-                          (2, floor2(), 'Технический этаж', 'Лабиринт из завалов, труб, ящиков и кабелей под первым этажом: 9 зон.')):
+                          (2, floor2(), 'Технический этаж', 'Лабиринт из завалов, труб, ящиков и кабелей под первым этажом: 9 зон.'),
+                          (3, floor3(sys.modules[__name__]), 'Третий этаж', 'Лаборатория: опыты, камеры с подопытными, провал, зал образца 07 и хранилище с ключом. Идётся по прямой.')):
         n, size, names = F.write(f'lab__floor{k}.bin'); blocks |= names | {b[6] for b in F.boxes}
         variants.append(dict(id=f'floor{k}', title=t, note=note, file=f'lab__floor{k}.bin', size=size, count=n))
         out[f'floor{k}'] = dict(F.d, boxes=F.boxes, solids=F.solids, models=F.models, labels=F.labels, lights=F.lights, decor=F.decor, spawn=F.spawn)
@@ -579,7 +584,7 @@ def main():
                'redstone_block', 'emerald_block', 'birch_planks', 'glowstone', 'cobblestone', 'tuff', 'stripped_oak_log', 'black_concrete', 'light_blue_concrete', 'iron_bars', 'cut_copper', 'stripped_dark_oak_log', 'oxidized_cut_copper', 'raw_iron_block'}
     (OUT / 'lab.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     idx = json.loads((OUT / 'index.json').read_text(encoding='utf-8'))
-    idx['structures'] = [s for s in idx['structures'] if s['id'] != 'lab'] + [dict(id='lab', title='Лаборатория', source='tools/lab/build.py', where='Проект: в плагине ещё не генерируется.', note='Квестовый данж: первый этаж и технический этаж под ним.', variants=variants)]
+    idx['structures'] = [s for s in idx['structures'] if s['id'] != 'lab'] + [dict(id='lab', title='Лаборатория', source='tools/lab/build.py', where='Проект: в плагине ещё не генерируется.', note='Квестовый данж из трёх этажей: первый, технический и лаборатория под ними.', variants=variants)]
     idx['blocks'] = sorted(set(idx['blocks']) | blocks)
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'))
     (OUT / 'index.json').write_text('{\n"generated":%s,\n"structures":[\n%s\n],\n"blocks":%s\n}\n' % (j(idx['generated']), ',\n'.join(map(j, idx['structures'])), j(idx['blocks'])), encoding='utf-8', newline='\n')

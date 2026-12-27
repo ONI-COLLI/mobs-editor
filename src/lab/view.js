@@ -105,7 +105,7 @@ export class LabView {
     const by = new Map(); for (const m of L.models) { if (!by.has(m[0])) by.set(m[0], []); by.get(m[0]).push(m); }
     await Promise.all([...by].map(async ([name, all]) => { const v = await this.model(`Лаборатория/${MODELS[name]}.mob.json`); if (v && this.token === token) root.add(this.instances(v, all, SELF.has(name) ? 0.45 : 0)); }));
     this.things = []; await Promise.all(Q.things.map(async (t) => { const v = await this.model(`Лаборатория/${MODELS[t.m[0]]}.mob.json`); if (v && this.token === token) { const mesh = this.instances(v, [t.m], 0); mesh.visible = !!t.show(); root.add(mesh); this.things.push({ t, mesh }); } }));
-    this.mobs = []; if (Q.mobs.length) { const o = await libFile('Мобы/Зомби-варден (анимации).mob.json'); if (o && this.token === token) for (const m of Q.mobs) { const doc = new Doc('mob'); await doc.load(o); const v = new ModelView(); v.build(doc); v.texture.colorSpace = THREE.NoColorSpace; const mat = this.spriteMat(v.texture, 0.12); for (const q of v.meshes) q.material = mat; v.group.scale.setScalar(1 / 16); root.add(v.group); this.mobs.push({ m, v, doc }); } }
+    this.mobs = []; for (const file of new Set(Q.mobs.map((m) => m.model || 'Мобы/Зомби-варден (анимации)'))) { const o = await libFile(file + '.mob.json'); if (o && this.token === token) for (const m of Q.mobs) if ((m.model || 'Мобы/Зомби-варден (анимации)') === file) { const doc = new Doc('mob'); await doc.load(o); const v = new ModelView(); v.build(doc); v.texture.colorSpace = THREE.NoColorSpace; const mat = this.spriteMat(v.texture, 0.12); for (const q of v.meshes) q.material = mat; v.group.scale.setScalar(1 / 16); root.add(v.group); this.mobs.push({ m, v, doc }); } }
   }
   quads(buf, b, at) {
     const tiles = this.atlas?.blocks[b[6]], rgb = b[7] ? rgbOf(parseInt(b[7].slice(1), 16)) : tiles ? [1, 1, 1] : rgbOf(colorOf(b[6])), q = at ? [b[0] + at[0], b[1] + at[1], b[2] + at[2], b[3] + at[0], b[4] + at[1], b[5] + at[2]] : b;
@@ -113,7 +113,7 @@ export class LabView {
     FACES.forEach((f, i) => buf.quad(q, f, rgb.map((v) => v * SHADE[i]), !this.atlas ? 0 : !tiles ? this.atlas.white : f.n[1] === 1 ? tiles.up : f.n[1] === -1 ? tiles.down : tiles.side));
   }
   group(d) {
-    const b = new Buf(); for (const q of d.boxes) this.quads(b, q); const m = new THREE.Mesh(b.geometry(), this.blockMat(0)); m.rotation.order = 'XYZ'; if (d.at) m.position.set(...d.at); m.userData = { d, base: d.at || [0, 0, 0], p: null, r: null }; this.root.add(m); return m;
+    const b = new Buf(); for (const q of d.boxes) this.quads(b, q); const glass = d.boxes.every((q) => /glass/.test(q[6])), m = new THREE.Mesh(b.geometry(), glass ? this.blockMat(0.3, true) : this.blockMat(0)); if (glass) m.renderOrder = 3; m.rotation.order = 'XYZ'; if (d.at) m.position.set(...d.at); m.userData = { d, base: d.at || [0, 0, 0], p: null, r: null }; this.root.add(m); return m;
   }
   instances(v, all, glow) {
     v.group.updateMatrixWorld(true); const pos = [], uv = [], col = [], idx = [];
@@ -178,14 +178,14 @@ export class LabView {
     if (this.mode === 'over') { const e = new THREE.Euler().setFromQuaternion(this.camera.quaternion, 'YXZ'); this.yaw = e.y; for (const m of this.over.children) m.quaternion.copy(this.camera.quaternion); }
     for (const m of this.dyn) {
       const U = m.userData, s = U.d.get(), sp = Math.min(1, dt * (s.sp || 8)), p = s.p || [0, 0, 0], r = s.r || [0, 0, 0];
-      m.visible = s.show !== false; m.material.uniforms.glow.value = +s.glow || 0; if (!U.p) { U.p = p.slice(); U.r = r.slice(); }
+      m.visible = s.show !== false; if (!m.material.transparent) m.material.uniforms.glow.value = +s.glow || 0; if (!U.p) { U.p = p.slice(); U.r = r.slice(); }
       for (let i = 0; i < 3; i++) { U.p[i] += (p[i] - U.p[i]) * sp; U.r[i] += (r[i] - U.r[i]) * sp; } m.position.set(U.base[0] + U.p[0], U.base[1] + U.p[1], U.base[2] + U.p[2]); m.rotation.set(...U.r);
     }
     if (Q.cables && Q.cables.version() !== this.cableV) { this.cableV = Q.cables.version(); const b = new Buf(); for (const q of Q.cables.boxes()) this.quads(b, q); this.cable.geometry.dispose(); this.cable.geometry = b.geometry() || new THREE.BufferGeometry(); }
     for (const { t, mesh } of this.things || []) mesh.visible = !!t.show();
     this.syncTexts(cam);
-    for (const { m, v, doc } of this.mobs || []) { v.group.position.set(m.p[0], 1, m.p[2]); v.group.rotation.y = m.yaw; const a = doc.animations.find((q) => q.name === m.anim); m.clock = (m.clock || 0) + dt; v.applyPose(a, a ? m.clock % (a.length || 1) : 0); }
-    for (const s of Q.steam) if (s.on()) { const b = s.box; if (Math.hypot((b[0] + b[3]) / 2 - cam.x, (b[2] + b[5]) / 2 - cam.z) > 40) continue; for (let i = 0; i < (s.thin ? 1 : 3); i++) if (Math.random() < 0.8) this.emit([b[0] + Math.random() * (b[3] - b[0]), b[1] + Math.random() * 1.2, b[2] + Math.random() * (b[5] - b[2])], [(Math.random() - 0.5) * 0.5, 1 + Math.random(), (Math.random() - 0.5) * 0.5], [0.85, 0.9, 0.92], 1.5); }
+    for (const { m, v, doc } of this.mobs || []) { v.group.visible = !m.show || !!m.show(); if (!v.group.visible) continue; v.group.position.set(m.p[0], m.model ? m.p[1] : 1, m.p[2]); v.group.rotation.y = m.yaw; const a = doc.animations.find((q) => q.name === m.anim); if (m.was !== m.anim) { m.was = m.anim; m.clock = 0; } m.clock = (m.clock || 0) + dt; v.applyPose(a, a ? (a.loop === 'loop' ? m.clock % (a.length || 1) : Math.min(m.clock, a.length)) : 0); }
+    for (const s of Q.steam) if (s.on()) { const b = s.box; if (Math.hypot((b[0] + b[3]) / 2 - cam.x, (b[2] + b[5]) / 2 - cam.z) > 40) continue; for (let i = 0; i < (s.thin ? 1 : 3); i++) if (Math.random() < 0.8) this.emit([b[0] + Math.random() * (b[3] - b[0]), b[1] + Math.random() * 1.2, b[2] + Math.random() * (b[5] - b[2])], [(Math.random() - 0.5) * 0.5, 1 + Math.random(), (Math.random() - 0.5) * 0.5], s.c || [0.85, 0.9, 0.92], 1.5); }
     this.parts.forEach((o, i) => { if (o.life > 0) { o.life -= dt; for (let k = 0; k < 3; k++) { o.p[k] += o.v[k] * dt; this.pp[i * 3 + k] = o.p[k]; this.pc[i * 4 + k] = o.c[k]; } this.pc[i * 4 + 3] = Math.max(0, o.life / o.max) * 0.55; } else this.pc[i * 4 + 3] = 0; });
     this.points.geometry.attributes.position.needsUpdate = this.points.geometry.attributes.color.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Проверка лаборатории: бот сам проходит оба этажа тем же кодом, что и сайт (src/lab/world.js, floor1.js, floor2.js).
+// Проверка лаборатории: бот сам проходит все этажи тем же кодом, что и сайт (src/lab/world.js, floor1.js … floor3.js).
 // Он ходит с настоящими столкновениями, дотягивается до предметов не дальше 4.6 блока и не видит их сквозь стены.
 //   node tools/lab/play.mjs [--log]
 import fs from 'node:fs';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { World, REACH, rayBox } from '../../src/lab/world.js';
 import { floor1 } from '../../src/lab/floor1.js';
 import { floor2 } from '../../src/lab/floor2.js';
+import { floor3, HOLD } from '../../src/lab/floor3.js';
 import { BOOKS } from '../../src/lab/books.js';
 import { hidden } from '../../src/lab/diary.js';
 import { noteKey } from '../../src/lab/notes.js';
@@ -22,10 +23,17 @@ function load(file) {
   return { palette: head.palette, n, x: arr('readInt16LE'), y: arr('readInt16LE'), z: arr('readInt16LE'), p: arr('readUInt16LE') };
 }
 const DOCS = new Map();
+// провал: какой участок какими тонами проходится. Ниже перебор доказывает, что других пар нет
+const PIT_START = [67, 19], PIT_WAY = [[0, [2], [[68, 23], [68, 27], [65.5, 31.5]], [74, 18]], [1, [1, 3], [[68, 36], [68, 40], [71, 40], [72.6, 44.4]], [65, 31]], [2, [2, 3], [[71, 48], [68, 52], [68, 55.6]], [73, 44]]];
 const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
 { const w = lab.floor1.puzzle.word, got = [...hidden(1)].reverse().join(''); if (got !== w) die(`в дневнике спрятано «${got}», а пароль «${w}»`); if (hidden(0) !== 'НЕСПУСКАЙСЯ') die('послание жёлтых записей: ' + hidden(0)); }
 
 { const s = lab.floor1.puzzle.levers; for (let m = 0; m < 32; m++) { const on = [0, 1, 2, 3, 4].filter((i) => m >> i & 1); if (on.length < 3 && s.every((v, k) => (v + on.filter((i) => Math.abs(i - k) < 2).length) % 2)) die('рычаги генератора решаются слишком быстро: ' + on.map((i) => i + 1)); } }
+{ // прыжок: просвет не больше 2.4 блока, вверх на блок — не больше 1.5
+  const pil = lab.floor3.puzzle.pillars.map(([x, z, n, t]) => ({ r: [x, z, x + 2, z + 2], n, t })), area = [{ r: [63, 17, 78, 20], t: 1 }, { r: [64, 30, 67, 33], t: 1 }, { r: [72, 43, 75, 46], t: 1 }, { r: [63, 55, 78, 58], t: 1 }];
+  const can = (a, b) => { const d = (i) => Math.max(0, b.r[i] - a.r[i + 2], a.r[i] - b.r[i + 2]), g = Math.hypot(d(0), d(1)); return g <= (b.t > a.t ? 1.5 : 2.4); };
+  PIT_WAY.forEach(([k, want]) => { const good = []; for (const set of [[1], [2], [3], [1, 2], [1, 3], [2, 3]]) { const seen = [area[k]]; for (const a of seen) for (const b of [...pil.filter((p) => set.includes(p.n)), area[k + 1]]) if (!seen.includes(b) && can(a, b)) seen.push(b); if (seen.includes(area[k + 1])) good.push(set.join('+')); } console.log(`Провал, участок ${k + 1}: проходится тонами ${good.join(', ')}`); if (!good.includes(want.join('+')) || (k && good.length !== 1)) die('провал: участок ' + (k + 1) + ' решается не так, как задумано'); });
+}
 function run(k, make) {
   const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
   const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };
@@ -65,6 +73,13 @@ function run(k, make) {
       for (const i of [2, 1, 0]) { const q = f[i]; go([q.x - 2, q.y]); wait(() => Q.fanOpen(i)); to(q.x + 2.5, q.y + 0.5, 5.6); }
     },
     SCULK() { go([150, 20]); for (const [x, z] of Z.wool.slice().reverse()) if (!to(x + 0.5, z + 0.5, 5.6)) die('разлом: застрял'); if (Q.S.noise > 30) die('тропа шумит'); for (let i = 0; i < 80 && !finished; i++) tick(1, 0.1, 3); },
+    TONES() { use_('tape'); wait(() => !Q.taping()); for (const i of Z.melody) use_('pipe' + i); if (Q.opened('sound|cells')) die('слуховая открылась на прямой порядок'); for (const i of Z.melody.slice().reverse()) use_('pipe' + i); if (!Q.opened('sound|cells')) die('слуховая не открылась'); },
+    PIT() {
+      const jump = (x, z) => { const [a, , b] = P.p, l = Math.hypot(x - a, z - b), dx = (x - a) / l, dz = (z - b) / l; for (let i = 0, up = false; i < 60; i++) { const r = Math.hypot(x - P.p[0], z - P.p[2]); if (r < 0.15 && ground) return; const j = !up && ground && !world.hits(P.p[0] + dx * 0.25 - 0.05, P.p[1] - 0.3, P.p[2] + dz * 0.25 - 0.05, P.p[0] + dx * 0.25 + 0.05, P.p[1] - 0.01, P.p[2] + dz * 0.25 + 0.05).length; if (j) up = true; const s = Math.min(5.4, r / DT); tick((x - P.p[0]) / (r || 1), (z - P.p[2]) / (r || 1), s, j || (up === false && r > 0.3 && i > 25)); } if (Math.hypot(x - P.p[0], z - P.p[2]) > 0.3) die(`провал: не допрыгнуть до ${x},${z}, стою ${P.p.map((q) => q.toFixed(2))}`); };
+      for (const [k, notes, hops, lead] of PIT_WAY) { go(lead); use_(`note${k}_${notes[0]}`); if (notes[1]) use_(`note${k}_${notes[1]}`); const t0 = Q.now; for (let i = 0; i < 9; i++) tick(); if (k === 0) go(PIT_START); for (const [x, z] of hops) jump(x, z); console.log(`   участок ${k + 1}: ${(Q.now - t0).toFixed(1)} с из ${HOLD}`); }
+      for (let i = 0; i < 20; i++) tick();
+    },
+    BACK() { go([148, 64]); go([144, 64]); wait(() => Q.S.broke, 3); for (let i = 0; i < 120; i++) tick(); },
   };
   Q.tick(DT);
   for (const s of Q.steps) if (s.at && !world.free(Math.floor(s.at[0]), Math.floor(s.at[1]))) die(`начало шага «${s.title}» внутри стены`);
@@ -85,12 +100,12 @@ function run(k, make) {
   for (const s of Q2.steps) { if (!s.done()) { Q2.skip(s); Q2.tick(DT); } if (!s.done() && s.id !== 'sculk') die('пропуск не сработал: ' + s.id); }
 }
 for (const b of BOOKS.flat()) { if (b.title.length > 32) die('длинное название: ' + b.title); b.pages.forEach((t, i) => { const lines = t.split('\n').reduce((n, l) => { let w = 0, c = 1; for (const q of l.split(' ')) { if (w && w + 1 + q.length > 18) { c++; w = q.length; } else w += (w ? 1 : 0) + q.length; } return n + c; }, 0); if (lines > 14) die(`страница не влезет: ${b.title}, ${i + 1} (${lines} строк)`); }); }
-run(1, floor1); run(2, floor2);
+run(1, floor1); run(2, floor2); run(3, floor3);
 // записки, мимо которых бот проходит: трогаем каждый предмет на нетронутом этаже
-for (const [k, make] of [[1, floor1], [2, floor2]]) {
+for (const [k, make] of [[1, floor1], [2, floor2], [3, floor3]]) {
   const L = lab['floor' + k], w = new World(load(`lab__floor${k}.bin`), L), no = () => {}, ui = { say: no, sfx: no, hurt: no, finish: no, auto: no, code: no, pick: no, form: no, master: no, diary: no, doc(o) { DOCS.set(noteKey(o), o); } }, Q = make(L, w, ui); Q.teleport = no; Q.tick(0.05);
   for (const e of Q.ents) { if (/^(down|hook|st\d)/.test(e.id)) continue; try { e.use(); } catch { /* предмету нужен свой черёд */ } }
 }
 if (process.env.LAB_DOCS) fs.writeFileSync(process.env.LAB_DOCS, JSON.stringify([...DOCS].map(([key, o]) => ({ key, title: o.title, html: o.html })), null, 1));
 else for (const [key, o] of DOCS) if (!fs.existsSync(path.join(DIR, 'notes', key + '.png'))) die(`нет картинки записки «${o.title}» — запустите node tools/lab/notes.mjs`);
-console.log(`Оба этажа проходятся. Записок: ${DOCS.size}`);
+console.log(`Все три этажа проходятся. Записок: ${DOCS.size}`);

@@ -1,5 +1,5 @@
 // Лаборатория в разделе «Данжи»: обзор этажа сверху и прохождение от первого лица.
-// Загадки — floor1.js / floor2.js, мир — world.js, картинка — view.js; окна и блокнот — dialogs.js; здесь управление и сохранение.
+// Загадки — floor1.js … floor3.js, мир — world.js, картинка — view.js; окна и блокнот — dialogs.js; здесь управление и сохранение.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { h, toast } from '../util.js';
 import { icon } from '../icons.js';
@@ -12,10 +12,11 @@ import { dialogs } from './dialogs.js';
 import { sounds } from './sound.js';
 import { floor1 } from './floor1.js';
 import { floor2 } from './floor2.js';
+import { floor3 } from './floor3.js';
 import './lab.css';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
-const FLOORS = [['floor1', 'Первый этаж', floor1], ['floor2', 'Технический этаж', floor2]];
+const FLOORS = [['floor1', 'Первый этаж', floor1], ['floor2', 'Технический этаж', floor2], ['floor3', 'Третий этаж', floor3]];
 const SPAWN_YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];
 const KEYS = [['WASD', 'идти'], ['Мышь', 'смотреть'], ['ЛКМ', 'взять, нажать'], ['Shift', 'красться'], ['Пробел', 'прыжок'], ['F', 'фонарь'], ['Tab', 'блокнот'], ['J', 'дневник'], ['M', 'схема'], ['H', 'подсказка']];
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -48,7 +49,7 @@ export function labView() {
     opened() { keys.clear(); target = null; hud.classList.add('off'); if (document.pointerLockElement) document.exitPointerLock(); },
     closed(relock) { hud.classList.remove('off'); if (relock && mode === 'play') lock(); },
     finish(n) { finished = n; save(); }, jump: (k) => jump(k), place: (s) => place(s), leave: () => leave(),
-    next: async () => { store.set('lab.save.1', null); await choose(1); play(); },
+    next: async (i) => { store.set('lab.save.' + i, null); await choose(i); play(); },
   });
 
   // ---------- этаж
@@ -65,8 +66,8 @@ export function labView() {
   function labels() { const n = Q.stepIndex(), go = n > 0 || Object.keys(Q.S.open).length > 0; playBtn.textContent = go ? 'Продолжить' : 'Пройти'; resetBtn.hidden = !go; stats.textContent = go ? `Шаг ${Math.min(n + 1, Q.steps.length)} из ${Q.steps.length}, ${clock(Q.S.t)}` : `${Q.steps.length} шагов`; }
   async function choose(i) { if (i === fi && ready) return; await start(i); }
   function overCam() {
-    const [W, DZ] = lab[FLOORS[fi][0]].size, d = Math.max(DZ * 1.1, (W * 1.22) / Math.max(0.5, view.camera.aspect)) / 2 / Math.tan(Math.PI * 22.5 / 180);
-    orbit.target.set(W / 2, 1, DZ / 2 + 2); if (mode === 'over') { view.camera.position.set(W / 2, d * 0.86, DZ / 2 + d * 0.55); orbit.update(); }
+    const R = lab[FLOORS[fi][0]].rooms.map((r) => r.r), lo = (k) => Math.min(...R.map((r) => r[k])), hi = (k) => Math.max(...R.map((r) => r[k])) + 1, X = (lo(0) + hi(2)) / 2, Z = (lo(1) + hi(3)) / 2, W = hi(2) - lo(0), DZ = hi(3) - lo(1), d = Math.max(DZ * 1.1, (W * 1.22) / Math.max(0.5, view.camera.aspect)) / 2 / Math.tan(Math.PI * 22.5 / 180);
+    orbit.target.set(X, 1, Z + 2); if (mode === 'over') { view.camera.position.set(X, d * 0.86, Z + d * 0.55); orbit.update(); }
   }
   /** Перейти к шагу k: всё до него решается само. */
   function jump(k) {

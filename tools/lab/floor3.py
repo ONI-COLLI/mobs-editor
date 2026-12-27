@@ -1,7 +1,7 @@
-"""Третий этаж лаборатории: линейная анфилада, без развилок. План задан здесь же, вид собирает класс Floor из build.py.
+"""Третий этаж лаборатории: комнаты вокруг зала образца 07, есть боковые комнаты, но путь к выходу один. План задан здесь же, вид собирает класс Floor из build.py.
 
-Путь: лестница → шлюз → приёмная → операционная → слуховая → камеры → пост → провал → лаборатория роста → архив → лифтовый холл →
-зал образца 07 → хранилище; обратно через зал к лифту 2. Лестница и лифт стоят там же, где на этажах выше.
+Путь: лестница → шлюз → приёмная → операционная → слуховая → камеры → пост → провал → лаборатория роста → архив → лифтовый холл,
+оттуда за двумя пропусками (холодильная и кабинет директора) → галерея → предзал → зал образца 07 → хранилище; обратно тем же путём к лифту 2. Лестница и лифт стоят там же, где на этажах выше.
 """
 import math
 
@@ -13,17 +13,22 @@ ROOMS = [  # id, название, зона, прямоугольник, выс�
     ('cell4', 'Камера 4', 'living', (92, 13, 100, 17), 5), ('cell5', 'Камера 5', 'living', (82, 1, 90, 5), 5), ('cell6', 'Камера 6', 'living', (82, 13, 90, 17), 5),
     ('watch', 'Пост наблюдения', 'admin', (63, 1, 77, 15), 5), ('pit', 'Провал', 'S', (63, 17, 77, 57), 8), ('growth', 'Лаборатория роста', 'wash', (63, 59, 77, 69), 6),
     ('archive', 'Архив опытов', 'admin', (79, 59, 93, 69), 5), ('lobby', 'Лифтовый холл', 'hall', (95, 61, 111, 67), 5), ('lift2', 'Лифт 2', 'lift', (105, 55, 109, 59), 4),
-    ('hall', 'Зал образца 07', 'tech', (115, 49, 145, 79), 10), ('vault', 'Хранилище', 'lift', (149, 58, 161, 70), 5), ('breach', 'Старый коллектор', 'S', (127, 38, 133, 47), 4),
+    ('hall', 'Зал образца 07', 'tech', (115, 21, 145, 51), 10), ('vault', 'Хранилище', 'lift', (149, 30, 161, 42), 5), ('breach', 'Старый коллектор', 'S', (117, 15, 133, 19), 4),
+    ('gallery', 'Галерея', 'hall', (97, 31, 103, 59), 5), ('ante', 'Предзал', 'tech', (105, 31, 111, 41), 5), ('morgue', 'Холодильная', 'wash', (79, 33, 95, 43), 5), ('dress', 'Санпропускник', 'wash', (79, 47, 95, 55), 5),
+    ('south', 'Коридор персонала', 'admin', (113, 61, 145, 67), 5), ('rest', 'Комната дежурных', 'public', (113, 53, 127, 59), 5), ('view', 'Смотровая', 'admin', (129, 53, 143, 59), 5),
+    ('office', 'Кабинет директора', 'admin', (113, 69, 127, 77), 5), ('meet', 'Зал совета', 'public', (129, 69, 143, 77), 5),
 ]
 DOORS = [  # id, коробка, ось прохода, механическая
     ('stairs|lock', (172, 3, 172, 5), 'x', 0), ('lock|ward', (160, 3, 162, 5), 'x', 1), ('ward|oper', (146, 5, 146, 7), 'x', 0), ('oper|sound', (132, 5, 132, 7), 'x', 0), ('sound|cells', (112, 8, 114, 10), 'x', 0),
     ('cells|watch', (78, 8, 80, 10), 'x', 1), ('watch|pit', (69, 16, 71, 16), 'y', 0), ('pit|growth', (69, 58, 71, 58), 'y', 0), ('growth|archive', (78, 63, 78, 65), 'x', 0), ('archive|lobby', (94, 63, 94, 65), 'x', 0),
-    ('lobby|hall', (112, 62, 114, 66), 'x', 1), ('hall|vault', (146, 63, 148, 65), 'x', 1), ('lobby|lift2', (106, 60, 108, 60), 'y', 1),
+    ('ante|hall', (112, 34, 114, 38), 'x', 1), ('hall|vault', (146, 35, 148, 37), 'x', 1), ('lobby|lift2', (106, 60, 108, 60), 'y', 1),
+    ('lobby|gallery', (99, 60, 101, 60), 'y', 0), ('gallery|ante', (104, 35, 104, 37), 'x', 0), ('gallery|morgue', (96, 37, 96, 39), 'x', 0), ('gallery|dress', (96, 50, 96, 52), 'x', 0), ('lobby|south', (112, 63, 112, 65), 'x', 0),
+    ('south|rest', (119, 60, 121, 60), 'y', 0), ('south|view', (135, 60, 137, 60), 'y', 0), ('south|office', (119, 68, 121, 68), 'y', 0), ('south|meet', (135, 68, 137, 68), 'y', 0),
 ]
 # провал: столбы скалка, у каждого своя нота 1..3; [x, z, нота, высота верха]. Проверку единственного решения делает play.mjs
 COLS = (64, 67, 70, 73)
 PILLARS = [[COLS[c], z, n, top] for z, top, row in ((22, 1, (1, 2, 3, 1)), (26, 1, (3, 2, 1, 3)), (35, 1, (2, 3, 2, 0)), (39, 1, (3, 3, 1, 1)), (47, 2, (0, 1, 2, 1)), (51, 2, (3, 3, 0, 0))) for c, n in enumerate(row) if n]
-TANK = (130, 64)                                # клетка в центре колбы
+TANK = (130, 36)                                # клетка в центре колбы
 STYLE = {  # низ, второй ряд, верх, пилястра, карниз
     'entry': ('polished_deepslate', 'polished_deepslate', 'light_gray_concrete', 'deepslate_bricks', 'deepslate_brick_stairs'), 'public': ('gray_concrete', 'polished_andesite', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
     'wash': ('quartz_bricks', 'cyan_terracotta', 'smooth_quartz', 'quartz_pillar', 'smooth_quartz_stairs'), 'admin': ('polished_deepslate', 'gray_concrete', 'white_concrete', 'quartz_pillar', 'smooth_quartz_stairs'),
@@ -89,16 +94,16 @@ def floor3(B):
                         edge = z in (19, 55) or not (z < 19 or z > 55)
                         put(x, 0, z, 'polished_deepslate' if edge else 'deepslate_tiles')
                 elif rid == 'hall':
-                    a, b = x - tx, z - tz; e = min(x - 115, 145 - x, z - 49, 79 - z)
+                    a, b = x - tx, z - tz; e = min(x - 115, 145 - x, z - 21, 51 - z)
                     put(x, -6, z, 'polished_deepslate' if e == 0 or a % 6 == 0 or b % 6 == 0 else 'deepslate_tiles')
                     if catwalk(a, b): put(x, 0, z, 'polished_deepslate' if max(abs(a), abs(b)) in (6, 8) and not (abs(b) <= 1 and abs(a) >= 6) else 'light_gray_concrete')
                 elif rid == 'breach':
-                    put(x, -4, z, 'sculk' if abs(x - 130) + (z * 7 + x * 3) % 3 < 4 else 'deepslate_tiles'); put(x, -5, z, 'deepslate')
+                    put(x, -4, z, 'sculk' if abs(z - 17) + (z * 7 + x * 3) % 3 < 3 or x > 127 else 'deepslate_tiles'); put(x, -5, z, 'deepslate')
                 else: put(x, 0, z, ground(x, z, rid))
                 continue
             if not near: continue
             zone = min((R[r]['zone'] for r in near), key=PRIO.index); lo, mid, up, pil, _ = st[zone]; top = max(hgt[r] for r in near) + 1; bot = -6 if {'pit', 'hall', 'breach'} & set(near) else 0
-            u = z if (x - 1, z) in F.room or (x + 1, z) in F.room else x; dn = any((x + i, z + j) in door for i in (-1, 0, 1) for j in (-1, 0, 1)); k = max((SCULK.get(r, -9) for r in near)); k = -1 if 'breach' in near and z < 48 else k
+            u = z if (x - 1, z) in F.room or (x + 1, z) in F.room else x; dn = any((x + i, z + j) in door for i in (-1, 0, 1) for j in (-1, 0, 1)); k = max((SCULK.get(r, -9) for r in near)); k = -1 if 'breach' in near and z < 20 else k
             for y in range(bot, top + 1):
                 n = lo if y <= 1 else mid if y == 2 else up
                 if 'hall' in near and y > 5: n = 'gray_concrete'
@@ -124,7 +129,7 @@ def floor3(B):
         if pts is None: nx, nz = max(1, round(w / 7)), max(1, round(d / 7)); pts = [(x1 + int((i + .5) * w / nx), z1 + int((j + .5) * d / nz)) for i in range(nx) for j in range(nz)]
         for cx, cz in pts:
             for x in range(cx - 1, cx + 2): put(x, h + 1, cz, 'sea_lantern'); put(x, h, cz, 'iron_trapdoor[half=top]')
-            cold = rid.startswith('cell'); F.light(cx, h - 1, cz, (9, 13, 13) if cold else (13, 14, 14), 1); F.light(cx, h - 1, cz, (9, 2, 1) if rid in ('lobby', 'vault', 'archive') else (5, 6, 6))
+            cold = rid.startswith('cell'); F.light(cx, h - 1, cz, (9, 13, 13) if cold else (13, 14, 14), 1); F.light(cx, h - 1, cz, (9, 2, 1) if rid in ('lobby', 'vault', 'archive', 'gallery', 'ante', 'south') else (5, 6, 6))
             if rid == 'lift2': F.light(cx, 3, cz, (13, 12, 9))
 
     # ---------------------------------------------------------------- лестница и шлюз
@@ -204,7 +209,7 @@ def floor3(B):
     F.mod('chair_grey', 92, 60, 1, 1, NORTH, 1); F.mod('cabinet', 93, 69, 1, 1, NORTH, 1.6); F.mod('cabinet', 92, 69, 1, 1, NORTH, 1.6); F.mod('cartons', 91, 69, 1, 1, NORTH, 1.3); F.mod('cartons', 79, 59, 1, 1, SOUTH, 1.3); F.mod('floorlamp', 79, 69, 1, 1, NORTH, 1.9)
     # ---------------------------------------------------------------- лифтовый холл
     F.mod('sofa_4', 97, 67, 4, 1, NORTH, .95); F.mod('palm', 96, 67, 1, 1, NORTH, 1.6); F.mod('hazmat', 95, 61, 1, 1, SOUTH, 1.9); F.mod('hazmat_hang', 96, 61, 1, 1, SOUTH, 1.9); F.mod('extinguisher', 111, 61, 1, 1, SOUTH, 1.3); F.mod('cart', 111, 67, 1, 1, NORTH, 1.2)
-    F.model('screen_data', 100, 2.5, 61.1, SOUTH); F.label(107.5, 4.5, 61.06, SOUTH, 'ЛИФТ 2', h=.45, c='#ffcf4a', bg='#15191d'); F.label(111.94, 4.5, 64.5, WEST, 'ОБРАЗЕЦ 07', h=.55, c='#ff6a5c', bg='#15191d')
+    F.model('screen_data', 108, 2.5, 31.1, SOUTH); F.label(107.5, 4.5, 61.06, SOUTH, 'ЛИФТ 2', h=.45, c='#ffcf4a', bg='#15191d'); F.label(111.94, 4.5, 36.5, WEST, 'ОБРАЗЕЦ 07', h=.55, c='#ff6a5c', bg='#15191d')
     for x in (105, 109): box(x + (.0 if x == 105 else .94), 1.9, 55.2, x + (.06 if x == 105 else 1), 2.0, 59.8, 'iron_block')
 
     # ---------------------------------------------------------------- зал образца 07: внизу машины, посередине мостик вокруг колбы
@@ -239,7 +244,7 @@ def floor3(B):
     for a, b in ((0, -11), (0, 11)): put(tx + a, 11, tz + b, 'sea_lantern'); put(tx + a, 10, tz + b, 'iron_trapdoor[half=top]'); F.light(tx + a, 9, tz + b, (13, 14, 14), 1)
     # перила: по всему краю мостика, выше прыжка
     on = lambda x, z: F.room.get((x, z)) == 'hall' and catwalk(x - tx, z - tz) or (x, z) in door
-    for z in range(49, 80):
+    for z in range(21, 52):
         for x in range(115, 146):
             if not on(x, z) or (x, z) in door: continue
             for i, j in B.DIR:
@@ -250,29 +255,51 @@ def floor3(B):
                 if (x + z) % 2 == 0: c = (x0 + x1) / 2, (z0 + z1) / 2; box(c[0] - .06, 1, c[1] - .06, c[0] + .06, 1.95, c[1] + .06, 'iron_block')
                 F.solid(ax0 - .1, 1, az0 - .1, ax1 + .1, 2.6, az1 + .1)
     # старый коллектор за северной стеной: туда уйдёт образец
-    for z in range(38, 48):
-        for x in range(127, 134):
-            if abs(x - 130) == 3:
+    for x in range(117, 134):
+        for z in (15, 19):
+            if z == 15 or x < 127:
                 for y in (-3, 4): put(x, y, z, 'sculk' if (x + z) % 3 else 'cobbled_deepslate')
     for y in range(-3, 4):
         for x in range(128, 133):
-            if not (y == 3 and x in (128, 132)): F.b.pop((x, y, 48), None)   # проём закрывают кирпичи из floor3.js
-    for x in range(127, 134):
-        for y in range(-4, 5): put(x, y, 37, 'black_concrete')              # дальше темно
-    F.light(130, 0, 45, (8, 15, 15))
+            if not (y == 3 and x in (128, 132)): F.b.pop((x, y, 20), None)   # проём закрывают кирпичи из floor3.js
+    for z in range(15, 20):
+        for y in range(-4, 5): put(116, y, z, 'black_concrete')             # за поворотом темно
+    F.light(130, 0, 17, (8, 15, 15))
+    for x in range(131, 142):
+        if x != 136:
+            for y in (2, 3, 4): put(x, y, 52, 'glass')                      # окно из смотровой в зал
     # ---------------------------------------------------------------- хранилище: ячейки по стенам, постамент посередине
     for x in range(151, 160, 2):
-        for z, f in ((58, SOUTH), (70, NORTH)): F.mod('tank' if x % 4 == 3 else 'safe', x, z, 1, 1, f, 2 if x % 4 == 3 else 1.5)
-    for z in (60, 62, 66, 68): F.mod('cabinet', 161, z, 1, 1, WEST, 1.6)
+        for z, f in ((30, SOUTH), (42, NORTH)): F.mod('tank' if x % 4 == 3 else 'safe', x, z, 1, 1, f, 2 if x % 4 == 3 else 1.5)
+    for z in (32, 34, 38, 40): F.mod('cabinet', 161, z, 1, 1, WEST, 1.6)
     for a in (-1, 0, 1):
-        for b in (-1, 0, 1): put(156 + a, 1, 64 + b, 'smooth_stone_slab[type=bottom]' if a or b else 'polished_deepslate')
-    F.light(156, 4, 64, (12, 7, 15))
+        for b in (-1, 0, 1): put(156 + a, 1, 36 + b, 'smooth_stone_slab[type=bottom]' if a or b else 'polished_deepslate')
+    F.light(156, 4, 36, (12, 7, 15))
+
+    # ---------------------------------------------------------------- боковые комнаты: сперва то, что нужно загадкам, остальное расставит decorate
+    for x in (84, 89): F.mod('bed_med', x, 37, 2, 3, SOUTH, .6); F.mod('drip', x + 2, 37, 1, 1, SOUTH, 1.6)          # холодильная: ящики строит floor3.js
+    F.mod('labtable', 86, 33, 3, 1, SOUTH, 1.2); F.solid(79, 1, 33.8, 79.95, 4.7, 42.6); box(79, 1, 33.8, 79.8, 4.7, 42.6, 'light_gray_concrete')
+    F.light(87, 3, 38, (6, 12, 14), 1)
+    for x in range(80, 95, 2): F.mod('locker', x, 47, 1, 1, SOUTH, 2.2)                                               # санпропускник
+    for x in (81, 83, 85): F.mod('shower', x, 55, 1, 1, NORTH, .1)
+    F.mod('sink', 90, 55, 1, 1, NORTH, 1); F.mod('sink', 92, 55, 1, 1, NORTH, 1)
+    F.mod('desk_5x1', 134, 53, 5, 1, SOUTH, .9); F.model('monitor', 134.8, 1.9, 53.4, SOUTH); F.model('monitor', 138.2, 1.9, 53.4, SOUTH); F.mod('chair_black', 136, 54, 1, 1, NORTH, 1)
+    F.mod('desk_4x2', 118, 72, 4, 2, SOUTH, .9); F.model('lamp', 121.5, 1.9, 72.5, SOUTH); F.mod('chair_black', 120, 74, 1, 1, NORTH, 1); F.mod('safe', 115, 77, 1, 1, NORTH, 1.5)
+    F.mod('desk_meeting', 134, 71, 4, 5, NORTH, .9)
+    for z in (71, 73, 75): F.mod('chair_grey', 133, z, 1, 1, EAST, 1); F.mod('chair_grey', 138, z, 1, 1, WEST, 1)
+    F.mod('bed_grey', 113, 53, 2, 3, SOUTH, .6); F.mod('bed_grey', 117, 53, 2, 3, SOUTH, .6)
+    keep = {(x + i, z + j) for (x, z) in door for i in range(-2, 3) for j in range(-2, 3)} | {(105 + i, 31 + j) for i in range(7) for j in range(11) if i > 4 or 3 < j < 7} | {(98, 59), (98, 58), (102, 59), (102, 58)}
+    keep |= {(x, z) for x in range(79, 83) for z in range(33, 44)} | {(x, z) for x in range(113, 119) for z in range(74, 78)} | {(103, z) for z in range(32, 41)} | {(x, z) for x in range(130, 143) for z in (53, 54, 55)} | {(x, z) for x in range(132, 141) for z in range(70, 77)} | {(x, z) for x in range(117, 123) for z in range(71, 76)}
+    keep |= {(x, z) for x in range(85, 90) for z in (33, 34)} | {(x, z) for x in range(83, 92) for z in range(36, 41)} | {(x, 47) for x in range(79, 96)} | {(x, z) for x in range(80, 87) for z in (54, 55)} | {(x, z) for x in range(89, 94) for z in (54, 55)} | {(x, z) for x in range(113, 120) for z in range(53, 57)}
+    B.decorate(F, dict(gallery=['hazmat', 'hazmat_hang', 'firehose', 'seat', 'seat', 'extinguisher', 'bin', 'barrel'], ante=['hazmat', 'hazmat_hang', 'extinguisher', 'tank'], morgue=['specimen', 'specimen', 'cart', 'cabinet', 'bin'],
+                       dress=['bin', 'mop', 'hazmat_hang'], south=['firehose', 'seat', 'seat', 'seat', 'palm', 'extinguisher', 'cooler', 'bin', 'snake', 'cartons'], rest=['tv', 'armchair', 'armchair', 'coffee', 'cooler', 'coat', 'floorlamp'],
+                       view=['whiteboard', 'server', 'cabinet', 'cabinet', 'coat', 'specimen'], office=['cabinet', 'cabinet', 'specimen', 'floorlamp', 'armchair', 'palm', 'coat'], meet=['whiteboard', 'palm', 'coffee', 'floorlamp', 'snake']), keep)
 
     # таблички над проёмами
     for n, (x1, z1, x2, z2), ax, mech in DOORS:
         cx, cz = (x1 + x2 + 1) / 2, (z1 + z2 + 1) / 2
         for x, z, f, to in (((cx, z1 - .06, NORTH, (int(cx), z2 + 1)), (cx, z2 + 1.06, SOUTH, (int(cx), z1 - 1))) if ax == 'y' else ((x1 - .06, cz, WEST, (x2 + 1, int(cz))), (x2 + 1.06, cz, EAST, (x1 - 1, int(cz))))):
             t = F.room.get(to)
-            if t and (n, t) not in (('stairs|lock', 'lock'), ('lobby|lift2', 'lift2'), ('lobby|hall', 'hall')): F.label(x, 4.5, z, f, R[t]['name'], h=.4, bg='#15191d')
+            if t and (n, t) not in (('stairs|lock', 'lock'), ('lobby|lift2', 'lift2'), ('ante|hall', 'hall')): F.label(x, 4.5, z, f, R[t]['name'], h=.4, bg='#15191d')
     F.spawn = [174.5, 1, 4.5, WEST]
     return F

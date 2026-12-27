@@ -1,4 +1,4 @@
-// Лаборатория, третий этаж: опыты, камеры с подопытными, провал со скалком, зал образца 07, хранилище. Путь один, без развилок.
+// Лаборатория, третий этаж: опыты, камеры с подопытными, провал со скалком, зал образца 07, хранилище. Боковые комнаты есть, путь к выходу один.
 import { createQuest, SOUTH, WEST, NORTH, EAST } from './quest.js';
 import { placeBooks } from './books.js';
 
@@ -17,6 +17,7 @@ export function floor3(L, world, ui, saved) {
   S.flash = 1; S.noise = 0; S.isle ||= 0; S.heard ||= []; if (!S.items.length) S.items.push('Налобный фонарь');
   const flick = () => S.alarm && Q.now % 7 < 0.35;
   Q.power = () => (S.alarm ? (flick() ? 0.5 : 0) : 1); Q.amb = () => (S.alarm ? 0.24 : 0.34);
+  for (const id of ['gallery|morgue', 'gallery|dress', 'lobby|south', 'south|rest', 'south|view', 'south|office', 'south|meet', 'lobby|gallery']) S.open[id] = 1;   // боковые комнаты не заперты
   for (const d of L.doors) if (d.id !== 'sound|cells') Q.door(d.id, d.box, d.axis, d.mech);
 
   // ================= шлюз: душ дезинфекции, потом дверь
@@ -102,13 +103,28 @@ export function floor3(L, world, ui, saved) {
 
   // ================= лаборатория роста, архив, лифтовый холл
   pass('bGrow', 'growth|archive', 78, 61.6, WEST); pass('bArch', 'archive|lobby', 94, 61.6, WEST, () => S.books.includes('b07'), 'Замок архива: «Журнал образца 07 не сдан дежурному». Он на столе под лампой');
-  pass('bHall', 'lobby|hall', 112, 61.5, WEST);
+  // ================= два пропуска: холодильная и кабинет директора
+  const DRAWERS = [7, 12, 13, 19, 23, 27, 38, 31, 44, 52, 60, 103], out = {};
+  DRAWERS.forEach((n, i) => {
+    const z = 33.95 + (i % 4) * 2.13, y = 1.15 + (2 - Math.floor(i / 4)) * 1.15, at = () => ({ p: [n === 31 && S.passA ? 0.85 : Q.now - (out[n] ?? -9) < 1.6 ? 0.85 : 0, 0, 0], sp: 7 });
+    draw([[79.05, y + 0.06, z + 0.1, 79.8, y + 0.2, z + 1.9, 'white_concrete'], [79.8, y, z, 79.92, y + 1.05, z + 2, 'iron_block'], [79.92, y + 0.28, z + 0.7, 79.99, y + 0.38, z + 1.3, 'black_concrete']], at);
+    text([80, y + 0.72, z + 1], EAST, 0.3, () => (Q.now - (out[n] ?? -9) < 1.6 || (n === 31 && S.passA) ? '' : `№ ${n}`), { c: '#20262b' });
+    ent({ id: 'drawer' + n, name: `Ящик № ${n}`, b: [79.7, y, z, 80.05, y + 1.05, z + 2], on: () => !(n === 31 && S.passA), use() {
+      if (S.passA || Q.busy()) return; out[n] = Q.now; ui.sfx('crate'); if (n === 31) { S.passA = 1; Q.give('Пропуск хирурга'); ui.say('Ящик № 31 пуст. На дне только пропуск хирурга', 'ok'); } else Q.bad('Чужой ящик. Замки холодильной защёлкнулись.', 5);
+    } });
+  });
+  paper('surgnote', 'Записка хирурга', [87.55, 1.95, 33.2, 88.05, 1.98, 33.75], 'Записка хирурга', '<p>Пропуск в зал я больше не ношу. Оставил его тому, кто просил о переводе. Он единственный говорил со мной.</p><p>Его ящик пуст: он ещё жив.</p>');
+  paper('safenote', 'Записка у сейфа', [118.5, 1.9, 72.3, 119, 1.93, 72.85], 'Памятка директора', '<p>Код сейфа я не записываю. Это число из сводки лаборанта, которое мы наверху заменили словом «выписаны».</p>');
+  panel('safe7', 'Сейф директора', 116.6, 1.9, 78, NORTH, () => { if (S.passB || Q.busy()) return; ui.code({ title: 'Сейф директора', n: 3, html: '<p>Три цифры.</p>' }, (v) => { if (v === '228') { S.passB = 1; Q.give('Пропуск директора'); Q.ok('Сейф открыт'); } else Q.bad('Сейф не открылся.', 5); }); }, () => S.passB);
+  pass('bAnte', 'gallery|ante', 104, 34.2, WEST);
+  pass('bHall', 'ante|hall', 112, 33.2, WEST, () => S.passA && S.passB, 'Двойной допуск: нужны пропуск хирурга и пропуск директора');
+  text([111.84, 2.95, 33.2], WEST, 0.2, () => (S.passA && S.passB ? 'ДОПУСК ЕСТЬ' : `ДОПУСК: ${(S.passA ? 1 : 0) + (S.passB ? 1 : 0)} ИЗ 2`), { c: '#ffcf4a', bg: '#15191d' });
   panel('liftBtn', 'Кнопка лифта 2', 104.8, 1.9, 61, SOUTH, () => { if (Q.opened('lobby|lift2')) return; if (!S.alarm) { ui.sfx('bad'); ui.say('Кабина здесь, но лифт закрыт: «Идёт опыт. Выход только по тревоге»', 'bad'); return; } Q.unlock('lobby|lift2'); }, () => !!S.alarm);
   panel('liftGo', 'Кнопка «Наверх»', 107.5, 1.9, 55, SOUTH, () => { if (S.down) return; if (!S.alarm) return; S.down = 1; ui.sfx('power'); ui.finish(3); }, () => 1);
 
   // ================= зал образца 07
   const [TX, TZ] = P.tank, C = [TX + 0.5, TZ + 0.5]; let t0 = S.broke ? -99 : null; const since = () => { if (!S.broke) return -1; t0 ??= Q.now; return Q.now - t0; }, broken = () => since() >= 0;
-  const boss = { model: SUB + '07 Образец', p: [C[0], -3, C[1]], yaw: Math.PI / 2, anim: 'idle', show: () => since() < 3.6 }; Q.mobs.push(boss);
+  const boss = { model: SUB + '07 Образец', p: [C[0], -3, C[1]], yaw: Math.PI / 2, anim: 'idle', show: () => since() < 3.8 }; Q.mobs.push(boss);
   /** Стекло: четыре широкие грани, по блоку на плитку. */
   for (const [a0, b0, a1, b1] of [[-4, -2, -4, 2], [4, -2, 4, 2], [-2, -4, 2, -4], [-2, 4, 2, 4]]) {
     const thin = a0 === a1, b = thin ? [TX + a0 + 0.38, -3, TZ + b0, TX + a0 + 0.62, 8, TZ + b1 + 1] : [TX + a0, -3, TZ + b0 + 0.38, TX + a1 + 1, 8, TZ + b0 + 0.62];
@@ -116,27 +132,27 @@ export function floor3(L, world, ui, saved) {
     for (let k = 0; k < 5; k++) { const h = [0.9, 1.9, 0.5, 1.3, 2.4][(k + a0 + b0 + 8) % 5], q = thin ? [b[0], -3, TZ + b0 + k, b[3], -3 + h, TZ + b0 + k + 0.86] : [TX + a0 + k, -3, b[2], TX + a0 + k + 0.86, -3 + h, b[5]]; draw([[...q, 'cyan_stained_glass']], () => ({ show: broken() })); }
   }
   Q.steam.push({ box: [TX - 1.5, -2.5, TZ - 1.5, TX + 2.5, -1, TZ + 2.5], thin: 1, on: () => !S.broke, c: [0.5, 0.95, 0.95] });
-  draw([[115, -5, 49, 146, -4.72, 80, 'light_blue_stained_glass']], () => ({ show: since() > 0.6 }));
+  draw([[115, -5, 21, 146, -4.72, 52, 'light_blue_stained_glass']], () => ({ show: since() > 0.6 }));
   for (const [x, z, w, d] of [[TX - 7.6, TZ - 5, 1.5, 2], [TX - 7, TZ - 7.6, 2.4, 1.6], [TX - 3, TZ - 7.4, 2.6, 1.4], [TX + 1, TZ - 7.8, 3, 2.2], [TX + 6.1, TZ - 6, 1.6, 2.6], [TX + 6.3, TZ - 1.4, 1.5, 2]]) draw([[x, 1.01, z, x + w, 1.03, z + d, 'light_blue_stained_glass']], () => ({ show: since() > 1 }));
   for (const [x, z] of [[-6.5, -3], [-7.4, 2.2], [-2, -6.7], [3, -7.2], [6.6, -3.4], [7.3, 2.6], [1.2, 6.6], [-3.4, 7.1]]) draw([[TX + x, 1.03, TZ + z, TX + x + 0.55, 1.07, TZ + z + 0.4, 'cyan_stained_glass'], [TX + x + 0.3, 1.03, TZ + z + 0.35, TX + x + 0.62, 1.3, TZ + z + 0.41, 'cyan_stained_glass']], () => ({ show: since() > 0.3 }));
   // северная стена: проломлена в сторону старого коллектора
-  const brick = []; for (let y = -3; y < 4; y++) for (let x = 128; x < 133; x++) { if ((y === 3 && (x === 128 || x === 132))) continue; brick.push([x, y, 48, x + 1, y + 1, 49, y === 2 ? 'gray_concrete' : y > 2 ? 'light_gray_concrete' : 'polished_deepslate']); }
+  const brick = []; for (let y = -3; y < 4; y++) for (let x = 128; x < 133; x++) { if ((y === 3 && (x === 128 || x === 132))) continue; brick.push([x, y, 20, x + 1, y + 1, 21, y === 2 ? 'gray_concrete' : y > 2 ? 'light_gray_concrete' : 'polished_deepslate']); }
   draw(brick, () => ({ show: since() < 2.2 }));
-  for (const [x, y, z, s] of [[127.4, -5, 50, 1], [129, -5, 51.2, 0.8], [131.8, -5, 50.4, 1], [133.2, -5, 52, 0.7], [128.4, -5, 53, 0.6], [130.6, -5, 49.4, 1.1]]) draw([[x, y, z, x + s, y + s, z + s, 'polished_deepslate']], () => ({ show: since() > 2.2 }));
-  const way = [[0, [C[0], -3, C[1]], Math.PI / 2], [0.5, [C[0], -3, C[1]], Math.PI / 2], [1.1, [C[0], -1, C[1] - 4], 0], [1.7, [C[0], 2.2, C[1] - 7], 0], [2.4, [C[0], -2, 50], 0], [3.6, [C[0], -3.4, 38], 0]];
+  for (const [x, y, z, s] of [[127.4, -5, 22, 1], [129, -5, 23.2, 0.8], [131.8, -5, 22.4, 1], [133.2, -5, 24, 0.7], [128.4, -5, 25, 0.6], [130.6, -5, 21.4, 1.1]]) draw([[x, y, z, x + s, y + s, z + s, 'polished_deepslate']], () => ({ show: since() > 2.2 }));
+  const way = [[0, [C[0], -3, C[1]], Math.PI / 2], [0.5, [C[0], -3, C[1]], Math.PI / 2], [1.1, [C[0], -1, C[1] - 4], 0], [1.7, [C[0], 2.2, C[1] - 7], 0], [2.4, [C[0], -2, 22], 0], [3, [C[0] - 1, -3.4, 17.5], Math.PI / 2.6], [3.8, [119, -3.4, 17.5], Math.PI / 2]];
   let cr = 0; Q.ticks.push(() => {
     const t = since(); if (t < 0) return; if (t < 90) { let i = 1; while (i < way.length - 1 && way[i][0] < t) i++; const [a, p, y] = way[i - 1], [b, q, y2] = way[i], k = ease(Math.max(0, Math.min(1, (t - a) / (b - a)))); boss.p = p.map((v, j) => v + (q[j] - v) * k); boss.yaw = y + (y2 - y) * k; boss.anim = t < 0.5 ? 'roar' : 'run'; }
-    if (cr === 0) { cr = 1; if (t < 1) { ui.sfx('glass'); ui.sfx('water'); for (let i = -1; i < 2; i++) Q.fx?.('dust', [C[0] - 4, 1 + i * 2, C[1] + i * 2]); ui.say('Стекло лопнуло! Образец 07 на свободе', 'bad'); } } if (cr === 1 && t > 2.2) { cr = 2; if (t < 5) { ui.sfx('crash'); ui.sfx('growl'); Q.fx?.('dust', [130.5, 0, 49]); } } if (cr === 2 && t > 4.4) { cr = 3; if (t < 8) ui.say('Он ушёл в старый коллектор. Лифт 2 разблокирован тревогой'); }
+    if (cr === 0) { cr = 1; if (t < 1) { ui.sfx('glass'); ui.sfx('water'); for (let i = -1; i < 2; i++) Q.fx?.('dust', [C[0] - 4, 1 + i * 2, C[1] + i * 2]); ui.say('Стекло лопнуло! Образец 07 на свободе', 'bad'); } } if (cr === 1 && t > 2.2) { cr = 2; if (t < 5) { ui.sfx('crash'); ui.sfx('growl'); Q.fx?.('dust', [130.5, 0, 21]); } } if (cr === 2 && t > 4.4) { cr = 3; if (t < 8) ui.say('Он ушёл в старый коллектор. Лифт 2 разблокирован тревогой'); }
   });
-  pass('bVault', 'hall|vault', 146, 61.6, WEST);
+  pass('bVault', 'hall|vault', 146, 33.6, WEST);
 
   // ================= хранилище
-  draw([[155.7, 2, 63.7, 157.3, 2.12, 65.3, 'polished_deepslate'], [155.8, 2.12, 63.8, 155.9, 3.2, 63.9, 'iron_block'], [157.1, 2.12, 63.8, 157.2, 3.2, 63.9, 'iron_block'], [155.8, 2.12, 65.1, 155.9, 3.2, 65.2, 'iron_block'], [157.1, 2.12, 65.1, 157.2, 3.2, 65.2, 'iron_block'], [155.7, 3.2, 63.7, 157.3, 3.32, 65.3, 'iron_block']]);
-  Q.thing(['key_violet', 156.5, 2.3, 64.5, WEST], () => !S.key7);
-  ent({ id: 'key', name: `Взять: ${KEY}`, b: [156, 2.1, 64, 157, 3.2, 65], on: () => !S.key7, use() { S.key7 = 1; S.alarm = 1; Q.give(KEY); ui.sfx('siren'); ui.sfx('growl'); ui.say('Гудение смолкло. Свет погас. В зале что-то ударило в стекло', 'bad'); } });
-  Q.ticks.push(() => { if (S.key7 && !S.broke && Q.player.p[0] < 147 && IN([112, 49, 147, 79])) S.broke = 1; });
+  draw([[155.7, 2, 35.7, 157.3, 2.12, 37.3, 'polished_deepslate'], [155.8, 2.12, 35.8, 155.9, 3.2, 35.9, 'iron_block'], [157.1, 2.12, 35.8, 157.2, 3.2, 35.9, 'iron_block'], [155.8, 2.12, 37.1, 155.9, 3.2, 37.2, 'iron_block'], [157.1, 2.12, 37.1, 157.2, 3.2, 37.2, 'iron_block'], [155.7, 3.2, 35.7, 157.3, 3.32, 37.3, 'iron_block']]);
+  Q.thing(['key_violet', 156.5, 2.3, 36.5, WEST], () => !S.key7);
+  ent({ id: 'key', name: `Взять: ${KEY}`, b: [156, 2.1, 36, 157, 3.2, 37], on: () => !S.key7, use() { S.key7 = 1; S.alarm = 1; Q.give(KEY); ui.sfx('siren'); ui.sfx('growl'); ui.say('Гудение смолкло. Свет погас. В зале что-то ударило в стекло', 'bad'); } });
+  Q.ticks.push(() => { if (S.key7 && !S.broke && Q.player.p[0] < 147 && IN([112, 21, 147, 51])) S.broke = 1; });
   // ключ гудит, пока лежит на месте; после тревоги — редкая сирена
-  let hum = 0; Q.ticks.push(() => { if (!S.alarm && IN([115, 49, 161, 79]) && Q.now > hum) { hum = Q.now + 6; ui.sfx('hum'); } else if (S.alarm && !S.down && Q.now > hum) { hum = Q.now + 9; ui.sfx('siren'); } });
+  let hum = 0; Q.ticks.push(() => { if (!S.alarm && IN([115, 21, 161, 51]) && Q.now > hum) { hum = Q.now + 6; ui.sfx('hum'); } else if (S.alarm && !S.down && Q.now > hum) { hum = Q.now + 9; ui.sfx('siren'); } });
 
   // ================= шаги
   const all = () => { S.heard = [0, 1, 2, 3, 4, 5]; };
@@ -148,10 +164,12 @@ export function floor3(L, world, ui, saved) {
     { id: 'cells', title: 'Блок содержания: голоса', goal: 'Послушайте камеры и назовите замку три голоса', hint: 'Нажмите устройство у каждой камеры: на его экране останется рисунок голоса. Потом «Прослушать замок» слева от двери и сравните рисунки.', done: () => Q.opened('cells|watch'), bot: ['mic1', 'mic2', 'mic3', 'mic4', 'mic5', 'mic6', 'voicePlay', ['voiceLock', V.join('')]], solve() { all(); Q.unlock('cells|watch'); } },
     { id: 'pit', at: [70.5, 18.5, Math.PI], title: 'Провал', goal: 'Поднимите столбы скалка звуком и перепрыгните на ту сторону', hint: 'Первый остров — средний тон. Второй — низкий и высокий вместе. Последний отрезок — средний и высокий. Три тона сразу всё прячут.', done: () => S.pit, bot: ['bWatch', 'PIT'], solve() { Q.unlock('watch|pit'); S.pit = 1; S.isle = 3; Q.unlock('pit|growth'); } },
     { id: 'archive', at: [70.5, 60.5, Math.PI], title: 'Архив опытов', goal: 'Найдите в архиве журнал образца 07', hint: 'Через лабораторию роста в архив. Журнал лежит на столе под лампой.', done: () => Q.opened('archive|lobby'), bot: ['bGrow', 'book_b07', 'bArch'], solve() { Q.unlock('growth|archive'); if (!S.books.includes('b07')) S.books.push('b07'); Q.unlock('archive|lobby'); } },
-    { id: 'hall', at: [96.5, 64.5, -Math.PI / 2], title: 'Зал образца 07', goal: 'Пройдите мимо колбы к хранилищу', hint: 'По мостику вокруг колбы, дверь хранилища напротив входа.', done: () => Q.opened('hall|vault'), bot: ['bHall', 'bVault'], solve() { Q.unlock('lobby|hall'); Q.unlock('hall|vault'); } },
+    { id: 'surg', at: [100.5, 58.5, 0], title: 'Пропуск хирурга', goal: 'Дверь зала просит два пропуска. Найдите пропуск хирурга', hint: 'Он в холодильной, на галерее слева. О переводе просил тридцать первый: это написано в тетради хирурга.', done: () => S.passA, bot: ['surgnote', 'drawer31'], solve() { S.passA = 1; Q.give('Пропуск хирурга'); } },
+    { id: 'dir', at: [114.5, 64.5, -Math.PI / 2], title: 'Пропуск директора', goal: 'Найдите пропуск директора', hint: 'Кабинет в коридоре персонала, справа. Код сейфа — сколько погибло, число есть в отчёте о приживлении: 228.', done: () => S.passB, bot: ['safenote', ['safe7', '228']], solve() { S.passB = 1; Q.give('Пропуск директора'); } },
+    { id: 'hall', at: [101.5, 45.5, 0], title: 'Зал образца 07', goal: 'Пройдите мимо колбы к хранилищу', hint: 'Через предзал с галереи, потом по мостику вокруг колбы, дверь хранилища напротив входа.', done: () => Q.opened('hall|vault'), bot: ['bAnte', 'bHall', 'bVault'], solve() { Q.unlock('gallery|ante'); Q.unlock('ante|hall'); Q.unlock('hall|vault'); } },
     { id: 'key', title: 'Хранилище', goal: 'Заберите ключ', hint: 'Ключ стоит под решёткой посреди хранилища.', done: () => S.key7, bot: ['key'] },
-    { id: 'back', at: [151.5, 64.5, Math.PI / 2], title: 'Обратный путь', goal: 'Возвращайтесь через зал к лифту', hint: 'Дверь хранилища осталась открытой. Идите в зал.', done: () => S.broke, bot: ['BACK'], solve() { S.broke = 1; } },
-    { id: 'lift', title: 'Лифт 2', goal: 'Уезжайте наверх, пока он не вернулся', hint: 'Лифтовый холл сразу за залом. Кнопка справа от дверей лифта, внутри кабины ещё одна.', done: () => S.down, bot: ['liftBtn', 'liftGo'], solve() { Q.unlock('lobby|lift2'); S.down = 1; } },
+    { id: 'back', at: [151.5, 36.5, Math.PI / 2], title: 'Обратный путь', goal: 'Возвращайтесь через зал к лифту', hint: 'Дверь хранилища осталась открытой. Идите в зал.', done: () => S.broke, bot: ['BACK'], solve() { S.broke = 1; } },
+    { id: 'lift', title: 'Лифт 2', goal: 'Уезжайте наверх, пока он не вернулся', hint: 'Из зала через предзал и галерею в лифтовый холл. Кнопка справа от дверей лифта, внутри кабины ещё одна.', done: () => S.down, bot: ['liftBtn', 'liftGo'], solve() { Q.unlock('lobby|lift2'); S.down = 1; } },
   );
   placeBooks(Q, 2);
   return Q;

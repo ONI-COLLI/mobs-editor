@@ -34,6 +34,10 @@ const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
   const can = (a, b) => { const d = (i) => Math.max(0, b.r[i] - a.r[i + 2], a.r[i] - b.r[i + 2]), g = Math.hypot(d(0), d(1)); return g <= (b.t > a.t ? 1.5 : 2.4); };
   PIT_WAY.forEach(([k, want]) => { const good = []; for (const set of [[1], [2], [3], [1, 2], [1, 3], [2, 3]]) { const seen = [area[k]]; for (const a of seen) for (const b of [...pil.filter((p) => set.includes(p.n)), area[k + 1]]) if (!seen.includes(b) && can(a, b)) seen.push(b); if (seen.includes(area[k + 1])) good.push(set.join('+')); } console.log(`Провал, участок ${k + 1}: проходится тонами ${good.join(', ')}`); if (!good.includes(want.join('+')) || (k && good.length !== 1)) die('провал: участок ' + (k + 1) + ' решается не так, как задумано'); });
 }
+{ // третий этаж: комнаты и двери образуют дерево, значит между любыми двумя комнатами путь ровно один
+  const L = lab.floor3, rooms = L.rooms.filter((r) => !/^(breach|cell\d)$/.test(r.id)).map((r) => r.id), seen = ['stairs'], via = {}; for (const a of seen) for (const d of L.doors) { const e = d.id.split('|'); if (e.includes(a)) { const b = e.find((q) => q !== a); if (!seen.includes(b)) { seen.push(b); via[b] = a; } } }
+  if (seen.length !== rooms.length || L.doors.length !== rooms.length - 1) die('третий этаж: путь к выходу не один или есть отрезанная комната'); const way = (b) => (b ? [...way(via[b]), b] : []); console.log('Третий этаж, единственный путь к ключу:', way('vault').join(' > '), '| к выходу:', way('lift2').slice(-2).join(' > '));
+}
 function run(k, make) {
   const world = new World(load(`lab__floor${k}.bin`), lab['floor' + k]); let answer, finished = false; const said = [];
   const use = (v) => { if (answer === undefined) die('панель ждёт ответ, а в шаге его нет'); return v; };
@@ -79,7 +83,7 @@ function run(k, make) {
       for (const [k, notes, hops, lead] of PIT_WAY) { go(lead); use_(`note${k}_${notes[0]}`); if (notes[1]) use_(`note${k}_${notes[1]}`); const t0 = Q.now; for (let i = 0; i < 9; i++) tick(); if (k === 0) go(PIT_START); for (const [x, z] of hops) jump(x, z); console.log(`   участок ${k + 1}: ${(Q.now - t0).toFixed(1)} с из ${HOLD}`); }
       for (let i = 0; i < 20; i++) tick();
     },
-    BACK() { go([148, 64]); go([144, 64]); wait(() => Q.S.broke, 3); for (let i = 0; i < 120; i++) tick(); },
+    BACK() { go([148, 36]); go([144, 36]); wait(() => Q.S.broke, 3); for (let i = 0; i < 120; i++) tick(); },
   };
   Q.tick(DT);
   for (const s of Q.steps) if (s.at && !world.free(Math.floor(s.at[0]), Math.floor(s.at[1]))) die(`начало шага «${s.title}» внутри стены`);

@@ -17,7 +17,7 @@ export function floor3(L, world, ui, saved) {
   S.flash = 1; S.noise = 0; S.isle ||= 0; S.heard ||= []; if (!S.items.length) S.items.push('Налобный фонарь');
   const flick = () => S.alarm && Q.now % 7 < 0.35;
   Q.power = () => (S.alarm ? (flick() ? 0.5 : 0) : 1); Q.amb = () => (S.alarm ? 0.24 : 0.34);
-  for (const id of ['gallery|morgue', 'gallery|dress', 'lobby|south', 'south|rest', 'south|view', 'south|office', 'south|meet', 'lobby|gallery']) S.open[id] = 1;   // боковые комнаты не заперты
+  for (const id of ['garden|film', 'clinic|baths', 'baths|passage', 'passage|visit', 'garden|ncor', 'ncor|eat', 'ncor|sport', 'ncor|klass', 'ncor|wash', 'gallery|viv', 'morgue|freeze', 'gallery|post', 'lobby|motor', 'oper|prep', 'ward|wait', 'wait|svc', 'svc|store', 'wait|exam1', 'wait|exam2', 'wait|exam3', 'south|mess', 'south|bunk', 'bunk|power', 'south|wc', 'south|chem', 'south|comp', 'gallery|morgue', 'gallery|dress', 'lobby|south', 'south|rest', 'south|view', 'south|office', 'south|meet', 'lobby|gallery']) S.open[id] = 1;   // боковые комнаты не заперты
   for (const d of L.doors) if (d.id !== 'sound|cells') Q.door(d.id, d.box, d.axis, d.mech);
 
   // ================= шлюз: душ дезинфекции, потом дверь
@@ -102,7 +102,48 @@ export function floor3(L, world, ui, saved) {
   });
 
   // ================= лаборатория роста, архив, лифтовый холл
-  pass('bGrow', 'growth|archive', 78, 61.6, WEST); pass('bArch', 'archive|lobby', 94, 61.6, WEST, () => S.books.includes('b07'), 'Замок архива: «Журнал образца 07 не сдан дежурному». Он на столе под лампой');
+  pass('bGrow', 'growth|dorm', 63, 68.6, EAST);
+  // ================= общая спальня: горят лампы только у тех, кто ещё жив
+  const BEDS = [[54, 'УЧИТЕЛЬ', 1], [50, 'ПОВАР', 0], [40, 'ПОЧТА', 1], [36, 'ШАХТЁР', 1], [32, 'ПОРТНИХА', 0], [54, 'ВРАЧ', 1], [50, 'САДОВНИК', 0], [40, 'СТОРОЖ', 1], [36, 'БРАТ И СЕСТРА', 1], [32, 'ЧАСОВЩИК', 0]]; S.lamps ||= BEDS.map(() => 0);
+  BEDS.forEach(([x, who], i) => {
+    const n = i < 5, z = n ? 59.5 : 69.5, X = x + 2.5, on = () => !!S.lamps[i];
+    draw([[X - 0.06, 1.75, z - 0.06, X + 0.06, 2.05, z + 0.06, 'iron_block'], [X - 0.16, 1.75, z - 0.16, X + 0.16, 1.8, z + 0.16, 'iron_block']]);
+    draw([[X - 0.2, 2.05, z - 0.2, X + 0.2, 2.4, z + 0.2, 'gray_concrete']], () => ({ show: !on() })); draw([[X - 0.2, 2.05, z - 0.2, X + 0.2, 2.4, z + 0.2, 'sea_lantern']], () => ({ show: on(), glow: 1 }));
+    text([x + 1.4, 3.1, n ? 59.03 : 69.97], n ? SOUTH : NORTH, 0.26, `${i + 1} ${who}`, { c: '#ffffff', bg: '#15191d' });
+    ent({ id: 'lamp' + i, name: `Лампа, койка ${i + 1}`, b: [X - 0.3, 1.7, z - 0.3, X + 0.3, 2.5, z + 0.3], use() {
+      if (Q.opened('dorm|garden')) return; S.lamps[i] = S.lamps[i] ? 0 : 1; ui.sfx('click'); if (BEDS.every((b, k) => b[2] === S.lamps[k])) { Q.unlock('dorm|garden'); Q.ok('Перекличка сошлась, дверь в сад открыта'); }
+    } });
+  });
+  paper('roster', 'Вечерняя перекличка', [59.4, 1.95, 69.15, 59.9, 1.98, 69.7], 'Вечерняя перекличка', '<p>Лампа горит у того, кто жив. В камере — тоже жив. «Выписан» значит умер, лампу гасить. Сойдётся — откроется сад.</p><p>1, 3, 4, 6 — переведены в камеры.<br>2, 10 — выписаны.<br>5, 7 — спят.<br>8 — выписан.<br>9 — переведены в камеру, оба.</p>');
+  paper('nurse', 'Записка ночной сестры', [31.3, 1.95, 64.5, 31.85, 1.98, 65], 'Записка ночной сестры', '<p>Портниху и садовника увезли в третьем часу. К утру обе койки застелили.</p><p>Со сторожем я ошиблась: его не выписали. Он врос в стену, и камеру достроили вокруг него. Он дышит.</p>');
+
+  // ================= кинозал: четыре плёнки из боковых комнат, показ с конца
+  const REELS = [['Плёнка из столовой', 2, [3.2, 1.95, 5.6]], ['Плёнка из спортзала', 0, [28.6, 1.5, 1.25]], ['Плёнка из класса', 3, [39.5, 1.95, 4.2]], ['Плёнка из прачечной', 1, [54.2, 1.95, 10.2]]]; S.reels ||= []; S.spin ||= [-1, -1, -1, -1]; S.shown ??= -1;
+  REELS.forEach(([name, , [x, y, z]], i) => {
+    draw([[x, y, z, x + 0.5, y + 0.1, z + 0.5, 'light_gray_concrete'], [x + 0.15, y + 0.1, z + 0.15, x + 0.35, y + 0.14, z + 0.35, 'black_concrete'], [x + 0.02, y + 0.1, z + 0.2, x + 0.12, y + 0.12, z + 0.3, 'red_concrete']], () => ({ show: !S.reels.includes(i) }));
+    ent({ id: 'reel' + i, name: `Взять: ${name}`, b: [x - 0.08, y - 0.03, z - 0.08, x + 0.58, y + 0.25, z + 0.58], on: () => !S.reels.includes(i), use() { S.reels.push(i); Q.give(name); } });
+  });
+  [0, 1, 2, 3].forEach((k) => {
+    const x = 8 + k, on = () => S.spin[k] >= 0;
+    draw([[x + 0.46, 1.92, 45.7, x + 0.54, 2.3, 45.78, 'iron_block']]); draw([[x + 0.2, 1.98, 45.8, x + 0.8, 2.58, 45.9, 'light_gray_concrete'], [x + 0.4, 2.18, 45.9, x + 0.6, 2.38, 45.93, 'black_concrete']], () => ({ show: on() }));
+    text([x + 0.5, 1.45, 46.07], SOUTH, 0.15, () => `${k + 1}: ${on() ? ['СТОЛОВАЯ', 'СПОРТЗАЛ', 'КЛАСС', 'ПРАЧЕЧНАЯ'][S.spin[k]] : 'ПУСТО'}`, { c: '#ffcf4a', bg: '#15191d' });
+    ent({ id: 'spin' + k, name: `Проектор, бобина ${k + 1}: сменить плёнку`, b: [x + 0.12, 1.88, 45.62, x + 0.88, 2.65, 46], use() {
+      if (Q.opened('film|clinic')) return; if (!S.reels.length) { ui.sfx('bad'); ui.say('Плёнок нет. Их растащили по комнатам за садом', 'bad'); return; }
+      const free = [-1, ...S.reels.filter((r) => !S.spin.some((q, j) => q === r && j !== k)).sort((a, b) => a - b)]; S.spin[k] = free[(free.indexOf(S.spin[k]) + 1) % free.length]; S.shown = S.spin[k]; ui.sfx('click');
+      if (S.spin.every((r) => r >= 0)) { if (S.spin.every((r, j) => REELS[r][1] === 3 - j)) { Q.unlock('film|clinic'); Q.ok('Показ окончен, дверь за проектором открыта'); } else { ui.sfx('bad'); ui.say('Проектор заело: порядок не тот', 'bad'); } }
+    } });
+  });
+  { // кадр на экране: один и тот же человек, скалка на нём всё больше
+    const lit = (f) => () => ({ show: S.shown >= 0 && f(REELS[S.shown][1]), glow: 1 }), B = (a, b, c, d, n, k = 1) => [a, b, 29.08 + k * 0.02, c, d, 29.1 + k * 0.02, n];
+    draw([[3.9, 1.4, 29.08, 16.1, 4.9, 29.09, 'gray_concrete']], () => ({ show: S.shown < 0 })); draw([[3.9, 1.4, 29.08, 16.1, 4.9, 29.09, 'white_concrete']], lit(() => 1));
+    draw([B(9.4, 1.5, 9.9, 2.5, 'blue_concrete'), B(10.1, 1.5, 10.6, 2.5, 'blue_concrete'), B(9.3, 2.5, 10.7, 3.7, 'light_blue_concrete'), B(8.8, 2.6, 9.25, 3.7, 'terracotta'), B(10.75, 2.6, 11.2, 3.7, 'terracotta'), B(9.55, 3.75, 10.45, 4.55, 'terracotta'), B(9.5, 4.4, 10.5, 4.65, 'brown_concrete', 2)], lit(() => 1));
+    draw([B(9.75, 4.05, 9.9, 4.2, 'black_concrete', 3), B(10.1, 4.05, 10.25, 4.2, 'black_concrete', 3)], lit((s) => s < 3));
+    draw([B(8.75, 2.5, 9.3, 3.3, 'sculk', 2), B(8.9, 2.9, 9.05, 3.05, 'cyan_concrete', 3)], lit((s) => s > 0));
+    draw([B(8.75, 3.3, 9.3, 3.75, 'sculk', 2), B(9.3, 2.45, 10, 3.75, 'sculk', 2), B(9.35, 1.5, 9.95, 2.5, 'sculk', 2), B(9.5, 3.1, 9.7, 3.3, 'cyan_concrete', 3)], lit((s) => s > 1));
+    draw([B(10, 2.45, 11.25, 3.75, 'sculk', 2), B(10.05, 1.45, 10.65, 2.5, 'sculk', 2), B(9.5, 3.72, 10.5, 4.68, 'sculk', 3), B(9.2, 4.5, 9.5, 4.85, 'cyan_concrete', 3), B(10.5, 4.5, 10.8, 4.85, 'cyan_concrete', 3), B(9.8, 2.9, 10.2, 3.3, 'cyan_concrete', 3)], lit((s) => s > 2));
+  }
+  paper('filmnote', 'Записка киномеханика', [14.5, 1.95, 45.2, 15, 1.98, 45.75], 'Записка киномеханика', '<p>Одного и того же человека снимали четыре раза. Плёнки растащили: столовая, спортзал, класс, прачечная.</p><p>Директор велел показывать с конца: сначала — кем он стал, последним — каким приехал. «Пусть запомнят лицо».</p>');
+  pass('bVisit', 'visit|archive', 80.6, 71, SOUTH); pass('bArch', 'archive|lobby', 94, 61.6, WEST, () => S.books.includes('b07'), 'Замок архива: «Журнал образца 07 не сдан дежурному». Он на столе под лампой');
   // ================= два пропуска: холодильная и кабинет директора
   const DRAWERS = [7, 12, 13, 19, 23, 27, 38, 31, 44, 52, 60, 103], out = {};
   DRAWERS.forEach((n, i) => {
@@ -115,7 +156,7 @@ export function floor3(L, world, ui, saved) {
   });
   paper('surgnote', 'Записка хирурга', [87.55, 1.95, 33.2, 88.05, 1.98, 33.75], 'Записка хирурга', '<p>Пропуск в зал я больше не ношу. Оставил его тому, кто просил о переводе. Он единственный говорил со мной.</p><p>Его ящик пуст: он ещё жив.</p>');
   paper('safenote', 'Записка у сейфа', [118.5, 1.9, 72.3, 119, 1.93, 72.85], 'Памятка директора', '<p>Код сейфа я не записываю. Это число из сводки лаборанта, которое мы наверху заменили словом «выписаны».</p>');
-  panel('safe7', 'Сейф директора', 116.6, 1.9, 78, NORTH, () => { if (S.passB || Q.busy()) return; ui.code({ title: 'Сейф директора', n: 3, html: '<p>Три цифры.</p>' }, (v) => { if (v === '228') { S.passB = 1; Q.give('Пропуск директора'); Q.ok('Сейф открыт'); } else Q.bad('Сейф не открылся.', 5); }); }, () => S.passB);
+  panel('safe7', 'Сейф директора', 116.6, 1.9, 80, NORTH, () => { if (S.passB || Q.busy()) return; ui.code({ title: 'Сейф директора', n: 3, html: '<p>Три цифры.</p>' }, (v) => { if (v === '228') { S.passB = 1; Q.give('Пропуск директора'); Q.ok('Сейф открыт'); } else Q.bad('Сейф не открылся.', 5); }); }, () => S.passB);
   pass('bAnte', 'gallery|ante', 104, 34.2, WEST);
   pass('bHall', 'ante|hall', 112, 33.2, WEST, () => S.passA && S.passB, 'Двойной допуск: нужны пропуск хирурга и пропуск директора');
   text([111.84, 2.95, 33.2], WEST, 0.2, () => (S.passA && S.passB ? 'ДОПУСК ЕСТЬ' : `ДОПУСК: ${(S.passA ? 1 : 0) + (S.passB ? 1 : 0)} ИЗ 2`), { c: '#ffcf4a', bg: '#15191d' });
@@ -163,7 +204,9 @@ export function floor3(L, world, ui, saved) {
     { id: 'sound', title: 'Слуховая: шесть нот', goal: 'Ответьте скалку на трубах, чтобы он отпустил дверь', hint: 'Включите магнитофон и запишите, какие лампы осциллографа горят: чем выше лампа, тем короче труба. Скалк отвечает с хвоста: играйте от последней ноты к первой.', done: () => Q.opened('sound|cells'), bot: ['TONES'], solve() { Q.unlock('sound|cells'); } },
     { id: 'cells', title: 'Блок содержания: голоса', goal: 'Послушайте камеры и назовите замку три голоса', hint: 'Нажмите устройство у каждой камеры: на его экране останется рисунок голоса. Потом «Прослушать замок» слева от двери и сравните рисунки.', done: () => Q.opened('cells|watch'), bot: ['mic1', 'mic2', 'mic3', 'mic4', 'mic5', 'mic6', 'voicePlay', ['voiceLock', V.join('')]], solve() { all(); Q.unlock('cells|watch'); } },
     { id: 'pit', at: [70.5, 18.5, Math.PI], title: 'Провал', goal: 'Поднимите столбы скалка звуком и перепрыгните на ту сторону', hint: 'Первый остров — средний тон. Второй — низкий и высокий вместе. Последний отрезок — средний и высокий. Три тона сразу всё прячут.', done: () => S.pit, bot: ['bWatch', 'PIT'], solve() { Q.unlock('watch|pit'); S.pit = 1; S.isle = 3; Q.unlock('pit|growth'); } },
-    { id: 'archive', at: [70.5, 60.5, Math.PI], title: 'Архив опытов', goal: 'Найдите в архиве журнал образца 07', hint: 'Через лабораторию роста в архив. Журнал лежит на столе под лампой.', done: () => Q.opened('archive|lobby'), bot: ['bGrow', 'book_b07', 'bArch'], solve() { Q.unlock('growth|archive'); if (!S.books.includes('b07')) S.books.push('b07'); Q.unlock('archive|lobby'); } },
+    { id: 'dorm', at: [70.5, 60.5, Math.PI], title: 'Общая спальня', goal: 'Зажгите лампы только у живых', hint: 'Перекличка на столе у входа, поправки в записке на другом конце спальни. Гореть должны 1, 3, 4, 6, 8 и 9.', done: () => Q.opened('dorm|garden'), bot: ['bGrow', 'roster', 'nurse', 'lamp0', 'lamp2', 'lamp3', 'lamp5', 'lamp7', 'lamp8'], solve() { Q.unlock('growth|dorm'); BEDS.forEach((b, i) => (S.lamps[i] = b[2])); Q.unlock('dorm|garden'); } },
+    { id: 'film', at: [46.5, 55.5, 0], title: 'Кинозал', goal: 'Соберите четыре плёнки и покажите их в верном порядке', hint: 'Плёнки в столовой, спортзале, классе и прачечной: вход из сада на север. На проекторе порядок такой: класс, столовая, прачечная, спортзал.', done: () => Q.opened('film|clinic'), bot: ['reel3', 'reel2', 'reel1', 'reel0', 'filmnote', 'spin0', 'spin0', 'spin0', 'spin1', 'spin2', 'spin2', 'spin3'], solve() { S.reels = [0, 1, 2, 3]; S.spin = [2, 0, 3, 1]; S.shown = 1; Q.unlock('film|clinic'); } },
+    { id: 'archive', at: [10.5, 60.5, Math.PI], title: 'Архив опытов', goal: 'Найдите в архиве журнал образца 07', hint: 'Из кинозала через процедурную, водолечебницу, служебный коридор и приёмную родственников в архив. Журнал лежит на столе под лампой.', done: () => Q.opened('archive|lobby'), bot: ['bVisit', 'book_b07', 'bArch'], solve() { Q.unlock('visit|archive'); if (!S.books.includes('b07')) S.books.push('b07'); Q.unlock('archive|lobby'); } },
     { id: 'surg', at: [100.5, 58.5, 0], title: 'Пропуск хирурга', goal: 'Дверь зала просит два пропуска. Найдите пропуск хирурга', hint: 'Он в холодильной, на галерее слева. О переводе просил тридцать первый: это написано в тетради хирурга.', done: () => S.passA, bot: ['surgnote', 'drawer31'], solve() { S.passA = 1; Q.give('Пропуск хирурга'); } },
     { id: 'dir', at: [114.5, 64.5, -Math.PI / 2], title: 'Пропуск директора', goal: 'Найдите пропуск директора', hint: 'Кабинет в коридоре персонала, справа. Код сейфа — сколько погибло, число есть в отчёте о приживлении: 228.', done: () => S.passB, bot: ['safenote', ['safe7', '228']], solve() { S.passB = 1; Q.give('Пропуск директора'); } },
     { id: 'hall', at: [101.5, 45.5, 0], title: 'Зал образца 07', goal: 'Пройдите мимо колбы к хранилищу', hint: 'Через предзал с галереи, потом по мостику вокруг колбы, дверь хранилища напротив входа.', done: () => Q.opened('hall|vault'), bot: ['bAnte', 'bHall', 'bVault'], solve() { Q.unlock('gallery|ante'); Q.unlock('ante|hall'); Q.unlock('hall|vault'); } },

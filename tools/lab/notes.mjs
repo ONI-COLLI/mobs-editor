@@ -8,6 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'labnotes-')), list = path.joi
 const cup = [{ k: 'cup', x: 0.84, y: 0.8, r: 19 }];
 // название -> вид; «автор» книги — в тегах <i>
 const BY_TITLE = {
+  'Вечерняя перекличка': ['office', 'type', { stamp: 'ПРОВЕРЕНО' }], 'Записка ночной сестры': ['crumpled', 'lady'], 'Записка киномеханика': ['grid', 'worker'],
   'Записка хирурга': ['torn', 'old', { blood: 0.25 }], 'Памятка директора': ['copy', 'neat', { tape: 1 }],
   'Список добровольцев': ['folder', 'type', { stamp: 'ЗДОРОВ' }], 'Протокол операции № 31': ['office', 'type', { blood: 0.4, stamp: 'УСПЕХ' }],
   Записка: ['crumpled', 'quick'], 'Журнал входа': ['lined', 'neat', { size: 0.86 }], 'Сданные пропуска': ['pinned', 'plain'], 'Гараж: выезд': ['grid', 'worker', { stains: [{ k: 'oil', x: 0.85, y: 0.7, r: 16 }] }], Календарь: ['pinned', 'quick', { ink: '#a8231d' }], 'График дежурств на КПП': ['office', 'laser', { stamp: 'УТВЕРЖДЕНО' }],

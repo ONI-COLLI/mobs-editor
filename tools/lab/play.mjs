@@ -36,6 +36,8 @@ const die = (m) => { console.error('ОШИБКА: ' + m); process.exit(1); };
 }
 { // третий этаж: комнаты и двери образуют дерево, значит между любыми двумя комнатами путь ровно один
   const L = lab.floor3, rooms = L.rooms.filter((r) => !/^(breach|cell\d)$/.test(r.id)).map((r) => r.id), seen = ['stairs'], via = {}; for (const a of seen) for (const d of L.doors) { const e = d.id.split('|'); if (e.includes(a)) { const b = e.find((q) => q !== a); if (!seen.includes(b)) { seen.push(b); via[b] = a; } } }
+  // пустот нет: от любой клетки здания до комнаты или двери не дальше трёх блоков, и всё между стен заложено камнем
+  const G = L.grid, [gw, gh] = L.size; for (let z = 0; z < gh; z++) for (let x = 0; x < gw; x++) { let near = 0; for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) if ((G[z + b]?.[x + a] ?? '#') !== '#') near = 1; if (!near) die(`третий этаж: пустое место у ${x},${z}`); }
   if (seen.length !== rooms.length || L.doors.length !== rooms.length - 1) die('третий этаж: путь к выходу не один или есть отрезанная комната'); const way = (b) => (b ? [...way(via[b]), b] : []); console.log('Третий этаж, единственный путь к ключу:', way('vault').join(' > '), '| к выходу:', way('lift2').slice(-2).join(' > '));
 }
 function run(k, make) {
